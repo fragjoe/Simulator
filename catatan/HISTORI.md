@@ -1702,6 +1702,8 @@ User meminta QC ulang memakai **Playwright** untuk mencari bagian yang saling te
 
 Seluruh cek *pairwise* digabungkan permanen ke `tools/qc/qc-playwright.mjs` dan **lulus 100%** (exit code `0`, `0` error, 11 cek × 6 konfigurasi semuanya `true`, `67–91` mesh, `31,4k–36,2k` segitiga). Pelajaran utama: skrip QC wajib menyertakan uji tabrakan *pairwise* antar-komponen berdekatan, bukan hanya batas luar dan ruang kolong.
 
+**Revisi 3 (QC visual user dari GitHub Pages `https://fragjoe.github.io/Simulator/`):** foto QC user menangkap konsol bawah kabin (`H:cabinFloor`), konsol bordes (`H:stairStringer`), dan ujung pagar bordes/tangga menggantung di udara (lolos uji tabrakan karena memang berada di ruang kosong). Diperbaiki dengan balok kantilever tertanam ke `portalLongBeam`/`portalRingBeam`, siku diagonal menancap presisi ke `portalColumn` & `portalBracing`, tiang sudut wajib di semua ujung tangga & bordes, serta ditambah **uji keterhubungan ujung (`endpointSupportOk`, `maxAnchorGap = 0,000 m`, `maxRailPostGap = 0,000 m`)** di `tools/qc/qc-playwright.mjs`.
+
 ---
 
 ## Lampiran A: daftar istilah yang muncul

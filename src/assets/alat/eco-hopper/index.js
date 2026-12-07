@@ -225,14 +225,15 @@ function buildBaghouseUnit(width, filterD, bodyMat, idx) {
 }
 
 // Bangun kabin operator di sisi darat (-Z) dengan kaca depan miring ke bawah menghadap kolong & truk (📐 REF-001).
-function buildOperatorCabin(bodyMat, cabW, cabD) {
+// Penopang: 2 balok kantilever horizontal tertanam ke portalLongBeam + 2 siku diagonal menancap tepat ke portalColumn & portalBracing!
+function buildOperatorCabin(bodyMat, dim) {
   const g = new THREE.Group();
   g.name = 'operatorCabin';
 
-  const w = cabW; // 1,95 m
-  const h = 2.35; // 2,35 m
-  const d = cabD; // 1,62 m
-  const frontOverhang = 0.26; // atap menjorok maju ke +Z sehingga kaca depan miring ~14° ke bawah (📐 REF-001)
+  const w = dim.cabW; // 1,95 m
+  const h = 2.35;     // 2,35 m
+  const d = dim.cabD; // 1,62 m
+  const frontOverhang = 0.26;
   const glassMat = new THREE.MeshStandardMaterial({
     color: 0x3b627a,
     roughness: 0.15,
@@ -249,18 +250,16 @@ function buildOperatorCabin(bodyMat, cabW, cabD) {
   const wallH = 0.92;
   g.add(nm('cabinLowerWall', at(rbox(w, wallH, d, bodyMat, { bevel: 0.015, seg: 1 }), 0, 0.14 + wallH / 2, 0)));
 
-  const winY = 0.14 + wallH; // 1,06 m
-  const winTopY = h - 0.14;  // 2,21 m
+  const winY = 0.14 + wallH;
+  const winTopY = h - 0.14;
   const winH = winTopY - winY;
 
-  // 2 tiang belakang tegak (-Z) + dinding belakang solid + unit AC outdoor
   for (const sx of [-1, 1]) {
     g.add(nm('cabinCornerPost', at(rbox(0.13, winH, 0.13, M.darkSteel, { bevel: 0.01, seg: 1 }), sx * (w / 2 - 0.065), winY + winH / 2, -d / 2 + 0.065)));
   }
   g.add(nm('cabinRearWall', at(rbox(w - 0.14, winH, 0.10, bodyMat, { bevel: 0.01, seg: 1 }), 0, winY + winH / 2, -d / 2 + 0.05)));
   g.add(nm('cabinAcUnit', at(rbox(0.68, 0.52, 0.28, M.steel, { bevel: 0.012, seg: 1 }), -0.32, 1.32, -d / 2 - 0.14)));
 
-  // 2 tiang depan miring maju ke +Z + pembagi tengah miring (mullion)
   const zFrontBot = d / 2 - 0.05;
   const zFrontTop = d / 2 + frontOverhang - 0.05;
   for (const sx of [-1, 1]) {
@@ -277,44 +276,69 @@ function buildOperatorCabin(bodyMat, cabW, cabD) {
   g.add(strutBetween(new THREE.Vector3(0, winY, zFrontBot), new THREE.Vector3(0, winTopY, zFrontTop), 0.055, M.darkSteel, 'cabinMullion'));
   g.add(nm('cabinWindowSill', at(rbox(w - 0.10, 0.06, 0.14, M.darkSteel, { bevel: 0.008, seg: 1 }), 0, winY + 0.03, zFrontBot)));
 
-  // Panel kaca depan miring ke bawah (+Z) menghadap kolong & belalai truk
   const tiltAngle = Math.atan2(frontOverhang, winH);
   const frontGlassH = Math.hypot(winH, frontOverhang) - 0.08;
   const frontGlass = new THREE.Mesh(new THREE.BoxGeometry(w - 0.24, frontGlassH, 0.03), glassMat);
   frontGlass.position.set(0, (winY + winTopY) / 2, (zFrontBot + zFrontTop) / 2 - 0.02);
-  frontGlass.rotation.x = tiltAngle; // miring ke bawah menghadap +Z (normal kaca sedikit menghadap -Y/+Z!)
+  frontGlass.rotation.x = tiltAngle;
   g.add(nm('cabinFrontGlass', frontGlass));
 
-  // Kaca samping kiri-kanan (±X) untuk memantau truk masuk & keluar
   for (const sx of [-1, 1]) {
     g.add(nm('cabinSideGlass', at(new THREE.Mesh(new THREE.BoxGeometry(0.03, winH - 0.12, d - 0.26), glassMat), sx * (w / 2 - 0.06), winY + winH / 2, 0)));
   }
 
-  // Konsol siku baja menopang kabin langsung ke balok portal (+Z lokal)
+  // --- Penopang struktural kabin (R-MATE-01: 0 ujung menggantung!) ---
+  // Koordinat lokal z ke balok portal (-halfSpan): zPortalLocal = -dim.halfSpan - dim.cabZ
+  const zPortalLocal = -dim.halfSpan - dim.cabZ; // ≈ +1,07 m dari pusat kabin
+  const cantLen = zPortalLocal - (-d / 2 + 0.08);
+  const cantMidZ = (zPortalLocal + (-d / 2 + 0.08)) / 2;
+  const cantY = -0.07; // y dunia ≈ 5,36 m → tertanam langsung ke portalLongBeam (y ∈ [5,23..5,67])!
+
   for (const sx of [-1, 1]) {
-    g.add(
-      strutBetween(
-        new THREE.Vector3(sx * (w / 2 - 0.2), -1.10, d / 2 + 0.06),
-        new THREE.Vector3(sx * (w / 2 - 0.2), 0.02, -d / 2 + 0.22),
-        0.13,
-        M.darkSteel,
-        'cabinSupportBracket'
-      )
-    );
+    const lx = sx * (w / 2 - 0.20);
+    // 1) Balok kantilever horizontal menancap langsung ke portalLongBeam
+    g.add(nm('cabinCantileverBeam', at(rbox(0.14, 0.16, cantLen, M.darkSteel, { bevel: 0.01, seg: 1 }), lx, cantY, cantMidZ)));
+
+    // 2) Siku diagonal bawah menancap TEPAT ke tiang portalColumn (sisi kiri) atau batang portalBracing (sisi kanan)!
+    if (sx < 0) {
+      const colLocalX = -dim.halfSpan - dim.cabX; // tepat di pusat kolom portal sisi -X
+      g.add(
+        strutBetween(
+          new THREE.Vector3(colLocalX, -1.25, zPortalLocal),
+          new THREE.Vector3(lx, cantY - 0.02, -d / 2 + 0.22),
+          0.12,
+          M.darkSteel,
+          'cabinSupportBracket'
+        )
+      );
+    } else {
+      const worldX = dim.cabX + lx;
+      const braceLocalY = dim.yBraceAt(worldX) - (dim.portalBeamY - 0.02);
+      g.add(
+        strutBetween(
+          new THREE.Vector3(lx, braceLocalY, zPortalLocal),
+          new THREE.Vector3(lx, cantY - 0.02, -d / 2 + 0.22),
+          0.12,
+          M.darkSteel,
+          'cabinSupportBracket'
+        )
+      );
+    }
   }
   return mergeStaticByMaterial(g, 'operatorCabin');
 }
 
 // Bangun tangga akses miring 2 tingkat sepenuhnya DI LUAR tepi platform (-Z) menuju bukaan pintu pagar resmi!
-// 0 segitiga tangga memotong lantai platform, 0 tumpang tindih dengan kabin di EH 6 / EH 7.5 / EH 9.
+// Semua konsol menancap presisi ke portalLongBeam & portalBracing; semua ujung pegangan bertemu tiang sudut (0 melayang!).
 function buildAccessStair(dim, hasCabin) {
   const g = new THREE.Group();
   g.name = 'accessStair';
 
   const { outerFilter, portalBeamY, yConeTop, stairEntryX, midLeftX, midRightX } = dim;
   const stairW = 0.84;
-  const zTopFlight = -outerFilter - 0.48; // sepenuhnya di luar tepi selatan platform (-outerFilter)
-  const zBotFlight = -outerFilter - 1.42; // sejajar lebih luar untuk tingkat 1
+  const railH = 1.05; // tinggi pagar seragam untuk tangga & bordes agar sambungan mulus
+  const zTopFlight = -outerFilter - 0.48;
+  const zBotFlight = -outerFilter - 1.42;
   const xBotStart = stairEntryX;
   const xTopEnd = stairEntryX;
 
@@ -322,7 +346,15 @@ function buildAccessStair(dim, hasCabin) {
   const postMats = [];
   const dummy = new THREE.Object3D();
 
-  const addFlight = (x0, y0, z0, x1, y1, z1) => {
+  const pushPost = (x, yBot, z, h = railH) => {
+    dummy.position.set(x, yBot + h / 2, z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, h, 1);
+    dummy.updateMatrix();
+    postMats.push(dummy.matrix.clone());
+  };
+
+  const addFlight = (x0, y0, z0, x1, y1, z1, h0 = railH, h1 = railH) => {
     const dy = y1 - y0;
     const dx = x1 - x0;
     const nSteps = Math.max(8, Math.round(dy / 0.26));
@@ -330,93 +362,123 @@ function buildAccessStair(dim, hasCabin) {
     for (const sz of [-1, 1]) {
       const offZ = sz * (stairW / 2);
       g.add(strutBetween(new THREE.Vector3(x0, y0, z0 + offZ), new THREE.Vector3(x1, y1, z1 + offZ), 0.11, M.darkSteel, 'stairStringer'));
-      g.add(strutBetween(new THREE.Vector3(x0, y0 + 1.0, z0 + offZ), new THREE.Vector3(x1, y1 + 1.0, z1 + offZ), 0.045, M.safetyYel, 'stairHandrail'));
+      g.add(strutBetween(new THREE.Vector3(x0, y0 + h0, z0 + offZ), new THREE.Vector3(x1, y1 + h1, z1 + offZ), 0.045, M.safetyYel, 'stairHandrail'));
+      // Tiang wajib di ujung awal (f = 0) dan ujung akhir (f = 1) tangga agar 0 pegangan nanggung!
+      pushPost(x0, y0, z0 + offZ, h0);
+      pushPost(x1, y1, z1 + offZ, h1);
     }
 
     for (let i = 1; i < nSteps; i++) {
       const f = i / nSteps;
-      dummy.position.set(x0 + dx * f, y0 + dy * f, z0);
+      const sx = x0 + dx * f;
+      const sy = y0 + dy * f;
+      dummy.position.set(sx, sy, z0);
       dummy.rotation.set(0, 0, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       stepMats.push(dummy.matrix.clone());
 
       if (i % 4 === 0) {
-        for (const sz of [-1, 1]) {
-          dummy.position.set(x0 + dx * f, y0 + dy * f + 0.5, z0 + sz * (stairW / 2));
-          dummy.updateMatrix();
-          postMats.push(dummy.matrix.clone());
-        }
+        const hh = h0 + (h1 - h0) * f;
+        for (const sz of [-1, 1]) pushPost(sx, sy, z0 + sz * (stairW / 2), hh);
       }
     }
   };
 
-  // Tingkat 1: lantai dermaga (y = 0) naik ke bordes tengah (y = portalBeamY)
-  addFlight(xBotStart, 0.05, zBotFlight, midRightX, portalBeamY, zBotFlight);
-  g.add(nm('stairFootPlate', at(rbox(0.50, 0.06, stairW + 0.2, M.darkSteel, { bevel: 0.01, seg: 1 }), xBotStart, 0.03, zBotFlight)));
+  // Tingkat 1: lantai dermaga (y = 0,05) naik ke bordes tengah (y = portalBeamY)
+  addFlight(xBotStart, 0.05, zBotFlight, midRightX, portalBeamY, zBotFlight, railH, railH);
+  g.add(nm('stairFootPlate', at(rbox(0.54, 0.06, stairW + 0.24, M.darkSteel, { bevel: 0.01, seg: 1 }), xBotStart, 0.03, zBotFlight)));
 
-  // Bordes tengah di x ∈ [midLeftX..midRightX], menghubungkan tangga 1, tangga 2, dan jembatan kabin
+  // Bordes tengah di x ∈ [midLeftX..midRightX], menghubungkan tangga 1, tangga 2, dan pintu samping kabin
   const midW = midRightX - midLeftX;
   const midX = (midLeftX + midRightX) / 2;
-  const midZMin = zBotFlight - stairW / 2 - 0.06;
-  const midZMax = -dim.halfSpan - dim.colW / 2 - 0.06; // tersambung langsung ke sisi +X kabin!
+  const midZMin = zBotFlight - stairW / 2 - 0.04;
+  const midZMax = -dim.halfSpan - dim.colW / 2 - 0.04;
   const midD = midZMax - midZMin;
   const midZ = (midZMin + midZMax) / 2;
 
   g.add(nm('stairMidLanding', at(rbox(midW, 0.10, midD, M.darkSteel, { bevel: 0.01, seg: 1 }), midX, portalBeamY - 0.05, midZ)));
-  // 2 konsol penopang bordes tengah ke balok portal (-Z)
-  for (const bx of [midLeftX + 0.15, midRightX - 0.15]) {
+
+  // Penopang struktural bordes tengah (R-MATE-01: 0 besi menggantung!):
+  // 2 balok kantilever horizontal menancap langsung ke portalLongBeam (-halfSpan) + 2 siku diagonal menancap tepat ke portalBracing!
+  const cantZEnd = -dim.halfSpan;
+  const cantLen = cantZEnd - (midZMin + 0.08);
+  const cantMidZ = (cantZEnd + (midZMin + 0.08)) / 2;
+  for (const bx of [midLeftX + 0.16, midRightX - 0.16]) {
+    g.add(nm('landingCantileverBeam', at(rbox(0.12, 0.16, cantLen, M.darkSteel, { bevel: 0.01, seg: 1 }), bx, portalBeamY - 0.14, cantMidZ)));
     g.add(
       strutBetween(
-        new THREE.Vector3(bx, portalBeamY - 1.5, -dim.halfSpan),
-        new THREE.Vector3(bx, portalBeamY - 0.05, midZMin + 0.15),
+        new THREE.Vector3(bx, dim.yBraceAt(bx), -dim.halfSpan),
+        new THREE.Vector3(bx, portalBeamY - 0.14, midZMin + 0.18),
         0.11,
         M.darkSteel,
         'landingBracket'
       )
     );
   }
-  // Pagar bordes sisi belakang (-Z) & sisi kiri (-X jika kabin dimatikan)
-  g.add(nm('landingRail', at(rbox(midW, 0.045, 0.045, M.safetyYel, { bevel: 0.008, seg: 1 }), midX, portalBeamY + 1.0, midZMin + 0.04)));
-  g.add(nm('landingRail', at(rbox(midW, 0.035, 0.035, M.safetyYel, { bevel: 0.006, seg: 1 }), midX, portalBeamY + 0.55, midZMin + 0.04)));
+
+  // Helper segmen pagar bordes lengkap dengan 2 tiang ujungnya (dijamin 0 ujung pagar melayang!)
+  const addLandingRail = (x0, z0, x1, z1, yBase = portalBeamY, h = railH) => {
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    if (len < 0.04) return;
+    g.add(strutBetween(new THREE.Vector3(x0, yBase + h, z0), new THREE.Vector3(x1, yBase + h, z1), 0.045, M.safetyYel, 'landingRail'));
+    g.add(strutBetween(new THREE.Vector3(x0, yBase + h * 0.52, z0), new THREE.Vector3(x1, yBase + h * 0.52, z1), 0.035, M.safetyYel, 'landingRail'));
+    pushPost(x0, yBase, z0, h);
+    pushPost(x1, yBase, z1, h);
+  };
+
+  // Pagar bordes tengah yang menyambung rapat dengan ujung pegangan tangga 1 & 2:
+  const xL = midLeftX + 0.04;
+  const xR = midRightX; // tepat bertemu ujung atas tangga 1 & ujung bawah tangga 2!
+  const zBack = midZMin + 0.04; // tepat sejajar sisi -Z tangga 1
+  const zFront = midZMax - 0.04;
+
+  // Sisi belakang (-Z) & sisi depan (+Z) penuh dari xL ke xR
+  addLandingRail(xL, zBack, xR, zBack);
+  addLandingRail(xL, zFront, xR, zFront);
+  // Sisi kanan (+X): tutup celah antara tangga 1 & tangga 2, serta dari tangga 2 ke sisi depan (+Z)
+  addLandingRail(xR, zBotFlight + stairW / 2, xR, zTopFlight - stairW / 2);
+  addLandingRail(xR, zTopFlight + stairW / 2, xR, zFront);
+  // Sisi kiri (-X): penuh bila tanpa kabin; bila ada kabin, tutup sisi belakang hingga tepi kabin (pintu masuk kabin tetap terbuka!)
   if (!hasCabin) {
-    g.add(nm('landingRail', at(rbox(0.045, 0.045, midD, M.safetyYel, { bevel: 0.008, seg: 1 }), midLeftX + 0.04, portalBeamY + 1.0, midZ)));
-    g.add(nm('landingRail', at(rbox(0.035, 0.035, midD, M.safetyYel, { bevel: 0.006, seg: 1 }), midLeftX + 0.04, portalBeamY + 0.55, midZ)));
+    addLandingRail(xL, zBack, xL, zFront);
+  } else {
+    const zCabBack = dim.cabZ - dim.cabD / 2;
+    if (zCabBack > zBack + 0.10) addLandingRail(xL, zBack, xL, zCabBack);
   }
 
-  // Tingkat 2: bordes tengah (y = portalBeamY) naik ke pelat pendaratan atas tepat di depan bukaan pintu pagar (y = yConeTop)
-  addFlight(midRightX, portalBeamY, zTopFlight, xTopEnd - 0.52, yConeTop, zTopFlight);
+  // Tingkat 2: bordes tengah (y = portalBeamY) naik ke pelat pendaratan atas (y = yConeTop, tinggi pagar bertemu 1,10 m platform!)
+  const platRailH = 1.10;
+  addFlight(midRightX, portalBeamY, zTopFlight, xTopEnd - 0.52, yConeTop, zTopFlight, railH, platRailH);
 
-  // Pelat pendaratan atas (top landing tab) menempel tepat pada bibir luar platform (z = -outerFilter) di depan bukaan pintu!
+  // Pelat pendaratan atas (top landing tab) menempel tepat di bibir luar platform (z = -outerFilter) di depan bukaan pintu!
   const tabW = 1.04;
   const tabD = 0.96;
   const tabZ = -outerFilter - tabD / 2;
   g.add(nm('stairTopLanding', at(rbox(tabW, 0.09, tabD, M.darkSteel, { bevel: 0.01, seg: 1 }), xTopEnd, yConeTop - 0.045, tabZ)));
-  // Konsol penopang pelat pendaratan atas ke sisi bawah platform
-  g.add(
-    strutBetween(
-      new THREE.Vector3(xTopEnd + 0.35, yConeTop - 0.95, -outerFilter + 0.15),
-      new THREE.Vector3(xTopEnd + 0.35, yConeTop - 0.05, tabZ - tabD / 2 + 0.12),
-      0.10,
-      M.darkSteel,
-      'landingBracket'
-    )
-  );
-  // Pagar pelat pendaratan atas (sisi belakang -Z & sisi kanan +X; sisi +Z terbuka ke bukaan pintu platform!)
-  g.add(nm('landingRail', at(rbox(tabW, 0.045, 0.045, M.safetyYel, { bevel: 0.008, seg: 1 }), xTopEnd, yConeTop + 1.10, -outerFilter - tabD + 0.04)));
-  g.add(nm('landingRail', at(rbox(0.045, 0.045, tabD, M.safetyYel, { bevel: 0.008, seg: 1 }), xTopEnd + tabW / 2 - 0.04, yConeTop + 1.10, tabZ)));
-  // 2 tiang sudut pelat pendaratan atas
-  for (const px of [xTopEnd - tabW / 2 + 0.04, xTopEnd + tabW / 2 - 0.04]) {
-    dummy.position.set(px, yConeTop + 0.55, -outerFilter - tabD + 0.04);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.set(1, 1.1, 1);
-    dummy.updateMatrix();
-    postMats.push(dummy.matrix.clone());
+  // 2 balok kantilever horizontal menancap langsung ke portalRingBeam (-halfSpan, y = yConeTop - 0,17) → tepat di bawah lantai platform!
+  const topCantZ0 = -outerFilter - tabD + 0.10;
+  const topCantZ1 = -dim.halfSpan;
+  const topCantLen = topCantZ1 - topCantZ0;
+  for (const sx of [-1, 1]) {
+    g.add(
+      nm(
+        'landingCantileverBeam',
+        at(rbox(0.11, 0.14, topCantLen, M.darkSteel, { bevel: 0.01, seg: 1 }), xTopEnd + sx * (tabW / 2 - 0.14), yConeTop - 0.17, (topCantZ0 + topCantZ1) / 2)
+      )
+    );
   }
+  // Pagar pelat pendaratan atas menyambung rapat dari ujung tangga 2 ke tiang sudut dan ke kusen bukaan platform!
+  const txL = xTopEnd - tabW / 2;
+  const txR = xTopEnd + tabW / 2 - 0.04;
+  const tzBack = -outerFilter - tabD + 0.04;
+  const tzJoin = -outerFilter - 0.04;
+  addLandingRail(txL, tzBack, txR, tzBack, yConeTop, platRailH);
+  addLandingRail(txR, tzBack, txR, tzJoin, yConeTop, platRailH);
 
   mergeStaticByMaterial(g, 'accessStair');
   g.add(makeInstanced(new RoundedBoxGeometry(0.28, 0.04, stairW - 0.08, 1, 0.006), M.steel, stepMats, 'stairTread'));
-  g.add(makeInstanced(new THREE.CylinderGeometry(0.02, 0.02, 1.0, 8), M.safetyYel, postMats, 'stairRailPost'));
+  g.add(makeInstanced(new THREE.CylinderGeometry(0.022, 0.022, 1.0, 8), M.safetyYel, postMats, 'stairRailPost'));
 
   return g;
 }
@@ -628,10 +690,16 @@ export default {
     const cabW = 1.95;
     const cabD = 1.62;
     const cabX = -halfSpan + cabW / 2 + 0.12;
+    const cabZ = -halfSpan - colW / 2 - cabD / 2 - 0.05;
     const cabMaxX = cabX + cabW / 2;
     const midLeftX = cabMaxX + 0.08;
     const midRightX = midLeftX + 1.24;
     const stairEntryX = halfSpan - 0.55;
+
+    // Fungsi elevasi tepat pada batang diagonal portalBracing bawah di z = ±halfSpan (agar konsol kabin & bordes 100% menancap!)
+    const braceSpan = halfSpan - 0.15;
+    const yBraceAt = (x) =>
+      undercarriageH + 0.25 + (1 - Math.min(1, Math.abs(x) / braceSpan)) * (portalBeamY - 0.15 - (undercarriageH + 0.25));
 
     const dim = {
       mouthWidth,
@@ -663,9 +731,11 @@ export default {
       cabW,
       cabD,
       cabX,
+      cabZ,
       midLeftX,
       midRightX,
       stairEntryX,
+      yBraceAt,
     };
 
     const bodyMat = paint(HOPPER_COLORS[p.color] ?? HOPPER_COLORS.Biru, 0.52);
@@ -987,9 +1057,9 @@ export default {
     bodyRoot.add(buildAccessStair(dim, p.operatorCabin));
 
     if (p.operatorCabin) {
-      const cab = buildOperatorCabin(bodyMat, cabW, cabD);
+      const cab = buildOperatorCabin(bodyMat, dim);
       // Posisi X relatif terhadap halfSpan (0 overhang di EH 6/7.5/9!), menempel rapi ke rangka sisi darat (-Z)
-      cab.position.set(cabX, portalBeamY - 0.02, -halfSpan - colW / 2 - cabD / 2 - 0.05);
+      cab.position.set(cabX, portalBeamY - 0.02, cabZ);
       bodyRoot.add(cab);
     }
 

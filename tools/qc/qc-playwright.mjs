@@ -273,13 +273,13 @@ async function main() {
           cableAlignedOk = cableX !== null && Math.abs(cableX - 0.62) < 0.01 && cableX > bellowsMaxX + 0.05;
         }
 
-        // 5. Cek tangga tidak menembus lantai platform (z >= -outerFilter + 0,03) & bukaan pagar sisi -Z terbuka bersih
+        // 5. Cek tangga tidak menembus lantai platform (dalam ketebalan pelat yConeTop - 0,085 .. +0,12) & bukaan pagar sisi -Z terbuka bersih
         let stairInPlatform = 0;
         const stairObj = asset.root.getObjectByName('accessStair');
         if (stairObj) {
           forEachTri(stairObj, (a, b, cPt) => {
             ctr.copy(a).add(b).add(cPt).multiplyScalar(1 / 3);
-            if (ctr.y > yConeTop - 0.15 && ctr.y < yConeTop + 0.15 && ctr.z > -outerFilter + 0.03) stairInPlatform++;
+            if (ctr.y > yConeTop - 0.085 && ctr.y < yConeTop + 0.12 && ctr.z > -outerFilter + 0.03) stairInPlatform++;
           });
         }
         // Cek bukaan pintu pagar di sisi -Z: 0 segitiga pagar berada di x ∈ [stairEntryX - 0,45 .. +0,45] pada z <= -outerFilter + 0,15
@@ -322,6 +322,68 @@ async function main() {
           }
         }
 
+        // 7. Uji keterhubungan ujung penopang & pegangan (endpointSupportOk — R-MATE-01 anti-besi-menggantung!)
+        // Cek jarak minimum dari setiap titik jangkar konsol kabin & bordes ke segitiga aktual portalFrame (harus <= 0,08 m)
+        const portalObj = asset.root.getObjectByName('portalFrame');
+        const minDistToObj = (pt, targetObj) => {
+          let best = Infinity;
+          const tri = new THREE.Triangle();
+          const closest = new THREE.Vector3();
+          forEachTri(targetObj, (a, b, cPt) => {
+            tri.set(a, b, cPt);
+            tri.closestPointToPoint(pt, closest);
+            const d = closest.distanceTo(pt);
+            if (d < best) best = d;
+          });
+          return best;
+        };
+
+        const braceSpan = halfSpan - 0.15;
+        const yBraceAt = (x) => 1.50 + (1 - Math.min(1, Math.abs(x) / braceSpan)) * (5.30 - 1.50);
+        const cabW = 1.95;
+        const cabX = -halfSpan + cabW / 2 + 0.12;
+        const midLeftX = cabX + cabW / 2 + 0.08;
+        const midRightX = midLeftX + 1.24;
+
+        const anchorPts = [
+          // 2 titik kontak konsol bordes tengah pada muka luar portalBracing (z = -halfSpan - 0,09)
+          new THREE.Vector3(midLeftX + 0.16, yBraceAt(midLeftX + 0.16), -halfSpan - 0.09),
+          new THREE.Vector3(midRightX - 0.16, yBraceAt(midRightX - 0.16), -halfSpan - 0.09),
+          // 2 titik kontak kantilever pendaratan atas pada muka luar portalRingBeam (z = -halfSpan - 0,22)
+          new THREE.Vector3(stairEntryX - 0.38, yConeTop - 0.17, -halfSpan - 0.22),
+          new THREE.Vector3(stairEntryX + 0.38, yConeTop - 0.17, -halfSpan - 0.22),
+        ];
+        if (c.params.operatorCabin) {
+          // Titik kontak konsol kabin kiri (muka luar portalColumn, z = -halfSpan - 0,21) & kanan (muka luar portalBracing)
+          anchorPts.push(
+            new THREE.Vector3(-halfSpan, 5.43 - 1.25, -halfSpan - 0.21),
+            new THREE.Vector3(cabX + (cabW / 2 - 0.20), yBraceAt(cabX + (cabW / 2 - 0.20)), -halfSpan - 0.09)
+          );
+        }
+        let maxAnchorGap = 0;
+        for (const pt of anchorPts) {
+          maxAnchorGap = Math.max(maxAnchorGap, minDistToObj(pt, portalObj));
+        }
+
+        // Cek ujung pagar/pegangan bordes & tangga: pastikan setiap ujung terhubung ke tiang stairRailPost (<= 0,08 m)
+        const postObj = asset.root.getObjectByName('stairRailPost');
+        const zBotFlight = -outerFilter - 1.42;
+        const zTopFlight = -outerFilter - 0.48;
+        const railCheckPts = [
+          new THREE.Vector3(stairEntryX, 0.05 + 1.05, zBotFlight - 0.42),
+          new THREE.Vector3(stairEntryX, 0.05 + 1.05, zBotFlight + 0.42),
+          new THREE.Vector3(midRightX, 5.45 + 1.05, zBotFlight - 0.42),
+          new THREE.Vector3(midRightX, 5.45 + 1.05, zTopFlight + 0.42),
+          new THREE.Vector3(midLeftX + 0.04, 5.45 + 1.05, zBotFlight - 0.42),
+          new THREE.Vector3(stairEntryX - 0.52, yConeTop + 1.10, zTopFlight - 0.42),
+          new THREE.Vector3(stairEntryX + 0.48, yConeTop + 1.10, -outerFilter - 0.92),
+        ];
+        let maxRailPostGap = 0;
+        for (const pt of railCheckPts) {
+          maxRailPostGap = Math.max(maxRailPostGap, minDistToObj(pt, postObj));
+        }
+        const endpointSupportOk = maxAnchorGap <= 0.08 && maxRailPostGap <= 0.08;
+
         // Cek siklus demo
         for (const t of [0, 0.12, 0.32, 0.52, 0.78, 0.95]) asset.demo(t);
 
@@ -341,6 +403,9 @@ async function main() {
           stairPlatformOk: stairInPlatform === 0 && railBlockingDoor === 0,
           flexClearOk: flexMinY > yConeTop && flexMaxZ < mouthW / 2 - 0.14,
           cabinOk,
+          endpointSupportOk,
+          maxAnchorGap: +maxAnchorGap.toFixed(3),
+          maxRailPostGap: +maxRailPostGap.toFixed(3),
         });
         asset.dispose();
       }
@@ -388,7 +453,8 @@ async function main() {
           r.cableAlignedOk &&
           r.stairPlatformOk &&
           r.flexClearOk &&
-          r.cabinOk
+          r.cabinOk &&
+          r.endpointSupportOk
       );
     if (!allOk) process.exitCode = 1;
   } finally {

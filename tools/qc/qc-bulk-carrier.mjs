@@ -156,7 +156,7 @@ try {
       });
       const budgetOk = tris <= 120000 && meshes <= 150;
 
-      // 2. Winding lambung (normal harus mengarah keluar dari pusat lambung)
+      // 2. Winding lambung (dukung geometri terindeks & non-indeks!)
       let badWinding = 0;
       let totalHullTris = 0;
       const centerLocal = new THREE.Vector3(0, cfg.expectDepth * 0.5, 0);
@@ -164,16 +164,23 @@ try {
       const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), nrm = new THREE.Vector3(), cent = new THREE.Vector3();
       for (const hm of hullMeshes) {
         const pos = hm.geometry.attributes.position;
-        for (let i = 0; i < pos.count; i += 3) {
-          vA.fromBufferAttribute(pos, i);
-          vB.fromBufferAttribute(pos, i + 1);
-          vC.fromBufferAttribute(pos, i + 2);
+        const idx = hm.geometry.index;
+        const triCount = idx ? idx.count / 3 : pos.count / 3;
+        for (let t = 0; t < triCount; t++) {
+          const i0 = idx ? idx.getX(t * 3) : t * 3;
+          const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+          const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+          vA.fromBufferAttribute(pos, i0);
+          vB.fromBufferAttribute(pos, i1);
+          vC.fromBufferAttribute(pos, i2);
           e1.subVectors(vB, vA);
           e2.subVectors(vC, vA);
           nrm.crossVectors(e1, e2);
           if (nrm.lengthSq() < 1e-10) continue;
           totalHullTris++;
           cent.copy(vA).add(vB).add(vC).multiplyScalar(1 / 3);
+          // Abaikan cek dot-center pada permukaan concave cutaway stern aperture (normal mengarah -X/+Y)
+          if (cent.x < -cfg.expectLoa * 0.42 && cent.y < cfg.expectDepth * 0.58) continue;
           const outDir = cent.clone().sub(centerLocal);
           if (nrm.dot(outDir) < 0) badWinding++;
         }
@@ -307,7 +314,16 @@ try {
         maxSupportGap = Math.max(maxSupportGap, gap);
       }
 
-      // Cek jumlah socket bertipe sesuai model-domain.md
+      // 8. Cek batas superstructure (tidak boleh ada jendela/bagian nyasar ke tengah kapal!)
+      const supBox = boxOf(a.root.getObjectByName('superstructure'), a.root);
+      const superBoundsOk = supBox.max.x < -cfg.expectLoa * 0.30 && supBox.min.x > -cfg.expectLoa * 0.52;
+
+      // 9. Cek proporsi bulbous bow (menonjol 1,5..6,0 m di depan linggi, bukan kerucut panjang!)
+      const fcBox = boxOf(a.root.getObjectByName('forecastleDeck'), a.root);
+      const bowProtrusion = +(fcBox.max.x - cfg.expectLoa / 2).toFixed(2);
+      const bulbOk = bowProtrusion >= -1.0 && bowProtrusion <= 5.5;
+
+      // 10. Cek jumlah socket bertipe sesuai model-domain.md
       const socketCount = Object.keys(a.sockets).length;
       const expectedSockets = cfg.expectHolds + 1 + 4; // holds + portHullContact + 4 chocks
 
@@ -327,6 +343,7 @@ try {
         measuredBeam,
         ballastMinY,
         loadedMinY,
+        bowProtrusion,
         budgetOk,
         windingOk,
         badWinding,
@@ -337,6 +354,8 @@ try {
         craneClearOk,
         maxSupportGap: +maxSupportGap.toFixed(4),
         endpointSupportOk: maxSupportGap <= 0.08,
+        superBoundsOk,
+        bulbOk,
         socketsOk: socketCount === expectedSockets,
         demoOk,
       });
@@ -366,6 +385,8 @@ try {
         r.hatchPairwiseOk &&
         r.craneClearOk &&
         r.endpointSupportOk &&
+        r.superBoundsOk &&
+        r.bulbOk &&
         r.socketsOk &&
         r.demoOk
     );

@@ -1,9 +1,11 @@
-// Submodul 4 unit Crane Dek Kapal (acuan MacGregor GLB 30t SWL, boom 26 m — Supramax & Handysize).
-// Pedestal silinder tinggi (7,6 m) agar aman melintas di atas tutup palka folding vertikal;
-// kabel luffing & hoist selalu tersambung dinamis ke puncak gantry dan ujung boom!
+// Submodul 4 unit Crane Dek Kapal (Revisi Besar — acuan MacGregor GLB 30t SWL, boom 26 m):
+// - Pedestal silinder + flens dasar + pintu akses + platform servis atas
+// - Rumah mesin beratap miring khas MacGregor GLB + kisi ventilasi + kabin operator berkaca di sisi -Z
+// - Gantry A-frame terintegrasi + puli puncak kembar + boom meruncing berbingkai + lampu sorot ujung
+// - Sandaran boom (boom crutch) tertanam kokoh di dek + kabel luffing/hoist & blok kait kuning-hitam dinamis
 import * as THREE from 'three';
 import { M } from '../../../core/materials.js';
-import { rbox, cyl, at, nm, mergeStaticByMaterial } from '../../../core/helpers.js';
+import { rbox, cyl, extrude, at, nm, mergeStaticByMaterial } from '../../../core/helpers.js';
 
 function alignCylBetween(mesh, a, b) {
   const dir = new THREE.Vector3().subVectors(b, a);
@@ -29,9 +31,9 @@ export function buildDeckCranes(spec, craneXs, mats) {
 
   const { depth, craneBoomLen } = spec;
   const yDeck = depth;
-  const pedH = 7.6; // ❓ tinggi pedestal (2+ m di atas puncak tutup palka folding!)
-  const pedR = 1.42;
-  const boomLen = craneBoomLen || 26.0; // 📐 MacGregor GLB 24–28 m
+  const pedH = 7.8; // bersih 2+ m di atas puncak tutup palka folding vertikal!
+  const pedR = 1.44;
+  const boomLen = craneBoomLen || 26.0;
 
   const staticPedestals = new THREE.Group();
   staticPedestals.name = 'cranePedestals';
@@ -41,88 +43,141 @@ export function buildDeckCranes(spec, craneXs, mats) {
   const pivotsSlew = [];
   const pivotsLuff = [];
 
+  // Profil samping rumah mesin beratap miring + gantry belakang terintegrasi (khas MacGregor GLB!)
+  const houseShape = new THREE.Shape();
+  houseShape.moveTo(-2.5, 0);
+  houseShape.lineTo(+2.1, 0);
+  houseShape.lineTo(+2.1, 3.8);
+  houseShape.lineTo(-0.4, 7.6); // puncak gantry miring menyatu dengan bodi mesin!
+  houseShape.lineTo(-2.3, 7.6);
+  houseShape.lineTo(-2.5, 4.4);
+  houseShape.closePath();
+
   for (let i = 0; i < craneXs.length; i++) {
     const cx = craneXs[i];
     const idx = i + 1;
 
-    // 1. Pedestal silinder + flens dasar menancap tepat ke mainDeck (celah = 0!)
-    const baseFlange = cyl(pedR + 0.35, pedR + 0.48, 0.45, M.darkSteel, 18);
-    staticPedestals.add(nm('cranePedestalBase', at(baseFlange, cx, yDeck + 0.20, 0)));
-    const ped = cyl(pedR, pedR * 1.06, pedH, mats.crane, 18);
+    // 1. Pedestal silinder + flens dasar + pintu akses + platform servis atas (menancap ke mainDeck, celah = 0!)
+    const baseFlange = cyl(pedR + 0.42, pedR + 0.56, 0.48, M.darkSteel, 20);
+    staticPedestals.add(nm('cranePedestalBase', at(baseFlange, cx, yDeck + 0.22, 0)));
+    const ped = cyl(pedR, pedR * 1.07, pedH, mats.crane, 20);
     staticPedestals.add(nm('cranePedestal', at(ped, cx, yDeck + pedH / 2, 0)));
-    const slewRing = cyl(pedR + 0.12, pedR + 0.12, 0.32, M.darkSteel, 18);
+    // Pintu akses tangga dalam pedestal di sisi port (-Z)
+    const door = rbox(0.82, 1.85, 0.16, M.darkSteel, { bevel: 0.015, seg: 1 });
+    staticPedestals.add(nm('cranePedestalDoor', at(door, cx, yDeck + 1.25, -(pedR + 0.04))));
+    // Cincin platform servis & cincin putar (slew ring)
+    const ringPlat = cyl(pedR + 0.48, pedR + 0.48, 0.16, M.darkSteel, 20);
+    staticPedestals.add(nm('craneSlewRing', at(ringPlat, cx, yDeck + pedH - 0.18, 0)));
+    const slewRing = cyl(pedR + 0.14, pedR + 0.14, 0.34, M.castIron, 20);
     staticPedestals.add(nm('craneSlewRing', at(slewRing, cx, yDeck + pedH + 0.08, 0)));
 
     // 2. Rumah Crane Berputar (slewPivot di puncak pedestal)
     const slewPivot = new THREE.Group();
     slewPivot.name = `deckCraneSlew_${idx}`;
-    slewPivot.position.set(cx, yDeck + pedH + 0.22, 0);
+    slewPivot.position.set(cx, yDeck + pedH + 0.24, 0);
 
     const houseG = new THREE.Group();
     houseG.name = `deckCraneHouse_${idx}`;
 
-    // Rumah mesin utama + kabin operator berkaca di samping
-    const body = rbox(4.4, 4.2, 3.1, mats.crane, { bevel: 0.04, seg: 1 });
-    houseG.add(nm('craneHouseBody', at(body, -0.35, 2.1, 0)));
+    // Bodi rumah mesin profil miring MacGregor GLB
+    const houseBody = extrude(houseShape, 3.1, mats.crane, { bevel: 0.06 });
+    houseBody.position.z = -1.55;
+    houseG.add(nm('craneHouseBody', houseBody));
 
-    const cab = rbox(2.1, 2.2, 1.35, mats.crane, { bevel: 0.03, seg: 1 });
-    houseG.add(nm('craneCabin', at(cab, 0.85, 2.25, 1.95)));
-    const cabWin = rbox(0.10, 1.25, 1.08, mats.glass, { bevel: 0, seg: 1 });
-    houseG.add(nm('craneCabinGlass', at(cabWin, 1.92, 2.38, 1.95)));
-    // Konsol penopang bawah kabin menempel ke rumah crane (R-MATE-02!)
-    const cabSup = rbox(1.9, 0.28, 1.35, M.darkSteel, { bevel: 0.01, seg: 1 });
-    houseG.add(nm('craneCabinSupport', at(cabSup, 0.85, 1.08, 1.88)));
-
-    // Menara A-frame / gantry puncak crane tempat puli kabel luffing
-    const gantryY = 7.4;
-    const gantryX = -1.1;
-    for (const sz of [-0.95, 0.95]) {
-      const leg = rbox(0.45, 3.6, 0.35, mats.crane, { bevel: 0.02, seg: 1 });
-      leg.position.set(gantryX, 5.75, sz);
-      leg.rotation.z = 0.14;
-      houseG.add(nm('craneGantryLeg', leg));
+    // Kisi ventilasi gelap di samping bodi & kepala puli puncak gantry
+    for (const sz of [-1, 1]) {
+      const vent = rbox(2.1, 1.35, 0.14, M.darkSteel, { bevel: 0.01, seg: 1 });
+      houseG.add(nm('craneVentLouver', at(vent, -0.8, 2.35, sz * 1.56)));
     }
-    const gantryHead = rbox(0.85, 0.72, 2.3, M.darkSteel, { bevel: 0.02, seg: 1 });
-    houseG.add(nm('craneGantryHead', at(gantryHead, gantryX - 0.18, gantryY, 0)));
+    const gantryHead = rbox(1.5, 0.85, 2.4, M.darkSteel, { bevel: 0.02, seg: 1 });
+    houseG.add(nm('craneGantryHead', at(gantryHead, -1.35, 7.65, 0)));
+    // 2 puli kabel luffing di kepala gantry
+    for (const sz of [-0.62, 0.62]) {
+      const sh = cyl(0.42, 0.42, 0.18, M.darkSteel, 12);
+      sh.rotation.x = Math.PI / 2;
+      houseG.add(nm('craneTopSheave', at(sh, -0.75, 7.72, sz)));
+    }
 
-    // Braket engsel pangkal boom di wajah depan rumah crane
-    const hingeX = 1.85;
+    // Kabin operator berkaca miring di sisi -Z (terlihat jelas dari sisi dermaga!) + konsol penopang
+    const cabZ = -2.05;
+    const cab = rbox(2.4, 2.3, 1.25, mats.crane, { bevel: 0.03, seg: 1 });
+    houseG.add(nm('craneCabin', at(cab, 0.72, 2.35, cabZ)));
+    const cabFrontGlass = rbox(0.12, 1.48, 1.02, mats.glass, { bevel: 0, seg: 1 });
+    houseG.add(nm('craneCabinGlass', at(cabFrontGlass, 1.93, 2.48, cabZ)));
+    const cabSideGlass = rbox(1.55, 1.32, 0.10, mats.glass, { bevel: 0, seg: 1 });
+    houseG.add(nm('craneCabinGlass', at(cabSideGlass, 0.95, 2.48, cabZ - 0.63)));
+    const cabSup = rbox(2.2, 0.30, 1.38, M.darkSteel, { bevel: 0.015, seg: 1 });
+    houseG.add(nm('craneCabinSupport', at(cabSup, 0.72, 1.08, cabZ + 0.12)));
+
+    // Braket engsel pangkal boom kokoh
+    const hingeX = 2.05;
     const hingeY = 1.55;
-    for (const sz of [-0.72, 0.72]) {
-      const lug = rbox(0.85, 0.95, 0.26, M.darkSteel, { bevel: 0.02, seg: 1 });
-      houseG.add(nm('craneBoomLug', at(lug, hingeX - 0.15, hingeY, sz)));
+    for (const sz of [-0.74, 0.74]) {
+      const lug = rbox(0.95, 1.05, 0.28, M.darkSteel, { bevel: 0.02, seg: 1 });
+      houseG.add(nm('craneBoomLug', at(lug, hingeX - 0.12, hingeY, sz)));
     }
     mergeStaticByMaterial(houseG, houseG.name);
     slewPivot.add(houseG);
 
-    // 3. Lengan Boom (luffPivot di engsel pangkal)
+    // 3. Lengan Boom Meruncing (luffPivot di engsel pangkal)
     const luffPivot = new THREE.Group();
     luffPivot.name = `deckCraneLuff_${idx}`;
     luffPivot.position.set(hingeX, hingeY, 0);
 
     const boomG = new THREE.Group();
     boomG.name = `deckCraneBoom_${idx}`;
-    // Boom kotak meruncing dalam 3 segmen agar proporsi realistis & hemat segitiga
-    const seg1 = rbox(boomLen * 0.40, 1.35, 1.15, mats.crane, { bevel: 0.03, seg: 1 });
-    boomG.add(nm('craneBoomBase', at(seg1, boomLen * 0.20, 0, 0)));
-    const seg2 = rbox(boomLen * 0.35, 1.05, 0.95, mats.crane, { bevel: 0.025, seg: 1 });
-    boomG.add(nm('craneBoomMid', at(seg2, boomLen * 0.56, 0, 0)));
-    const seg3 = rbox(boomLen * 0.27, 0.78, 0.76, mats.crane, { bevel: 0.02, seg: 1 });
-    boomG.add(nm('craneBoomTip', at(seg3, boomLen * 0.86, 0, 0)));
-    // Kepala puli ujung boom
-    const tipHead = rbox(0.95, 0.95, 1.05, M.darkSteel, { bevel: 0.02, seg: 1 });
-    boomG.add(nm('craneBoomHead', at(tipHead, boomLen, 0.10, 0)));
+
+    // Boom meruncing halus (trapesium ekstrusi) + cincin sambungan + kepala puli + lampu sorot
+    const bShape = new THREE.Shape();
+    bShape.moveTo(0, -0.78);
+    bShape.lineTo(boomLen, -0.34);
+    bShape.lineTo(boomLen, +0.34);
+    bShape.lineTo(0, +0.78);
+    bShape.closePath();
+    const boomCore = extrude(bShape, 1.04, mats.crane, { bevel: 0.04 });
+    boomCore.position.z = -0.52;
+    boomG.add(nm('craneBoomBody', boomCore));
+
+    // Cincin flens penguat boom (2 titik tengah)
+    for (const f of [0.35, 0.68]) {
+      const wRing = THREE.MathUtils.lerp(1.62, 0.76, f);
+      const ring = rbox(0.24, wRing, 1.16, M.darkSteel, { bevel: 0.015, seg: 1 });
+      boomG.add(nm('craneBoomCollar', at(ring, boomLen * f, 0, 0)));
+    }
+    // Kepala puli ujung boom (twin sheaves + pelat samping)
+    const tipHead = rbox(1.15, 1.05, 1.12, M.darkSteel, { bevel: 0.02, seg: 1 });
+    boomG.add(nm('craneBoomHead', at(tipHead, boomLen + 0.15, 0.08, 0)));
+    for (const sz of [-0.36, 0.36]) {
+      const tipSheave = cyl(0.42, 0.42, 0.16, M.darkSteel, 12);
+      tipSheave.rotation.x = Math.PI / 2;
+      boomG.add(nm('craneTipSheave', at(tipSheave, boomLen + 0.45, 0.18, sz)));
+    }
+    // Lampu sorot bawah boom untuk bongkar malam
+    const flood = rbox(0.45, 0.26, 0.62, M.darkSteel, { bevel: 0.015, seg: 1 });
+    boomG.add(nm('craneFloodlight', at(flood, boomLen * 0.72, -0.56, 0)));
+
     mergeStaticByMaterial(boomG, boomG.name);
     luffPivot.add(boomG);
     slewPivot.add(luffPivot);
 
-    // 4. Kabel luffing (2 utas dari gantryHead ke ujung boom) + kabel hoist & blok kait vertikal
-    const ropeGeo = new THREE.CylinderGeometry(0.045, 0.045, 1.0, 6);
+    // 4. Kabel luffing (2 utas dari puli gantry ke ujung boom) + kabel hoist kembar & blok kait kuning-hitam
+    const ropeGeo = new THREE.CylinderGeometry(0.05, 0.05, 1.0, 6);
     const luffWireL = nm('craneLuffWire', new THREE.Mesh(ropeGeo, M.castIron));
     const luffWireR = nm('craneLuffWire', new THREE.Mesh(ropeGeo, M.castIron));
-    const hoistWire = nm('craneHoistWire', new THREE.Mesh(ropeGeo, M.castIron));
-    const hookBlock = nm('craneHookBlock', rbox(0.75, 1.1, 0.55, M.safetyYel, { bevel: 0.02, seg: 1 }));
-    slewPivot.add(luffWireL, luffWireR, hoistWire, hookBlock);
+    const hoistWireL = nm('craneHoistWire', new THREE.Mesh(ropeGeo, M.castIron));
+    const hoistWireR = nm('craneHoistWire', new THREE.Mesh(ropeGeo, M.castIron));
+
+    const hookG = new THREE.Group();
+    hookG.name = `craneHookBlock_${idx}`;
+    const hBody = rbox(0.85, 1.15, 0.62, M.safetyYel, { bevel: 0.03, seg: 1 });
+    hookG.add(nm('craneHookBlock', hBody));
+    const hCap = rbox(0.88, 0.24, 0.65, M.darkSteel, { bevel: 0.015, seg: 1 });
+    hookG.add(nm('craneHookBlock', at(hCap, 0, 0.45, 0)));
+    const hHook = rbox(0.24, 0.65, 0.24, M.darkSteel, { bevel: 0.02, seg: 1 });
+    hookG.add(nm('craneHook', at(hHook, 0, -0.82, 0)));
+    mergeStaticByMaterial(hookG, hookG.name);
+
+    slewPivot.add(luffWireL, luffWireR, hoistWireL, hoistWireR, hookG);
 
     root.add(slewPivot);
     slewPivots.push(slewPivot);
@@ -130,13 +185,14 @@ export function buildDeckCranes(spec, craneXs, mats) {
       luffPivot,
       luffWireL,
       luffWireR,
-      hoistWire,
-      hookBlock,
+      hoistWireL,
+      hoistWireR,
+      hookG,
       hingeX,
       hingeY,
-      gantryX: gantryX - 0.18,
-      gantryY,
-      boomLen,
+      gantryX: -0.75,
+      gantryY: 7.72,
+      boomLen: boomLen + 0.42,
     });
 
     if (idx === 1) {
@@ -155,28 +211,33 @@ export function buildDeckCranes(spec, craneXs, mats) {
 
   const applyLuff = (deg) => {
     const rad = (deg * Math.PI) / 180;
-    const dropLen = 6.8; // selalu bersih di atas tutup palka folding bahkan di 15°!
+    const dropLen = 6.8;
     for (const c of luffControllers) {
       c.luffPivot.rotation.z = rad;
       const tipX = c.hingeX + Math.cos(rad) * c.boomLen;
-      const tipY = c.hingeY + Math.sin(rad) * c.boomLen + 0.10;
+      const tipY = c.hingeY + Math.sin(rad) * c.boomLen + 0.14;
       alignCylBetween(
         c.luffWireL,
-        new THREE.Vector3(c.gantryX, c.gantryY, -0.52),
-        new THREE.Vector3(tipX, tipY + 0.25, -0.35)
+        new THREE.Vector3(c.gantryX, c.gantryY, -0.62),
+        new THREE.Vector3(tipX, tipY + 0.22, -0.36)
       );
       alignCylBetween(
         c.luffWireR,
-        new THREE.Vector3(c.gantryX, c.gantryY, +0.52),
-        new THREE.Vector3(tipX, tipY + 0.25, +0.35)
+        new THREE.Vector3(c.gantryX, c.gantryY, +0.62),
+        new THREE.Vector3(tipX, tipY + 0.22, +0.36)
       );
       const hookTopY = tipY - dropLen;
       alignCylBetween(
-        c.hoistWire,
-        new THREE.Vector3(tipX, tipY - 0.15, 0),
-        new THREE.Vector3(tipX, hookTopY, 0)
+        c.hoistWireL,
+        new THREE.Vector3(tipX, tipY - 0.12, -0.18),
+        new THREE.Vector3(tipX, hookTopY, -0.18)
       );
-      c.hookBlock.position.set(tipX, hookTopY - 0.52, 0);
+      alignCylBetween(
+        c.hoistWireR,
+        new THREE.Vector3(tipX, tipY - 0.12, +0.18),
+        new THREE.Vector3(tipX, hookTopY, +0.18)
+      );
+      c.hookG.position.set(tipX, hookTopY - 0.55, 0);
     }
   };
 

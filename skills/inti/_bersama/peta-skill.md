@@ -1,6 +1,6 @@
 # Peta Skill & Alur Kerja (T1 & T2)
 
-> Catatan: Skill penuh baru dibekukan setelah **1 aset curah kering** melewati alur lengkap di Tahap C (aturan teruji di lapangan, bukan teori). Dokumen ini adalah kerangka kerja bersama.
+> Catatan: 4 skill inti alur aset (`pencatat-referensi`, `spesifikasi-aset`, `bangun-aset`, `qc-anti-slop`) sudah dibekukan setelah aset pertama **`H` Eco-Hopper** melewati alur lengkap di Tahap C. Skill rakit dunia, adegan, dan render (7–9) akan dibekukan saat tahapnya berjalan.
 
 ## 1. Pengarah (*Router*) — T1
 

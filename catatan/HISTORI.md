@@ -1704,6 +1704,20 @@ Seluruh cek *pairwise* digabungkan permanen ke `tools/qc/qc-playwright.mjs` dan 
 
 **Revisi 3 (QC visual user dari GitHub Pages `https://fragjoe.github.io/Simulator/`):** foto QC user menangkap konsol bawah kabin (`H:cabinFloor`), konsol bordes (`H:stairStringer`), dan ujung pagar bordes/tangga menggantung di udara (lolos uji tabrakan karena memang berada di ruang kosong). Diperbaiki dengan balok kantilever tertanam ke `portalLongBeam`/`portalRingBeam`, siku diagonal menancap presisi ke `portalColumn` & `portalBracing`, tiang sudut wajib di semua ujung tangga & bordes, serta ditambah **uji keterhubungan ujung (`endpointSupportOk`, `maxAnchorGap = 0,000 m`, `maxRailPostGap = 0,000 m`)** di `tools/qc/qc-playwright.mjs`.
 
+### §64. Retro Eco-Hopper & Pembekuan 4 Skill Inti (8 Desember 2026)
+
+Setelah user menyetujui `H` Eco-Hopper sebagai aset pertama yang lulus alur lengkap, dilakukan *retro* dan pembekuan skill inti (Opsi A):
+1. **Perkakas bersama:** `mergeStaticByMaterial` dipindahkan dari `src/assets/alat/eco-hopper/index.js` ke `src/core/helpers.js` agar bisa langsung dipakai aset berikutnya untuk menjaga anggaran *draw call* (`R-PERF-01`).
+2. **Promosi 3 temuan ke aturan resmi:** temuan Eco-Hopper di `catatan/temuan.md` dipromosikan menjadi `R-MATE-02` (uji keterhubungan ujung / anti-melayang ≤ 8 cm) dan `R-COLL-02` (audit tabrakan *pairwise* antar-bagian berdekatan + uji irisan segitiga aktual pada mesh gabungan) di `skills/inti/_bersama/aturan-anti-slop.md` dan `daftar-cek-qc.md`.
+3. **Pembekuan 4 `SKILL.md` inti (format ramping T2, ≤ 100 baris):** `pencatat-referensi`, `spesifikasi-aset`, `bangun-aset`, dan `qc-anti-slop` ditulis di `skills/inti/<nama>/SKILL.md` berdasarkan praktik nyata Eco-Hopper.
+
+### §65. Aset Kedua Lewat Alur Lengkap: `K` Kapal Curah Kering (8 Desember 2026)
+
+Aset `K` (`src/assets/kapal/bulk-carrier/`) dibangun mengikuti 4 skill inti yang baru dibekukan:
+1. **Referensi (`REF-003`, `REF-004`) & Spek (`spek/bulk-carrier.md`):** acuan **Kamsarmax/Panamax 82k DWT** (`229 × 32,26 × 20,15 m`, 7 palka *side-rolling*, *gearless*) sebagai default, ditambah preset **Ultramax/Supramax 63k DWT** (`199,9 × 32,26 m`, 5 palka *folding* + 4 crane dek 30t) dan **Handysize 38k DWT** (`180 × 28,4 m`, 5 palka *folding* + 4 crane dek 30t); 4 pilihan warna lambung, 2 opsi sekoci (*free-fall* & *davit* sisi), serta tumpukan biji gandum/jagung (`angle of repose 27°`) di dalam palka. Tongkang ditunda sesuai arahan user.
+2. **Arsitektur 5 modul:** `hull.js` (lambung *loft* stasiun halus + *bulbous bow* + dek berlubang palka nyata via `Shape.holes` + ruang palka interior + *forecastle* + kemudi/baling-baling + *mooring gear* + marka Plimsoll), `hatches.js` (tutup palka *side-rolling* & *folding* 2+2 berengsel ganda `θ` & `-2θ` + isi biji berskala dinamis di atas `holdFloorY`), `superstructure.js` (anjungan 5 tingkat + *bridge wings* berkonsol + cerobong + radar berputar + sekoci), `deck-crane.js` (4 crane GLB 30t + kabel luffing/hoist dinamis), `index.js` (parameter, preset, joint, socket bertipe, `demo(t)`, dan `focus: Box3` ketat agar kamera/bayangan tajam meski laut radius 500 m aktif).
+3. **Verifikasi QC Playwright (`tools/qc/qc-bulk-carrier.mjs`):** lulus 100% di 4 konfigurasi (`0` error/404, `48,5k–62,6k` segitiga / batas `120k`, `76–121` mesh / batas `150`, `0` *winding* terbalik, `0` tabrakan *pairwise* tutup palka & crane, `0` celah penopang, `ballast`/`loaded` tepat sesuai spek) serta regresi `tools/qc/qc-playwright.mjs` (Eco-Hopper & Galeri) lulus 100%.
+
 ---
 
 ## Lampiran A: daftar istilah yang muncul

@@ -25,10 +25,9 @@
  * ============================================================================ */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Asset } from '../../../core/asset.js';
 import { M, paint } from '../../../core/materials.js';
-import { rbox, cyl, at, nm, shadowAll, canvasTexture } from '../../../core/helpers.js';
+import { rbox, cyl, at, nm, shadowAll, canvasTexture, mergeStaticByMaterial } from '../../../core/helpers.js';
 import { hold } from '../../../core/anim.js';
 import { buildUndercarriage } from './undercarriage.js';
 import { buildFlexFlap, buildDischargeUnit } from './mechanisms.js';
@@ -133,52 +132,6 @@ function hazardTexture() {
   });
   t.wrapS = THREE.RepeatWrapping;
   return t;
-}
-
-// Gabungkan mesh statis bermaterial sama di dalam sebuah Group agar hemat draw call (R-PERF-01).
-function mergeStaticByMaterial(group, fallbackName, { recursive = false } = {}) {
-  group.updateMatrixWorld(true);
-  const invRoot = group.matrixWorld.clone().invert();
-  const buckets = new Map();
-  const toRemove = [];
-
-  const collect = (node) => {
-    for (const child of [...node.children]) {
-      if (child.isMesh) {
-        if (child.isInstancedMesh) continue;
-        const mat = child.material;
-        if (!mat || mat.map || mat.transparent) continue;
-        let g = child.geometry.clone();
-        if (g.index) g = g.toNonIndexed();
-        const m = child.matrixWorld.clone().premultiply(invRoot);
-        g.applyMatrix4(m);
-        if (!g.attributes.normal) g.computeVertexNormals();
-        for (const k of Object.keys(g.attributes)) {
-          if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
-        }
-        if (!buckets.has(mat)) buckets.set(mat, { mat, geos: [], name: child.name || fallbackName });
-        buckets.get(mat).geos.push(g);
-        toRemove.push(child);
-      } else if (recursive && child.isGroup) {
-        collect(child);
-      }
-    }
-  };
-  collect(group);
-
-  for (const ch of toRemove) {
-    ch.parent.remove(ch);
-    ch.geometry.dispose();
-  }
-  for (const { mat, geos, name } of buckets.values()) {
-    const merged = mergeGeometries(geos, false);
-    for (const g of geos) g.dispose();
-    const mesh = new THREE.Mesh(merged, mat);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    group.add(nm(name, mesh));
-  }
-  return group;
 }
 
 // Bangun 1 unit kotak filter baghouse reverse-jet + kipas hisap (extractor fan) + saluran udara (📐 REF-001).

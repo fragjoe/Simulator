@@ -11,8 +11,9 @@ import fender from '../assets/tambat/fender/index.js';
 import quay from '../assets/infrastruktur/quay/index.js';
 import breakwater from '../assets/infrastruktur/breakwater/index.js';
 import ecoHopper from '../assets/alat/eco-hopper/index.js';
+import bulkCarrier from '../assets/kapal/bulk-carrier/index.js';
 
-const REGISTRY = [container, bollard, fender, quay, breakwater, ecoHopper];
+const REGISTRY = [container, bollard, fender, quay, breakwater, ecoHopper, bulkCarrier];
 
 // ---------- Renderer, scene, cahaya ----------
 const app = document.getElementById('app');
@@ -95,8 +96,8 @@ function build({ reframe = true } = {}) {
   clearScene();
   if (state.mode === 'Galeri') {
     let x = 0;
-    // Aset lingkungan besar (dengan laut sendiri) tidak ikut galeri
-    const defs = REGISTRY.filter((d) => !['quay', 'breakwater'].includes(d.id));
+    // Aset lingkungan/perairan besar (dengan laut sendiri) tidak ikut galeri darat
+    const defs = REGISTRY.filter((d) => !['quay', 'breakwater', 'bulkCarrier'].includes(d.id));
     for (const def of defs) {
       // Di galeri, konteks besar (kapal, laut) dimatikan supaya semua aset berdiri di lantai yang sama.
       const extra = def.id === 'bollard' ? { showRope: false } : {};

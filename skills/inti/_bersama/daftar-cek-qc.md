@@ -9,10 +9,10 @@
 Jalankan pengecekan koordinat, *bounding box*, dan struktur kode sebelum menyerahkan aset ke user:
 
 1. **Ukuran & proporsi (`R-SCALE-01`):** panjang × lebar × tinggi total sesuai `spek/<aset>.md`.
-2. **Tidak melayang (`R-MATE-01`):** setiap bagian menempel pada penopangnya (celah = 0 atau sesuai desain).
-3. **Tidak tembus (`R-KIN-01`, `R-COLL-01`):** uji pose joint pada `min`, `tengah`, dan `maks` — tidak ada bagian yang saling menembus atau pivot keluar dari engsel.
+2. **Tidak melayang & uji keterhubungan ujung (`R-MATE-01`, `R-MATE-02`):** setiap bagian menempel pada penopangnya, serta ujung konsol/tangga/bordes/pagar lolos *endpoint support check* (jarak ≤ 8 cm ke struktur/tiang).
+3. **Tidak tembus, *pairwise* & segitiga aktual (`R-KIN-01`, `R-COLL-01`, `R-COLL-02`):** uji pose joint pada `min`, `tengah`, dan `maks`, uji tabrakan berpasangan (*pairwise*) antar-komponen berdekatan, dan pakai irisan segitiga aktual (bukan AABB kasar) untuk ruang bebas pada mesh gabungan.
 4. **Artikulasi & bevel (`R-BEVEL-01`, `R-ART-01`):** tepi terlihat berbevel ≥ 1 cm (kecuali pengecualian yang tercatat); bukaan berlapis; marka tetap datar.
-5. **Deterministik & performa (`R-DET-01`, `R-PERF-01`):** tanpa `Math.random()` / `Date.now()`; jumlah segitiga dan mesh masuk anggaran.
+5. **Deterministik & performa (`R-DET-01`, `R-PERF-01`):** tanpa `Math.random()` / `Date.now()`; bagian statis digabung (`mergeStaticByMaterial` di `src/core/helpers.js`); jumlah segitiga dan mesh masuk anggaran.
 6. **Label asal (`R-SRC-01`):** semua asumsi `❓` tertulis jelas di spek dan komentar kode.
 
 ---

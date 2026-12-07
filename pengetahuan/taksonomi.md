@@ -13,9 +13,9 @@
 | `F` | `tambat/fender` | Fender kerucut | Sudah ada |
 | `D` | `infrastruktur/quay` | Segmen dermaga | Sudah ada |
 | `P` | `infrastruktur/breakwater` | Pemecah ombak | Sudah ada |
-| `K` | `kapal/bulk-carrier` | Kapal curah / Tongkang | Rencana Tahap C |
+| `K` | `kapal/bulk-carrier` | Kapal curah / Tongkang | Menunggu QC visual (Panamax/Supramax/Handysize selesai; Tongkang menyusul) |
 | `G` | `alat/grab-crane` | Grab crane pelabuhan | Rencana Tahap C |
-| `H` | `alat/eco-hopper` | Eco-hopper anti-debu | Rencana Tahap C |
+| `H` | `alat/eco-hopper` | Eco-hopper anti-debu | Selesai (Tahap C) |
 | `U` | `alat/ship-unloader` | Ship unloader kontinu | Rencana Tahap C |
 | `L` | `alat/shiploader` | Shiploader dermaga | Rencana Tahap C |
 | `V` | `angkut/enclosed-conveyor` | Conveyor tertutup | Rencana Tahap C |

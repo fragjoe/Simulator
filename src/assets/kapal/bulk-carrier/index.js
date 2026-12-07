@@ -1,0 +1,491 @@
+/* ============================================================================
+ * KARTU ASET — Kapal Curah Kering (Dry Bulk Carrier)
+ * ----------------------------------------------------------------------------
+ * Kode QC   : K
+ * Kategori  : kapal/bulk-carrier
+ * Sumber    : 📐 REF-003 Kamsarmax/Panamax 82k DWT (Tsuneishi: LOA 229 m, Beam
+ *                32,26 m, Depth 20,15 m, Draft 14,5/7,5 m, 7 palka, gearless),
+ *                Ultramax/Supramax 63k DWT (199,9×32,26 m, 5 palka, 4 crane 30t),
+ *                Handysize 38k DWT (180×28,4 m, 5 palka, 4 crane 30t)
+ *             📐 REF-004 MacGregor side-rolling & folding hatch covers + GLB 30t
+ *                deck cranes (outreach 26 m, slew 0,2–0,4 rpm)
+ *             👤 konvensi arah kapal §60 (+X haluan, -X buritan, -Z port/dermaga,
+ *                +Z starboard/laut, +Y atas, y = 0 muka air), 4 pilihan warna
+ *                lambung, 2 opsi sekoci (free-fall & davit sisi), tumpukan biji
+ *             ❓ kurva lambung stasiun Cb ≈ 0,84, posisi detail deck gear
+ * Orientasi : +X haluan, -X buritan, -Z sisi dermaga (port), y = 0 muka air
+ * Parameter : shipClass (Panamax/Supramax/Handysize), hullColor (4 warna),
+ *             grainType (Gandum/Jagung), lifeboatType (freefall/davit), showSea
+ * Joint     : hatchOpen (0..1), cargoLevel (0..1), craneSlew (-180..+180°),
+ *             craneLuff (15..75°), rudderAngle (-35..+35°)
+ * Socket    : hold_1..hold_N (hatch_opening), portHullContact (hull_fender),
+ *             chock_bow_1/2 & chock_stern_1/2 (mooring_line)
+ * Pakai ulang: addSea (src/komponen/sea.js), mergeStaticByMaterial (helpers.js)
+ * ============================================================================ */
+import * as THREE from 'three';
+import { Asset } from '../../../core/asset.js';
+import { paint } from '../../../core/materials.js';
+import { shadowAll } from '../../../core/helpers.js';
+import { hold } from '../../../core/anim.js';
+import { addSea } from '../../../komponen/sea.js';
+import { buildHullAssembly } from './hull.js';
+import { buildHatchesAndCargo } from './hatches.js';
+import { buildSuperstructure } from './superstructure.js';
+import { buildDeckCranes } from './deck-crane.js';
+
+// Satu sumber kebenaran dimensi per kelas kapal (📐 REF-003 & REF-004).
+const SHIP_SPECS = {
+  Panamax: {
+    classLabel: 'Panamax',
+    loa: 229.0,
+    beam: 32.26,
+    depth: 20.15,
+    draftLoaded: 14.5,
+    draftBallast: 7.5,
+    holdCount: 7,
+    hatchType: 'side-rolling',
+    coamingH: 1.25,
+    craneCount: 0,
+    craneBoomLen: 0,
+    superMaxX: -81.5,
+    forecastleStartX: 87.5,
+    cargoZoneMinX: -80.0,
+    cargoZoneMaxX: 86.0,
+    hold1: { len: 14.5, wid: 12.8 },
+    holdStd: { len: 17.0, wid: 15.0 },
+  },
+  Supramax: {
+    classLabel: 'Supramax',
+    loa: 199.9,
+    beam: 32.26,
+    depth: 18.5,
+    draftLoaded: 13.3,
+    draftBallast: 6.8,
+    holdCount: 5,
+    hatchType: 'folding',
+    coamingH: 1.25,
+    craneCount: 4,
+    craneBoomLen: 26.0,
+    superMaxX: -69.5,
+    forecastleStartX: 75.5,
+    cargoZoneMinX: -68.0,
+    cargoZoneMaxX: 74.0,
+    hold1: { len: 14.0, wid: 13.0 },
+    holdStd: { len: 17.6, wid: 16.0 },
+  },
+  Handysize: {
+    classLabel: 'Handysize',
+    loa: 180.0,
+    beam: 28.4,
+    depth: 15.2,
+    draftLoaded: 10.4,
+    draftBallast: 5.5,
+    holdCount: 5,
+    hatchType: 'folding',
+    coamingH: 1.2,
+    craneCount: 4,
+    craneBoomLen: 26.0,
+    superMaxX: -62.5,
+    forecastleStartX: 67.5,
+    cargoZoneMinX: -61.5,
+    cargoZoneMaxX: 66.5,
+    hold1: { len: 12.8, wid: 12.0 },
+    holdStd: { len: 15.6, wid: 14.5 },
+  },
+};
+
+const HULL_COLORS = {
+  'Biru Navy': '#1d3557',
+  Hitam: '#22262b',
+  'Hijau Laut': '#1f4e46',
+  'Merah Marun': '#6b2323',
+};
+
+const GRAIN_COLORS = {
+  Gandum: '#d4a84f', // 📐 curah-kering.md
+  Jagung: '#e2b63b', // 📐 curah-kering.md
+};
+
+// Hitung posisi X semua palka (dari haluan #1 ke buritan #N) & posisi X crane di sela antar-palka.
+function computeHoldLayout(spec) {
+  const { holdCount, cargoZoneMinX, cargoZoneMaxX, hold1, holdStd } = spec;
+  const totalZone = cargoZoneMaxX - cargoZoneMinX;
+  const sumLens = hold1.len + (holdCount - 1) * holdStd.len;
+  const endMargin = spec.craneCount > 0 ? 4.0 : 4.8;
+  const gap = (totalZone - sumLens - endMargin * 2) / (holdCount - 1);
+
+  const holds = [];
+  // Susun dari haluan (+X, Palka #1) ke buritan (-X, Palka #N) sesuai konvensi maritim!
+  let cursor = cargoZoneMaxX - endMargin;
+  for (let i = 1; i <= holdCount; i++) {
+    const dim = i === 1 ? hold1 : holdStd;
+    const xCenter = cursor - dim.len / 2;
+    holds.push({ index: i, x: xCenter, len: dim.len, wid: dim.wid });
+    cursor -= dim.len + gap;
+  }
+
+  // Posisi crane tepat di tengah sela antar-palka (0 pada Panamax)
+  const craneXs = [];
+  if (spec.craneCount > 0) {
+    for (let i = 0; i < holds.length - 1; i++) {
+      const a = holds[i];
+      const b = holds[i + 1];
+      craneXs.push(((a.x - a.len / 2) + (b.x + b.len / 2)) / 2);
+    }
+  }
+  return { holds, craneXs };
+}
+
+export default {
+  id: 'bulkCarrier',
+  code: 'K',
+  label: 'Kapal curah kering',
+  icon: 'ship',
+  presets: {
+    'Kamsarmax 82k DWT (Panamax · Penuh)': {
+      shipClass: 'Panamax',
+      hullColor: 'Biru Navy',
+      grainType: 'Gandum',
+      lifeboatType: 'freefall',
+      showSea: true,
+    },
+    'Kamsarmax 82k DWT (Panamax · Hitam)': {
+      shipClass: 'Panamax',
+      hullColor: 'Hitam',
+      grainType: 'Jagung',
+      lifeboatType: 'freefall',
+      showSea: true,
+    },
+    'Ultramax 63k DWT (Supramax · 4 Crane)': {
+      shipClass: 'Supramax',
+      hullColor: 'Hijau Laut',
+      grainType: 'Jagung',
+      lifeboatType: 'davit',
+      showSea: true,
+    },
+    'Handysize 38k DWT (Pelabuhan Dangkal)': {
+      shipClass: 'Handysize',
+      hullColor: 'Merah Marun',
+      grainType: 'Gandum',
+      lifeboatType: 'davit',
+      showSea: true,
+    },
+  },
+  params: {
+    shipClass: {
+      label: 'Kelas kapal',
+      value: 'Panamax',
+      options: {
+        'Panamax / Kamsarmax (7 palka)': 'Panamax',
+        'Supramax / Ultramax (4 crane)': 'Supramax',
+        'Handysize (4 crane)': 'Handysize',
+      },
+    },
+    hullColor: { label: 'Warna lambung', value: 'Biru Navy', options: Object.keys(HULL_COLORS) },
+    grainType: { label: 'Jenis biji-bijian', value: 'Gandum', options: Object.keys(GRAIN_COLORS) },
+    lifeboatType: {
+      label: 'Tipe sekoci',
+      value: 'freefall',
+      options: { 'Buritan (Free-fall)': 'freefall', 'Sisi anjungan (Davit)': 'davit' },
+    },
+    showSea: { label: 'Tampilkan permukaan air', value: true },
+  },
+  labels: {
+    shipBody: 'Badan kapal curah',
+    hullAssembly: 'Rakitan lambung',
+    hullBody: 'Lambung baja',
+    hullAntifouling: 'Lambung bawah air (antifouling)',
+    hullBootTop: 'Garis batas air (boot-top)',
+    hullTopsides: 'Lambung atas (topsides)',
+    bulbousBow: 'Haluan gembung (bulbous bow)',
+    forecastleDeck: 'Geladak haluan (forecastle)',
+    forecastleHull: 'Dinding geladak haluan',
+    forecastleFloor: 'Lantai geladak haluan',
+    forecastleBulwark: 'Pagar depan haluan',
+    anchorWindlass: 'Mesin jangkar (windlass)',
+    anchorWindlassDrum: 'Drum rantai jangkar',
+    anchorWindlassMotor: 'Motor mesin jangkar',
+    anchorPocket: 'Kantong jangkar',
+    bowAnchor: 'Jangkar haluan',
+    foremast: 'Tiang lampu haluan',
+    foremastBase: 'Dudukan tiang haluan',
+    foremastYard: 'Palang tiang haluan',
+    mainDeckGroup: 'Dek utama & ruang palka',
+    mainDeck: 'Dek utama berlubang palka',
+    deckGunwale: 'Tepi pengaman samping dek',
+    cargoHoldInterior: 'Ruang dalam palka',
+    holdFloor: 'Dasar palka (tank top)',
+    holdBulkhead: 'Sekat melintang palka',
+    holdSideWall: 'Dinding samping palka',
+    holdHopperSlope: 'Lereng hopper samping palka',
+    sternPropulsion: 'Kemudi & baling-baling',
+    sternSkeg: 'Sirip lunas buritan (skeg)',
+    propellerPivot: 'Baling-baling 4 daun',
+    propellerHub: 'Poros baling-baling',
+    propellerBlade: 'Daun baling-baling',
+    rudderPivot: 'Daun kemudi (rudder)',
+    rudderStock: 'Poros kemudi',
+    rudderBlade: 'Daun kemudi',
+    mooringGear: 'Perlengkapan tambat dek',
+    mooringChock: 'Lubang tali tambat (chock)',
+    deckBollardBase: 'Pelat bollard dek',
+    deckBollardPost: 'Tiang bollard dek',
+    aftMooringWinch: 'Winch tambat buritan',
+    hullMarkings: 'Marka lambung & Plimsoll',
+    plimsollMark: 'Marka Plimsoll',
+    shipNameMark: 'Nama lambung kapal',
+    hatchSystem: 'Sistem palka & muatan biji',
+    hatchCoamingGroup: 'Dinding bibir palka (coaming)',
+    hatchCoaming: 'Dinding coaming palka',
+    coamingTopRail: 'Bibir rel atas coaming',
+    coamingStiffener: 'Rusuk pengaku coaming',
+    hatchTrackwayGroup: 'Rel geser tutup palka',
+    hatchTrackway: 'Balok rel geser samping',
+    trackwayLeg: 'Kaki penyangga rel geser',
+    hatchCoverPanel: 'Panel tutup palka',
+    hatchCoverRib: 'Rusuk pengaku tutup palka',
+    hatchCoverWheel: 'Roda geser tutup palka',
+    grainCargoPile: 'Tumpukan biji curah',
+    grainCargoBody: 'Isi biji dalam palka',
+    superstructure: 'Rumah anjungan 5 tingkat',
+    accommodationTier1: 'Akomodasi tingkat 1',
+    accommodationTier2: 'Akomodasi tingkat 2',
+    accommodationTier3: 'Akomodasi tingkat 3',
+    accommodationTier4: 'Akomodasi tingkat 4',
+    accommodationDeckCap: 'Lantai dek teras anjungan',
+    cabinWindowFrame: 'Bingkai jendela kabin',
+    cabinWindowGlass: 'Kaca jendela kabin',
+    terraceHandrail: 'Pagar teras anjungan',
+    terraceRailPost: 'Tiang pagar teras',
+    navigationBridge: 'Ruang kemudi anjungan',
+    bridgeRoof: 'Atap anjungan (compass deck)',
+    bridgeWindowFrame: 'Bingkai kaca anjungan',
+    bridgeWindowGlass: 'Kaca pandang anjungan',
+    bridgeWingFloor: 'Lantai sayap anjungan',
+    bridgeWingWall: 'Dinding sayap anjungan',
+    bridgeWingRail: 'Pagar sayap anjungan',
+    bridgeWingPost: 'Tiang pagar sayap',
+    bridgeWingBracket: 'Konsol penopang sayap anjungan',
+    funnelCasing: 'Rumah pangkal cerobong',
+    funnel: 'Cerobong asap (funnel)',
+    funnelBody: 'Badan cerobong asap',
+    funnelStripe: 'Pita warna cerobong',
+    funnelCap: 'Puncak cerobong asap',
+    exhaustPipe: 'Pipa knalpot cerobong',
+    radarMastBase: 'Dudukan tiang radar',
+    radarMast: 'Tiang radar & navigasi',
+    radarYard: 'Palang antena radar',
+    radarScannerPivot: 'Scanner radar berputar',
+    radarPedestal: 'Dudukan scanner radar',
+    radarScanner: 'Batang scanner radar',
+    lifeboatSkidPost: 'Tiang penyangga ramp sekoci',
+    lifeboatLaunchRamp: 'Ramp peluncur sekoci free-fall',
+    lifeboatHull: 'Sekoci penyelamat oranye',
+    lifeboatCanopy: 'Kabin sekoci penyelamat',
+    lifeboatDavit: 'Tiang davit sekoci',
+    lifeboatDavitArm: 'Lengan davit sekoci',
+    lifeboatCradle: 'Dudukan sekoci sisi',
+    deckCranes: 'Crane dek kapal (30t)',
+    cranePedestals: 'Pedestal crane dek',
+    cranePedestalBase: 'Flens dasar pedestal crane',
+    cranePedestal: 'Tiang pedestal crane',
+    craneSlewRing: 'Cincin putar crane',
+    craneHouseBody: 'Rumah mesin crane',
+    craneCabin: 'Kabin operator crane',
+    craneCabinGlass: 'Kaca kabin crane',
+    craneCabinSupport: 'Konsol kabin crane',
+    craneGantryLeg: 'Tiang gantry crane',
+    craneGantryHead: 'Kepala puli gantry crane',
+    craneBoomLug: 'Engsel pangkal boom',
+    craneBoomBase: 'Boom crane (pangkal)',
+    craneBoomMid: 'Boom crane (tengah)',
+    craneBoomTip: 'Boom crane (ujung)',
+    craneBoomHead: 'Kepala puli ujung boom',
+    craneLuffWire: 'Kabel luffing crane',
+    craneHoistWire: 'Kabel hoist crane',
+    craneHookBlock: 'Blok kait crane',
+    seaWater: 'Permukaan air laut',
+    seaBed: 'Dasar perairan',
+  },
+
+  create(p) {
+    const a = new Asset('bulkCarrier');
+    const R = a.root;
+    const spec = SHIP_SPECS[p.shipClass] ?? SHIP_SPECS.Panamax;
+
+    // Material bersama khusus kapal (di-cache via paint / MeshStandardMaterial)
+    const mats = {
+      topsides: paint(HULL_COLORS[p.hullColor] ?? HULL_COLORS['Biru Navy'], 0.5),
+      antifouling: paint('#8c2d24', 0.65),
+      boottop: paint('#1d2024', 0.55),
+      deck: paint('#4b6156', 0.72),
+      coaming: paint('#7c3029', 0.58),
+      hatchCover: paint('#6e2c26', 0.55),
+      holdInterior: paint('#5b626b', 0.78),
+      holdSlope: paint('#4d535b', 0.8),
+      white: paint('#eceff1', 0.45),
+      crane: paint('#e3b21b', 0.48),
+      grain: paint(GRAIN_COLORS[p.grainType] ?? GRAIN_COLORS.Gandum, 0.92),
+      bronze: new THREE.MeshStandardMaterial({ color: 0xb88a3e, roughness: 0.35, metalness: 0.85 }),
+      glass: new THREE.MeshStandardMaterial({ color: 0x162838, roughness: 0.12, metalness: 0.45 }),
+    };
+
+    const { holds, craneXs } = computeHoldLayout(spec);
+
+    // Wadah utama kapal (bergeser vertikal sesuai draft: y = -draft terhadap air y = 0!)
+    const shipBody = new THREE.Group();
+    shipBody.name = 'shipBody';
+    R.add(shipBody);
+
+    // 1. Lambung, dek berlubang palka, forecastle, kemudi/baling-baling, tambat, marka
+    const hull = buildHullAssembly(spec, holds, mats);
+    shipBody.add(hull.group);
+
+    // 2. Palka coaming, rel/tutup palka bergerak, dan tumpukan biji curah
+    const hatches = buildHatchesAndCargo(spec, holds, hull.holdFloorY, mats);
+    shipBody.add(hatches.group);
+
+    // 3. Rumah anjungan 5 tingkat, cerobong, tiang radar, dan sekoci
+    const sup = buildSuperstructure(spec, p.lifeboatType, mats);
+    shipBody.add(sup.group);
+
+    // 4. Crane dek 30t (hanya pada Supramax & Handysize)
+    const cranes = buildDeckCranes(spec, craneXs, mats);
+    if (cranes.group.children.length > 0) shipBody.add(cranes.group);
+
+    // 5. Permukaan air laut opsional di y = 0 (pakai ulang komponen sea.js!)
+    if (p.showSea) {
+      addSea(a, { seabed: -22, radius: 500, waveSpeed: 0.9, waveAmp: 0.05 });
+    }
+    a.hideGround = true;
+
+    // --- Joint (R-KIN-01) ---
+    a.addJoint('hatchOpen', {
+      label: 'Buka tutup palka',
+      type: 'fn',
+      min: 0,
+      max: 1,
+      value: 0.4,
+      unit: '',
+      pivots: hatches.pivotsForQc,
+      apply: (v) => hatches.applyHatchOpen(v),
+    });
+
+    a.addJoint('cargoLevel', {
+      label: 'Isi biji & sarat kapal',
+      type: 'fn',
+      min: 0,
+      max: 1,
+      value: 0.85,
+      unit: '',
+      apply: (v) => {
+        hatches.applyCargoLevel(v);
+        const draft = THREE.MathUtils.lerp(spec.draftBallast, spec.draftLoaded, v);
+        shipBody.position.y = -draft;
+      },
+    });
+
+    if (spec.craneCount > 0) {
+      a.addJoint('craneSlew', {
+        label: 'Putar crane dek',
+        type: 'fn',
+        min: -180,
+        max: 180,
+        value: -65,
+        unit: '°',
+        pivots: cranes.pivotsSlew,
+        apply: (deg) => cranes.applySlew(deg),
+      });
+
+      a.addJoint('craneLuff', {
+        label: 'Sudut lengan crane',
+        type: 'fn',
+        min: 15,
+        max: 75,
+        value: 48,
+        unit: '°',
+        pivots: cranes.pivotsLuff,
+        apply: (deg) => cranes.applyLuff(deg),
+      });
+    }
+
+    a.addJoint('rudderAngle', {
+      label: 'Sudut daun kemudi',
+      type: 'rot',
+      obj: hull.rudderPivot,
+      axis: 'y',
+      min: -35,
+      max: 35,
+      value: 0,
+      unit: '°',
+    });
+
+    // Gerak lingkungan halus deterministik (radar & baling-baling saat demo berjalan)
+    a.onUpdate((time) => {
+      sup.radarPivot.rotation.y = time * 1.4;
+      hull.propPivot.rotation.x = time * 0.6;
+    });
+
+    // --- Socket Bertipe (Selaras model-domain.md) ---
+    for (const h of holds) {
+      a.addSocket(`hold_${h.index}`, shipBody, h.x, spec.depth + spec.coamingH, 0, { type: 'hatch_opening' });
+    }
+    a.addSocket('portHullContact', shipBody, 0, spec.draftLoaded + 1.8, -spec.beam / 2, { type: 'hull_fender' });
+    for (const [name, c] of Object.entries(hull.mooringSockets)) {
+      a.addSocket(name, shipBody, c.x, c.y, c.z, { type: 'mooring_line' });
+    }
+
+    // --- Siklus Demo (t = 0..1): buka palka → bongkar & naik sarat → tutup palka hujan → pulih ---
+    a.demoDuration = 14;
+    a.demo = (t) => {
+      const openWave = hold(t, 0.04, 0.22, 0.66, 0.82);
+      a.set('hatchOpen', openWave);
+
+      // Bongkar biji bertahap saat palka terbuka, lalu pulih mulus di akhir loop
+      let lvl = 0.85;
+      if (t >= 0.22 && t <= 0.66) {
+        const u = (t - 0.22) / 0.44;
+        lvl = THREE.MathUtils.lerp(0.85, 0.15, u);
+      } else if (t > 0.66 && t < 0.84) {
+        lvl = 0.15;
+      } else if (t >= 0.84) {
+        const u = (t - 0.84) / 0.16;
+        lvl = THREE.MathUtils.lerp(0.15, 0.85, u);
+      }
+      a.set('cargoLevel', lvl);
+
+      if (spec.craneCount > 0) {
+        const craneActive = hold(t, 0.12, 0.24, 0.60, 0.72);
+        a.set('craneLuff', THREE.MathUtils.lerp(24, 56, craneActive));
+        const swing = craneActive > 0.5 ? Math.sin(((t - 0.24) / 0.36) * Math.PI * 4) * 52 - 55 : 0;
+        a.set('craneSlew', swing * craneActive);
+      }
+      a.set('rudderAngle', Math.sin(t * Math.PI * 2) * 18);
+    };
+
+    // Fokus Box3 tepat pada kapal (bukan bidang laut 1.000 m!) agar kamera, kabut, bayangan, & panel info tajam.
+    const airDraft = spec.depth + 25.0;
+    a.focus = new THREE.Box3(
+      new THREE.Vector3(-spec.loa / 2, -spec.draftLoaded, -spec.beam / 2),
+      new THREE.Vector3(spec.loa / 2, airDraft - spec.draftLoaded, spec.beam / 2)
+    );
+
+    a.info = {
+      length: +spec.loa.toFixed(1),
+      width: +spec.beam.toFixed(2),
+      height: +(spec.depth + 25.0).toFixed(1),
+    };
+
+    const fb = spec.depth - spec.draftLoaded;
+    a.views = {
+      'Haluan & Palka': { cam: [spec.loa * 0.58, fb + 42, -spec.beam * 2.1], target: [spec.loa * 0.12, fb + 4, 0] },
+      'Tutup Palka & Biji': { cam: [22, fb + 34, -spec.beam * 1.15], target: [8, fb + 1, 0] },
+      'Anjungan & Buritan': { cam: [-spec.loa * 0.62, fb + 32, -spec.beam * 1.5], target: [-spec.loa * 0.38, fb + 9, 0] },
+      'Sisi Dermaga (Port)': { cam: [0, fb + 22, -spec.loa * 0.72], target: [0, fb + 4, 0] },
+      'Bawah Air (Haluan/Kemudi)': { cam: [-spec.loa * 0.58, -4, spec.beam * 1.6], target: [-spec.loa * 0.25, -4, 0] },
+    };
+
+    shadowAll(a.root);
+    return a;
+  },
+};

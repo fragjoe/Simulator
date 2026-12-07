@@ -49,7 +49,7 @@ Simulator 3D industri maritim/pelabuhan dengan **Three.js murni prosedural**: se
 index.html                       viewer (importmap Three.js 0.160 WebGL, lil-gui, ikon Tabler, font Inter)
 serve.py                         server lokal tanpa cache + live reload (python serve.py 5173)
 src/viewer/                      viewer.js, qc.js, ui.css (responsif HP + tooltip anti-macet)
-src/core/                        materials.js, helpers.js (BEVEL, rbox, lathe, tube, extrude terkompensasi, …), asset.js, anim.js, rng.js
+src/core/                        materials.js, helpers.js (BEVEL, rbox, lathe, tube, extrude terkompensasi, mergeStaticByMaterial, …), asset.js, anim.js, rng.js
 src/komponen/                    ladder.js, fasteners.js, sea.js
 src/dunia/, src/adegan/          kerangka folder (kosong, siap diisi)
 src/assets/muatan/container/     index.js, doors.js (C)
@@ -58,11 +58,13 @@ src/assets/tambat/fender/        index.js (F)
 src/assets/infrastruktur/quay/   index.js (D)
 src/assets/infrastruktur/breakwater/  index.js, armour.js (P)
 src/assets/alat/eco-hopper/      index.js, undercarriage.js, mechanisms.js (H)
+src/assets/kapal/bulk-carrier/   index.js, hull.js, hatches.js, superstructure.js, deck-crane.js (K)
 tools/spike/                     webgpu.html, webgpu.js, run-spike.mjs (spike sementara)
-tools/qc/                        qc-playwright.mjs (QC penuh + pairwise via Playwright), qc-eco-hopper.mjs
+tools/qc/                        qc-playwright.mjs (QC penuh + pairwise via Playwright), qc-eco-hopper.mjs, qc-bulk-carrier.mjs
 tools/render/                    kerangka folder (kosong)
 profil/                          profil-proyek.md
 skills/inti/_bersama/            peta-skill.md, label-asal.md, aturan-anti-slop.md, konvensi-penamaan.md, anggaran-performa.md, daftar-cek-qc.md
+skills/inti/<skill>/SKILL.md     pencatat-referensi, spesifikasi-aset, bangun-aset, qc-anti-slop (dibekukan pasca Eco-Hopper)
 pengetahuan/                     lingkup.md, model-domain.md, taksonomi.md, domain/curah-kering.md
 referensi/                       katalog.md
 spek/                            TEMPLAT-SPEK.md
@@ -107,10 +109,11 @@ catatan/                         HISTORI.md, TEMUAN-blender-skills.md, temuan.md
 **Tahap C: curah kering**
 6. ✅ Lingkup & riset domain curah kering biji-bijian (sumber berlabel) → `pengetahuan/lingkup.md`, `pengetahuan/domain/curah-kering.md`. (§59)
 7. ✅ Model domain & taksonomi: 4 zona dermaga biji-bijian, daftar *socket* bertipe, alur bongkar/muat/hujan, dan pohon taksonomi + model acuan pabrikan (`📐`) → `pengetahuan/model-domain.md`, `pengetahuan/taksonomi.md`. (§61)
-8. 🔄 Aset pertama lewat alur lengkap (**`H` Eco-Hopper**, acuan SAMSON EH 7.5): revisi 2 selesai — 6 cacat tembus/melayang dibereskan, 4 detail referensi SAMSON ditambahkan (balok V-terbalik *Flex-Flap*, rusuk tudung + kipas *baghouse*, 4 bogie ban kembar, kaca kabin miring), dan **QC Playwright mendalam (`tools/qc/qc-playwright.mjs`) lulus 100% di 6 konfigurasi** (`0` error/404, `31,4k–36,2k` segitiga, `67–91` mesh, `0` tembus *pairwise*). **Menunggu QC visual akhir user di viewer.** (§62–63)
-   Aset *flow* selanjutnya: kapal curah/tongkang (`K`), *grab crane* (`G`), *ship unloader* (`U`), *shiploader* (`L`), *conveyor* tertutup (`V`), *bucket elevator* (`E`), silo/gudang tertutup (`S`), truk curah (`T`), jembatan timbang (`W`).
+8. ✅ Aset pertama lewat alur lengkap (**`H` Eco-Hopper**, acuan SAMSON EH 7.5): revisi 2 selesai (6 cacat tembus/melayang dibereskan, detail referensi SAMSON ditambahkan) dan revisi 3 selesai (perbaikan konsol menggantung `H:cabinFloor`/`H:stairStringer`, sambungan pagar tangga, serta cek anti-melayang `endpointSupportOk` di `tools/qc/qc-playwright.mjs` lulus 100%). **Disetujui user** (revisi tambahan menyusul bila ada). (§62–63)
+9. 🔄 Aset kedua lewat alur lengkap (**`K` Kapal Curah Kering**, acuan Kamsarmax/Panamax 82k DWT + preset Ultramax/Supramax 63k & Handysize 38k): selesai dibangun dengan lambung *loft* halus + *bulbous bow* + *forecastle* + kemudi/baling-baling, ruang palka berongga nyata berisi tumpukan biji naik-turun sekaligus gerak sarat (`cargoLevel`), tutup palka *side-rolling* (Panamax 7 palka) & *folding* 2+2 (Supramax/Handysize 5 palka + 4 crane dek 30t), 4 warna lambung, dan 2 tipe sekoci (*free-fall* & *davit*). **QC Playwright (`tools/qc/qc-bulk-carrier.mjs`) lulus 100% di 4 konfigurasi** (`0` error/404, `48,5k–62,6k` segitiga, `76–121` mesh, `0` *winding* terbalik, `0` tabrakan *pairwise*, `0` celah penopang) + regresi Eco-Hopper lulus 100%. **Menunggu QC visual user di viewer.** (§65)
+   Aset *flow* selanjutnya: tongkang (`K`/terpisah), *grab crane* (`G`), *ship unloader* (`U`), *shiploader* (`L`), *conveyor* tertutup (`V`), *bucket elevator* (`E`), silo/gudang tertutup (`S`), truk curah (`T`), jembatan timbang (`W`).
 
-**Skill** ditulis setelah satu aset curah kering melewati alur lengkap (aturan teruji, bukan teori).
+**Skill inti alur aset** (`pencatat-referensi`, `spesifikasi-aset`, `bangun-aset`, `qc-anti-slop`) sudah dibekukan setelah retro Eco-Hopper (`mergeStaticByMaterial` dipindah ke `helpers.js`, aturan `R-MATE-02` & `R-COLL-02` diresmikan). (§64)
 
 ## 8. Prinsip inti yang sudah dipelajari (ringkas)
 

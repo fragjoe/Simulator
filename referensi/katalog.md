@@ -34,6 +34,8 @@ REF-0xx  <nama-file-atau-sumber>
 |---|---|---|---|---|
 | `REF-001` | `H` Eco-Hopper — SAMSON Eco Hopper (AUMUND Group) | Datasheet pabrikan (`📐`) | `spek/eco-hopper.md` | Aktif |
 | `REF-002` | `H` Eco-Hopper — Ruang kolong truk, *telescopic spout* & *clamshell gate* | Datasheet industri (`📐`) | `spek/eco-hopper.md` | Aktif |
+| `REF-003` | `K` Kapal Curah — Dimensi utama Kamsarmax/Panamax (82k), Ultramax/Supramax (63k), Handysize (38k) | Datasheet kapal (`📐`) | `spek/bulk-carrier.md` | Aktif |
+| `REF-004` | `K` Kapal Curah — Tutup palka MacGregor (*side-rolling* & *folding*) + Crane dek GLB 30t | Datasheet pabrikan (`📐`) | `spek/bulk-carrier.md` | Aktif |
 
 ---
 
@@ -96,4 +98,56 @@ REF-002  eco-hopper-truck-clearance-telescopic-spout
   diambil     : urutan kerja nyata saat memuat truk — truk masuk saat lampu hijau & belalai terlipat → lampu merah → belalai turun menyegel palka/bak → katup clamshell buka → penuh → katup tutup → belalai naik → lampu hijau [📐]
   dipakai di  : spek/eco-hopper.md
   belum jelas : bentuk detil motor winch penarik kabel belalai di bagian luar leher (disederhanakan menjadi 2 kotak motor winch + kabel baja di sisi luar leher ❓)
+```
+
+```text
+REF-003  bulk-carrier-kamsarmax-ultramax-handysize-specs
+  jenis       : datasheet kapal & standar galangan (Tsuneishi 82k Kamsarmax, Baltic Exchange 63k Ultramax & 38k Handysize, Bertling, Reederei Nord) | tanggal: 2026-12-08
+  menunjukkan : dimensi utama (LOA, beam, depth, draft penuh & ballast, air draft), jumlah & ukuran palka, tinggi coaming, dan jumlah lantai anjungan
+  arah depan  : +X haluan (bow), -X buritan (stern), -Z kiri (port / sisi dermaga), +Z kanan (starboard / sisi laut), +Y atas, y = 0 muka air [👤 konvensi §60]
+  ukuran      :
+    - Kamsarmax / Panamax (~82.000 DWT, default): LOA 229,0 m, LBP 225,5 m, Beam 32,26 m, Depth 20,15 m (20,05–20,35 m), Draft penuh 14,50 m (desain 12,20 m), Draft ballast ~7,5 m (5,5–9,0 m), Air draft dari lunas 45–48 m, 7 palka (gearless), kapasitas biji ~98.000 m³ [📐]
+    - Ukuran palka Kamsarmax: Palka #1 ~14,5×12,8 m; Palka #2,3,5,6,7 ~17,5×15,0 m; Palka #4 ~15,6×15,0 m; tinggi hatch coaming 1,25 m (1,00–1,35 m) [📐]
+    - Ultramax / Supramax (~63.000 DWT): LOA 199,9 m, Beam 32,26 m, Depth ~18,50 m, Draft penuh 13,30 m, Draft ballast ~6,8 m, 5 palka, 4 crane dek 30 t, kapasitas biji ~77.000 m³ [📐]
+    - Handysize (~38.000 DWT): LOA 180,0 m (175–190 m), Beam 28,40 m (27,8–30,0 m), Depth ~15,20 m, Draft penuh 10,40 m, Draft ballast ~5,5 m, 5 palka, 4 crane dek 30 t, kapasitas biji ~47.500 m³ [📐]
+  massa utama :
+    1. Lambung baja memanjang (parallel midbody rata untuk sandar, bulbous bow + forecastle di haluan, transom stern + baling-baling & kemudi di buritan) [📐]
+    2. Deretan palka muatan ber-coaming tinggi (7 palka Panamax / 5 palka Supramax & Handysize) dengan dinding palka terbuka ke bawah & hopper tank miring [📐]
+    3. Rumah anjungan (accommodation superstructure) 4–5 tingkat putih di buritan dengan sayap anjungan (bridge wings) melebar hampir selebar kapal + cerobong asap (funnel) + tiang radar [📐]
+    4. (Khusus Supramax/Handysize) 4 pedestal & crane dek 30 t di sela antar-palka [📐]
+  proporsi    : ~11% haluan & forecastle, ~73% zona palka tengah, ~16% rumah anjungan & buritan [❓ diturunkan dari tata letak umum kapal curah]
+  palet       : lambung bawah air merah antifouling (#8c2d24), lambung atas biru tua (#1d3557) / hitam (#22262b) / hijau laut (#1f4e46), dek hijau-abu kapal (#4b6156), coaming & tutup palka merah bata/abu gelap (#7c3029 / #464c52), rumah anjungan putih (#eceff1), crane kuning-krem/putih (#e3b21b / #d9dde2) [📐/❓]
+  fitur wajib :
+    - [ ] Lambung punya bentuk nyata (haluan meruncing + bulbous bow, sisi tengah rata untuk fender, buritan menyempit + rudder & propeller) [📐]
+    - [ ] Ruang palka benar-benar berongga ke bawah (bukan lukisan datar) berisi tumpukan biji dengan angle of repose ~27° yang bisa naik-turun [📐/👤]
+    - [ ] Draft / sarat lambung bisa berubah antara kondisi kosong (ballast) dan penuh (loaded) terhadap muka air y = 0 [📐]
+    - [ ] Rumah anjungan 5 tingkat + bridge wings melebar + cerobong + tiang radar + sekoci [📐]
+    - [ ] Perlengkapan tambat haluan & buritan (chock/fairlead & bollard dek) sejajar posisi tali tambat dermaga [📐]
+  diambil     : lebar 32,26 m pada Kamsarmax & Ultramax adalah batas historis kanal Panama; sisa lebar dek samping (8,63 m per sisi pada palka lebar 15 m) persis cukup untuk menyimpan panel tutup palka side-rolling selebar 7,5 m di kiri & kanan tanpa menjorok keluar lambung [📐]
+  dipakai di  : spek/bulk-carrier.md
+  belum jelas : profil garis air (lines plan) matematis eksak milik galangan tertentu (dibuat dengan kurva stasiun halus koefisien balok Cb ≈ 0,83–0,85 khas kapal curah ❓)
+```
+
+```text
+REF-004  macgregor-hatch-covers-and-glb-deck-cranes
+  jenis       : datasheet pabrikan (MacGregor side-rolling & folding hatch covers, MacGregor GLB electro-hydraulic bulk deck cranes) | tanggal: 2026-12-08
+  menunjukkan : cara kerja, arah simpan, kecepatan buka-tutup palka (side-rolling vs folding) serta spesifikasi crane dek 30 t SWL
+  arah depan  : mengikuti koordinat kapal (+X haluan, -Z kiri/port, +Z kanan/starboard) [👤]
+  ukuran      :
+    - Side-rolling hatch cover (Panamax/Kamsarmax): 2 panel per palka, meluncur melintang ke -Z dan +Z di atas rel trackway di kiri/kanan coaming; waktu buka/tutup ~2,5 menit (2–3 menit) [📐]
+    - Folding hatch cover (Handysize/Supramax): pasangan panel berengsel (2+2 panel) yang melipat secara longitudinal (depan-belakang) berdiri tegak di ujung coaming; waktu buka/tutup 1,5–3 menit [📐]
+    - MacGregor GLB deck crane: SWL 30 t (rentang 25–45 t), outreach/boom 24–28 m (maks 30–32 m), kecepatan putar (slew) 0,2–0,4 rpm (1,2–2,4°/detik), luffing 60–90 detik penuh, hoist 18–50 m/menit [📐]
+  massa utama :
+    1. Side-rolling: 2 panel baja datar berbingkai tepi + rel trackway kiri-kanan bertumpu di dek samping [📐]
+    2. Folding: 2 pasang panel berengsel (panel luar + panel dalam) + lengan/silinder penggerak ujung [📐]
+    3. Deck crane: rumah pedestal silinder + menara/kabin berputar + boom miring + sandaran boom (crane crutch) + kabel luffing/hoist [📐]
+  proporsi    : tebal panel tutup palka ~0,55–0,70 m [❓]; tinggi pedestal crane ~7–8 m di atas dek utama agar aman di atas tutup palka folding yang berdiri tegak [❓]
+  palet       : tutup palka merah oksida / abu tua (#7c3029 / #464c52), rel baja gelap (#34373b), badan crane putih/krem/kuning (#e3b21b / #dfe3e8), kabel gelap (#25282c) [❓]
+  fitur wajib :
+    - [ ] Side-rolling: panel terangkat sedikit lalu bergeser keluar di atas rel tanpa menjorok keluar sisi kapal dan tanpa tembus coaming [📐]
+    - [ ] Folding: 2+2 panel melipat memakai kinematika engsel ganda (θ dan -2θ) sehingga melipat tegak di ujung coaming tanpa menembus palka tetangga atau crane [📐]
+    - [ ] Deck crane: pedestal duduk kokoh di antara palka, bisa berputar (slew) & naik-turun boom (luff), kabel tetap tersambung ke puncak menara dan ujung boom [📐]
+  diambil     : pada skenario hujan, lengan crane/unloader harus ditarik ke posisi aman terlebih dulu sebelum tutup palka menutup rapat [📐/👤]
+  dipakai di  : spek/bulk-carrier.md
+  belum jelas : detail bentuk pengunci cleat individual & pompa hidrolik kecil (disederhanakan menjadi blok pengunci & rel utama agar hemat segitiga ❓)
 ```

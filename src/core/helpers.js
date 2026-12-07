@@ -2,6 +2,7 @@
 // Satuan: meter. Atas = +Y. Depan aset = +Z (kecuali disebut lain).
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Bevel standar proyek: 1 cm.
 export const BEVEL = 0.01;
@@ -204,4 +205,52 @@ export function decal(w, h, texture, { transparent = true } = {}) {
 export function nm(name, obj) {
   obj.name = name;
   return obj;
+}
+
+// Gabungkan mesh statis bermaterial sama di dalam sebuah Group agar hemat draw call (R-PERF-01).
+// Catatan: mesh gabungan berjauhan punya AABB melintasi ruang kosong; cek clearance wajib pakai
+// irisan segitiga aktual (bukan AABB kasar).
+export function mergeStaticByMaterial(group, fallbackName, { recursive = false } = {}) {
+  group.updateMatrixWorld(true);
+  const invRoot = group.matrixWorld.clone().invert();
+  const buckets = new Map();
+  const toRemove = [];
+
+  const collect = (node) => {
+    for (const child of [...node.children]) {
+      if (child.isMesh) {
+        if (child.isInstancedMesh) continue;
+        const mat = child.material;
+        if (!mat || mat.map || mat.transparent) continue;
+        let g = child.geometry.clone();
+        if (g.index) g = g.toNonIndexed();
+        const m = child.matrixWorld.clone().premultiply(invRoot);
+        g.applyMatrix4(m);
+        if (!g.attributes.normal) g.computeVertexNormals();
+        for (const k of Object.keys(g.attributes)) {
+          if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+        }
+        if (!buckets.has(mat)) buckets.set(mat, { mat, geos: [], name: child.name || fallbackName });
+        buckets.get(mat).geos.push(g);
+        toRemove.push(child);
+      } else if (recursive && child.isGroup) {
+        collect(child);
+      }
+    }
+  };
+  collect(group);
+
+  for (const ch of toRemove) {
+    ch.parent.remove(ch);
+    ch.geometry.dispose();
+  }
+  for (const { mat, geos, name } of buckets.values()) {
+    const merged = mergeGeometries(geos, false);
+    for (const g of geos) g.dispose();
+    const mesh = new THREE.Mesh(merged, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(nm(name, mesh));
+  }
+  return group;
 }

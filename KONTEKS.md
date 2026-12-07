@@ -1,7 +1,7 @@
 # KONTEKS PROYEK (ringkasan untuk agen AI)
 
 > Baca file ini di awal setiap sesi, bersama `AGENTS.md`.
-> `catatan`/arsip lengkap ada di `HISTORI.md` (±1.700 baris). **Jangan dibaca penuh**: buka bagian yang dirujuk saja (nomor bagian ditulis "§N").
+> `catatan`/arsip lengkap ada di `catatan/HISTORI.md` (±1.800 baris). **Jangan dibaca penuh**: buka bagian yang dirujuk saja (nomor bagian ditulis "§N").
 > Perbarui file ini setiap selesai satu langkah kerja. Terakhir diperbarui: 7 Desember 2026.
 
 ---
@@ -20,7 +20,7 @@ Simulator 3D industri maritim/pelabuhan dengan **Three.js murni prosedural**: se
 - Awam 3D, sedang belajar; jelaskan dengan bahasa Indonesia sederhana.
 - **Peran 50:50:** user mengarahkan, menganalisis, menawarkan asumsi, dan melakukan QC visual. **User tidak mengubah kode.** Struktur dan kartu aset harus mudah dibaca tanpa membaca kode.
 - **Kerja hybrid:** rumah = PC Windows 11 (Ryzen 5 7600X, RTX 5060 Ti 16 GB, RAM 32 GB); kantor = Mac. Kode dan skrip harus jalan di keduanya.
-- Mengumpulkan istilah untuk skill nanti (glosarium di `HISTORI.md` Lampiran A).
+- Mengumpulkan istilah untuk skill nanti (glosarium di `catatan/HISTORI.md` Lampiran A).
 
 ## 3. Keputusan yang sudah disetujui user
 
@@ -46,14 +46,20 @@ Simulator 3D industri maritim/pelabuhan dengan **Three.js murni prosedural**: se
 ## 5. Kondisi kode sekarang
 
 ```
-index.html            viewer (importmap Three.js 0.160 WebGL, lil-gui, ikon Tabler, font Inter)
-serve.py              server lokal tanpa cache + live reload (python serve.py 5173)
-src/viewer.js         viewer QC: daftar aset, panel kontrol, demo, galeri, penanda pivot/socket
-src/qc.js             klik-identifikasi bagian, kode QC singkat, sudut kamera, tooltip
-src/ui.css            gaya UI (panel kanan menempel, bisa disembunyikan)
-src/core/             materials.js, helpers.js (BEVEL, rbox, lathe, tube, extrude, …), asset.js, anim.js
-src/assets/           container.js (C), bollard.js (B), fender.js (F), quay.js (D), breakwater.js (P)
-HISTORI.md            arsip lengkap obrolan belajar
+index.html                       viewer (importmap Three.js 0.160 WebGL, lil-gui, ikon Tabler, font Inter)
+serve.py                         server lokal tanpa cache + live reload (python serve.py 5173)
+src/viewer/                      viewer.js, qc.js, ui.css
+src/core/                        materials.js, helpers.js (BEVEL, rbox, lathe, tube, extrude, …), asset.js, anim.js
+src/komponen/, src/dunia/, src/adegan/   kerangka folder (kosong, siap diisi)
+src/assets/muatan/container/     index.js (C)
+src/assets/tambat/bollard/       index.js (B)
+src/assets/tambat/fender/        index.js (F)
+src/assets/infrastruktur/quay/   index.js (D)
+src/assets/infrastruktur/breakwater/  index.js (P)
+tools/spike/                     webgpu.html, webgpu.js, run-spike.mjs (spike sementara)
+tools/qc/, tools/render/         kerangka folder (kosong)
+profil/, skills/, pengetahuan/, referensi/, spek/  kerangka folder (kosong)
+catatan/                         HISTORI.md, TEMUAN-blender-skills.md
 ```
 
 **Kode QC:** user mengirim kode singkat hasil tombol salin, misalnya `C:pintuKanan › batangPengunci` atau `P:jalanPuncak`. Huruf depan = kode aset; sisanya = nama bagian (ID di kode). Kerjakan **hanya** yang disebut.
@@ -77,7 +83,7 @@ HISTORI.md            arsip lengkap obrolan belajar
 2. ⏭️ Uji coba WebGPU + TSL (spike) → fungsional lulus sementara di Mac; uji performa di **PC Windows + RTX** dengan skrip ukur yang diperbaiki dicatat sebagai **uji coba menyusul** (§56). Viewer utama tetap WebGL dulu.
 
 **Tahap B: struktur proyek** (§50–51)
-3. Susun ulang folder:
+3. ✅ Susun ulang folder (selesai: kerangka folder dibuat, viewer dipindah ke `src/viewer/`, aset ke `src/assets/<kategori>/<aset>/index.js`, catatan ke `catatan/`, spike ke `tools/spike/`):
    ```
    profil/profil-proyek.md     gaya, skala, mesin, konvensi arah, anggaran performa
    skills/inti/, skills/domain/maritim/
@@ -90,7 +96,7 @@ HISTORI.md            arsip lengkap obrolan belajar
    catatan/                    HISTORI.md, keputusan.md, temuan.md
    ```
 4. Rapikan kode: ID ke bahasa Inggris + label Indonesia; pecah file per aset (±300 baris, kartu aset di kepala file); komponen pakai ulang; preset; perbaiki `extrude`.
-5. Dokumen aturan: peta skill, aturan anti-slop ber-ID, katalog referensi, kotak temuan. Pola skill dan QC: lihat `TEMUAN-blender-skills.md` (T1–T7, status usulan). (§57)
+5. Dokumen aturan: peta skill, aturan anti-slop ber-ID, katalog referensi, kotak temuan. Pola skill dan QC: lihat `catatan/TEMUAN-blender-skills.md` (T1–T7, status usulan). (§57)
 
 **Tahap C: curah kering**
 6. Riset domain curah kering (sumber berlabel) → `pengetahuan/domain/`.

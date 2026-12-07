@@ -3,12 +3,12 @@
 // Joint: pasang (tinggi muka air, meter).
 // Socket: bollard_N, fender_N, rel crane (sisi laut & darat).
 import * as THREE from 'three';
-import { Asset } from '../core/asset.js';
-import { M } from '../core/materials.js';
-import { rbox, cyl, at, nm, ladder, canvasTexture, shadowAll } from '../core/helpers.js';
-import { pingpong } from '../core/anim.js';
-import { buildBollard } from './bollard.js';
-import { buildFender } from './fender.js';
+import { Asset } from '../../../core/asset.js';
+import { M } from '../../../core/materials.js';
+import { rbox, cyl, at, nm, ladder, canvasTexture, shadowAll } from '../../../core/helpers.js';
+import { pingpong } from '../../../core/anim.js';
+import { buildBollard } from '../../tambat/bollard/index.js';
+import { buildFender } from '../../tambat/fender/index.js';
 
 function stripeTexture() {
   const t = canvasTexture(256, 64, (c, w, h) => {

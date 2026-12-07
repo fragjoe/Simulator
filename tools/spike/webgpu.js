@@ -6,13 +6,13 @@ import { Fn, instancedArray, instanceIndex, positionLocal, color, float, vec3, s
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import GUI from 'lil-gui';
-import { setupQc, onBuild, updateQc, pickInfoAt, pickPanelText, tipOn, ic } from '../src/qc.js';
+import { setupQc, onBuild, updateQc, pickInfoAt, pickPanelText, tipOn, ic } from '../../src/viewer/qc.js';
 
-import container from '../src/assets/container.js';
-import bollard from '../src/assets/bollard.js';
-import fender from '../src/assets/fender.js';
-import quay from '../src/assets/quay.js';
-import breakwater from '../src/assets/breakwater.js';
+import container from '../../src/assets/muatan/container/index.js';
+import bollard from '../../src/assets/tambat/bollard/index.js';
+import fender from '../../src/assets/tambat/fender/index.js';
+import quay from '../../src/assets/infrastruktur/quay/index.js';
+import breakwater from '../../src/assets/infrastruktur/breakwater/index.js';
 
 const REGISTRY = [container, bollard, fender, quay, breakwater];
 const qs = new URLSearchParams(location.search);

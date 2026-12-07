@@ -3,10 +3,10 @@
 // Joint: kunci (batang pengunci berputar), pintuKiri, pintuKanan.
 // Socket: sudut atas/bawah (corner casting) + titik tengah atas untuk spreader.
 import * as THREE from 'three';
-import { Asset } from '../core/asset.js';
-import { paint, M, CONTAINER_COLORS } from '../core/materials.js';
-import { rbox, cyl, at, nm, pivot, canvasTexture, decal, shadowAll } from '../core/helpers.js';
-import { seg, hold } from '../core/anim.js';
+import { Asset } from '../../../core/asset.js';
+import { paint, M, CONTAINER_COLORS } from '../../../core/materials.js';
+import { rbox, cyl, at, nm, pivot, canvasTexture, decal, shadowAll } from '../../../core/helpers.js';
+import { seg, hold } from '../../../core/anim.js';
 
 const SIZES = {
   "20' standar": { L: 6.058, H: 2.591, iso: '22G1' },

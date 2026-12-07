@@ -14,10 +14,10 @@
 // Socket: lampuNavigasi (di kepala), pangkal (sambungan ke daratan).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Asset } from '../core/asset.js';
-import { M } from '../core/materials.js';
-import { rbox, at, nm, shadowAll } from '../core/helpers.js';
-import { pingpong } from '../core/anim.js';
+import { Asset } from '../../../core/asset.js';
+import { M } from '../../../core/materials.js';
+import { rbox, at, nm, shadowAll } from '../../../core/helpers.js';
+import { pingpong } from '../../../core/anim.js';
 
 // Angka acak dengan seed: hasil selalu sama untuk seed yang sama (penting untuk render ulang).
 function rng(seed) {

@@ -5,11 +5,11 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import GUI from 'lil-gui';
 import { setupQc, onBuild, updateQc, pickInfoAt, pickPanelText, tipOn, ic } from './qc.js';
 
-import container from './assets/container.js';
-import bollard from './assets/bollard.js';
-import fender from './assets/fender.js';
-import quay from './assets/quay.js';
-import breakwater from './assets/breakwater.js';
+import container from '../assets/muatan/container/index.js';
+import bollard from '../assets/tambat/bollard/index.js';
+import fender from '../assets/tambat/fender/index.js';
+import quay from '../assets/infrastruktur/quay/index.js';
+import breakwater from '../assets/infrastruktur/breakwater/index.js';
 
 const REGISTRY = [container, bollard, fender, quay, breakwater];
 

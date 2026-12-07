@@ -3,10 +3,10 @@
 // buildFender() dipakai ulang oleh aset dermaga.
 // Joint: tekanan (0 = bebas, 1 = tertekan penuh ~55%).
 import * as THREE from 'three';
-import { Asset } from '../core/asset.js';
-import { paint, M } from '../core/materials.js';
-import { rbox, cyl, lathe, at, nm, shadowAll } from '../core/helpers.js';
-import { seg, spring } from '../core/anim.js';
+import { Asset } from '../../../core/asset.js';
+import { paint, M } from '../../../core/materials.js';
+import { rbox, cyl, lathe, at, nm, shadowAll } from '../../../core/helpers.js';
+import { seg, spring } from '../../../core/anim.js';
 
 const PANEL_COLORS = { 'Kuning': '#f2b705', 'Biru tua': '#24456e', 'Oranye': '#e0661f', 'Hitam': '#2a2a2c' };
 

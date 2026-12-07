@@ -2,7 +2,7 @@
 
 ## 0. Baca dulu
 1. `KONTEKS.md`: ringkasan proyek, keputusan, status, langkah berikutnya.
-2. `HISTORI.md`: arsip lengkap. **Buka hanya bagian yang dirujuk** (§N), jangan baca seluruhnya.
+2. `catatan/HISTORI.md`: arsip lengkap. **Buka hanya bagian yang dirujuk** (§N), jangan baca seluruhnya.
 
 Balas user dalam **bahasa Indonesia sederhana**. User awam 3D dan **tidak mengubah kode**.
 
@@ -15,7 +15,7 @@ Balas user dalam **bahasa Indonesia sederhana**. User awam 3D dan **tidak mengub
 - **Jujur soal hasil:** laporkan yang gagal atau belum dicek. Jangan menulis "sudah jalan" tanpa bukti.
 - **Hemat token:** perubahan kecil langsung di file yang tepat, jangan membaca ulang file besar tanpa alasan.
 - **Keamanan:** jangan pakai atau menyarankan `--dangerously-skip-permissions` atau mode lewati-izin sejenis.
-- **Catatan:** setelah satu langkah selesai, perbarui `KONTEKS.md` (status) dan tambahkan bagian baru di `HISTORI.md` bila ada pelajaran baru. Diskusi gaya low-poly tidak dicatat.
+- **Catatan:** setelah satu langkah selesai, perbarui `KONTEKS.md` (status) dan tambahkan bagian baru di `catatan/HISTORI.md` bila ada pelajaran baru. Diskusi gaya low-poly tidak dicatat.
 
 ## 2. Menjalankan
 ```bash
@@ -32,7 +32,7 @@ Buka `http://localhost:5173`. Server tanpa cache dan **live reload**: halaman me
   - `params` (ukuran/varian) dan `addJoint(name, {obj, type:'rot'|'pos'|'fn', axis, min, max, value, unit, apply, pivots})`;
   - `sockets` (titik sambung bernama) dan `demo(t)` (gerak looping, t = 0..1);
   - opsional: `onUpdate`, `focus`, `hideGround`.
-- Aset didaftarkan di `REGISTRY` dalam `src/viewer.js`. Kode aset satu huruf: C container, B bollard, F fender, D dermaga, P pemecah ombak.
+- Aset didaftarkan di `REGISTRY` dalam `src/viewer/viewer.js`. Kode aset satu huruf: C container, B bollard, F fender, D dermaga, P pemecah ombak.
 - Nama bagian (`mesh.name`) menjadi kode QC, jadi beri nama yang bermakna.
 - Pakai seed (mulberry32) untuk variasi acak. Jangan pakai `Math.random()` atau `Date.now()` di geometri/animasi, agar render tetap deterministik.
 - Rencana: ID kode bahasa Inggris + label tampilan bahasa Indonesia (belum diterapkan; lihat KONTEKS §7).

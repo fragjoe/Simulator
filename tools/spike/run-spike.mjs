@@ -1,5 +1,5 @@
 // Skrip uji spike WebGPU + TSL (lintas Mac & Windows, tanpa dependensi npm).
-// Jalankan: node spike/run-spike.mjs [port]
+// Jalankan: node tools/spike/run-spike.mjs [port]
 // Pastikan server lokal berjalan dulu: python3 serve.py 5173
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -281,7 +281,7 @@ async function runWebGLTest(flags) {
 async function runWebGPUTest(flags, query = '') {
   const session = await launchChrome(flags);
   try {
-    const url = `${BASE_URL}/spike/webgpu.html${query}`;
+    const url = `${BASE_URL}/tools/spike/webgpu.html${query}`;
     const { logs, errors } = await openAndWait(session.cdp, url, 'window.__spike && window.__spike.info');
     const info = await session.cdp.eval('window.__spike.info');
 
@@ -323,7 +323,7 @@ async function main() {
   console.log('1/4 Uji WebGL (index.html, Three.js 0.160)...');
   const webgl = await runWebGLTest(gpuFlags);
 
-  console.log('2/4 Uji WebGPU + TSL (spike/webgpu.html, Three.js 0.187, flags GPU)...');
+  console.log('2/4 Uji WebGPU + TSL (tools/spike/webgpu.html, Three.js 0.187, flags GPU)...');
   const webgpu = await runWebGPUTest(gpuFlags);
 
   console.log('3/4 Uji WebGPU headless TANPA flag khusus (cek perilaku default)...');

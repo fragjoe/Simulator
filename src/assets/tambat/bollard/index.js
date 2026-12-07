@@ -3,10 +3,10 @@
 // Joint: tegangan (0 = kendur, 1 = tegang).
 // Socket: leher (titik ikat tali).
 import * as THREE from 'three';
-import { Asset } from '../core/asset.js';
-import { paint, M } from '../core/materials.js';
-import { rbox, cyl, lathe, at, nm, shadowAll } from '../core/helpers.js';
-import { spring, seg } from '../core/anim.js';
+import { Asset } from '../../../core/asset.js';
+import { paint, M } from '../../../core/materials.js';
+import { rbox, cyl, lathe, at, nm, shadowAll } from '../../../core/helpers.js';
+import { spring, seg } from '../../../core/anim.js';
 
 const SWL = { '30 t': 0.75, '50 t': 0.85, '100 t': 1.0, '150 t': 1.15 };
 const COLORS = {

@@ -1,0 +1,504 @@
+// Asset Viewer: pilih aset, ubah parameter, gerakkan joint, putar demo looping.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import GUI from 'lil-gui';
+import { setupQc, onBuild, updateQc, pickInfoAt, pickPanelText, tipOn, ic } from './qc.js';
+
+import container from './assets/container.js';
+import bollard from './assets/bollard.js';
+import fender from './assets/fender.js';
+import quay from './assets/quay.js';
+import breakwater from './assets/breakwater.js';
+
+const REGISTRY = [container, bollard, fender, quay, breakwater];
+
+// ---------- Renderer, scene, cahaya ----------
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const SKY = new THREE.Color(0xcfe1ec);
+scene.background = SKY;
+scene.fog = new THREE.Fog(SKY, 80, 400);
+
+// Lingkungan pantulan dibuat dari kode (RoomEnvironment), membuat logam terlihat hidup.
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.35;
+
+const hemi = new THREE.HemisphereLight(0xe3f0ff, 0x9c8f7c, 0.85);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff3e0, 2.6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+sun.shadow.radius = 4;
+sun.shadow.bias = -0.0003;
+sun.shadow.normalBias = 0.02;
+scene.add(sun, sun.target);
+
+const ground = new THREE.Mesh(new THREE.CircleGeometry(400, 96), new THREE.MeshStandardMaterial({ color: 0xd8d2c4, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.05, 2000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.autoRotateSpeed = 0.6;
+
+// ---------- State ----------
+const state = {
+  id: REGISTRY[0].id,
+  mode: 'Satu aset',
+  play: true,
+  speed: 1,
+  phase: 0,
+  autoRotate: false, // orbit otomatis mati secara default
+  dockHidden: false,
+  wireframe: false,
+  pivots: false,
+  sockets: false,
+};
+const paramsById = Object.fromEntries(
+  REGISTRY.map((d) => [d.id, Object.fromEntries(Object.entries(d.params).map(([k, v]) => [k, v.value]))])
+);
+
+let actives = []; // [{ def, asset }]
+const helpers = new THREE.Group();
+scene.add(helpers);
+// Penanda QC (pivot, socket) yang ditempel ke bagian aset. Dicatat di sini supaya bisa dihapus bersih.
+const markers = [];
+
+// ---------- Bangun scene ----------
+function clearScene() {
+  for (const { asset } of actives) {
+    scene.remove(asset.root);
+    asset.dispose();
+  }
+  actives = [];
+  helpers.clear();
+  markers.length = 0; // penanda ikut terbuang bersama aset lama
+}
+
+function build({ reframe = true } = {}) {
+  clearScene();
+  if (state.mode === 'Galeri') {
+    let x = 0;
+    // Aset lingkungan besar (dengan laut sendiri) tidak ikut galeri
+    const defs = REGISTRY.filter((d) => !['quay', 'breakwater'].includes(d.id));
+    for (const def of defs) {
+      // Di galeri, konteks besar (kapal, laut) dimatikan supaya semua aset berdiri di lantai yang sama.
+      const extra = def.id === 'bollard' ? { tali: false } : {};
+      const asset = def.create({ ...paramsById[def.id], ...extra });
+      const box = new THREE.Box3().setFromObject(asset.root);
+      const w = box.max.x - box.min.x;
+      asset.root.position.x = x - box.min.x;
+      x += w + 3;
+      scene.add(asset.root);
+      actives.push({ def, asset });
+    }
+    for (const { asset } of actives) asset.root.position.x -= x / 2;
+  } else {
+    const def = REGISTRY.find((d) => d.id === state.id);
+    const asset = def.create({ ...paramsById[def.id] });
+    scene.add(asset.root);
+    actives.push({ def, asset });
+  }
+  applyDisplay();
+  fitShadow();
+  if (reframe) frame();
+  buildGui();
+  updateInfo();
+  onBuild();
+}
+
+function sceneBox() {
+  const box = new THREE.Box3();
+  for (const { asset } of actives) box.expandByObject(asset.root);
+  return box;
+}
+
+// ---------- Area terlihat (dikurangi panel kanan) ----------
+// Saat panel terbuka, titik tengah gambar digeser ke tengah area yang tidak tertutup panel.
+const dockWidth = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dock-w')) || 248;
+const panelPx = () => (state.dockHidden ? 0 : dockWidth());
+let viewShift = null; // pergeseran saat ini (dianimasikan mengikuti panel)
+
+function applyViewShift(px) {
+  viewShift = px;
+  if (px < 0.5) camera.clearViewOffset();
+  else camera.setViewOffset(innerWidth, innerHeight, px / 2, 0, innerWidth, innerHeight);
+  camera.updateProjectionMatrix();
+}
+
+// Jarak kamera agar objek berjari-jari r muat di area terlihat (lebar & tinggi).
+function fitDist(r, pad = 1.25) {
+  const tanV = Math.tan((camera.fov * Math.PI) / 360);
+  const visW = Math.max(200, innerWidth - panelPx());
+  const tanH = tanV * (visW / innerHeight);
+  return Math.max(r / tanV, r / tanH) * pad;
+}
+
+function frame() {
+  // Aset boleh menentukan bagian yang dibingkai kamera (asset.focus), mis. bollard tanpa konteks kapal.
+  const f = state.mode === 'Satu aset' && actives[0]?.asset.focus;
+  const box = !f ? sceneBox() : f.isBox3 ? f.clone() : new THREE.Box3().setFromObject(f).expandByScalar(0.6);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const r = Math.max(size.x, size.y * 1.4, size.z) * 0.5;
+  const dist = fitDist(r, 1.15);
+  const dir = new THREE.Vector3(1, 0.55, 1.1).normalize();
+  // aset dengan bagian di bawah air (dermaga): bidik sedikit di atas pusat
+  center.y = Math.max(center.y, Math.min(box.max.y * 0.5, 2));
+  controls.target.copy(center);
+  camera.position.copy(center).addScaledVector(dir, dist);
+  camera.near = dist / 200;
+  camera.far = dist * 20;
+  camera.updateProjectionMatrix();
+  scene.fog.near = dist * 2;
+  scene.fog.far = dist * 8;
+}
+
+function fitShadow() {
+  const f = state.mode === 'Satu aset' && actives[0]?.asset.focus;
+  const box = f?.isBox3 ? f.clone() : sceneBox();
+  ground.visible = !(state.mode === 'Satu aset' && actives[0]?.asset.hideGround);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const r = Math.max(size.x, size.z, size.y) * 0.75 + 2;
+  const cam = sun.shadow.camera;
+  cam.left = cam.bottom = -r;
+  cam.right = cam.top = r;
+  cam.near = 0.1;
+  cam.far = r * 6;
+  cam.updateProjectionMatrix();
+  sun.target.position.copy(center);
+  sun.position.copy(center).add(new THREE.Vector3(0.7, 0.85, 0.45).normalize().multiplyScalar(r * 2.5));
+  ground.position.y = Math.min(0, box.min.y) - 0.002;
+}
+
+// Penanda pivot: sumbu warna (X merah, Y hijau, Z biru) + busur kuning berpanah = arah putar saat nilai joint naik.
+const AXIS_ROT = { x: [0, Math.PI / 2, 0], y: [-Math.PI / 2, 0, 0], z: [0, 0, 0] }; // memetakan sumbu Z lokal busur ke sumbu putar
+function pivotMarker({ axis = 'y', sign = 1 }, label) {
+  const g = new THREE.Group();
+  g.name = `penanda:pivot ${label}`;
+  const ax = new THREE.AxesHelper(0.45);
+  ax.material.depthTest = false;
+  ax.renderOrder = 10;
+  g.add(ax);
+  const r = 0.3;
+  const span = 2.1 * sign;
+  const pts = [];
+  for (let i = 0; i <= 24; i++) {
+    const a = (i / 24) * span;
+    pts.push(new THREE.Vector3(r * Math.cos(a), r * Math.sin(a), 0));
+  }
+  const mat = new THREE.LineBasicMaterial({ color: 0xffc400, depthTest: false });
+  const arc = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mat);
+  arc.renderOrder = 10;
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.09, 10), new THREE.MeshBasicMaterial({ color: 0xffc400, depthTest: false }));
+  tip.renderOrder = 10;
+  tip.position.copy(pts[pts.length - 1]);
+  const tan = new THREE.Vector3(-Math.sin(span), Math.cos(span), 0).multiplyScalar(sign);
+  tip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tan.normalize());
+  const rotG = new THREE.Group();
+  rotG.rotation.set(...AXIS_ROT[axis]);
+  rotG.add(arc, tip);
+  g.add(rotG);
+  g.traverse((o) => (o.raycast = () => {})); // penanda pivot tidak ikut terpilih saat klik-identifikasi
+  return g;
+}
+
+function socketMarker(name) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff2bd6, depthTest: false }));
+  m.renderOrder = 11;
+  m.name = `penanda:socket ${name}`; // klik bola → nama socket muncul di breadcrumb
+  return m;
+}
+
+function clearMarkers() {
+  for (const m of markers) {
+    m.removeFromParent();
+    m.traverse((o) => {
+      o.geometry?.dispose();
+      o.material?.dispose();
+    });
+  }
+  markers.length = 0;
+}
+
+function applyDisplay() {
+  helpers.clear();
+  clearMarkers();
+  for (const { asset } of actives) {
+    asset.root.traverse((o) => {
+      if (o.isMesh && o.material && 'wireframe' in o.material) o.material.wireframe = state.wireframe;
+    });
+    asset.root.updateMatrixWorld(true);
+    if (state.pivots) {
+      for (const j of Object.values(asset.joints)) {
+        (j.pivots || []).forEach((pv, i) => {
+          const mk = pivotMarker(pv, j.pivots.length > 1 ? `${j.name} ${i + 1}` : j.name);
+          pv.obj.add(mk);
+          markers.push(mk);
+        });
+      }
+    }
+    if (state.sockets) {
+      for (const [name, s] of Object.entries(asset.sockets)) {
+        const mk = socketMarker(name);
+        s.add(mk);
+        markers.push(mk);
+      }
+    }
+  }
+}
+
+// ---------- Daftar aset ----------
+const list = document.getElementById('list');
+function buildList() {
+  list.innerHTML = '';
+  for (const def of REGISTRY) {
+    const b = document.createElement('button');
+    b.innerHTML = `${ic(def.icon ?? 'cube')}<span>${def.label}</span>`;
+    b.className = `ui-btn${state.mode === 'Satu aset' && state.id === def.id ? ' on' : ''}`;
+    b.onclick = () => {
+      state.id = def.id;
+      state.mode = 'Satu aset';
+      state.phase = 0;
+      buildList();
+      build();
+    };
+    list.appendChild(b);
+  }
+  list.insertAdjacentHTML('beforeend', '<span class="ui-sep" style="height:1px;width:auto;margin:3px 4px"></span>');
+  const g = document.createElement('button');
+  g.innerHTML = `${ic('layout-grid')}<span>Galeri</span>`;
+  tipOn(g, 'galeri: semua aset berjajar');
+  g.className = `ui-btn${state.mode === 'Galeri' ? ' on' : ''}`;
+  g.onclick = () => {
+    state.mode = 'Galeri';
+    buildList();
+    build();
+  };
+  list.appendChild(g);
+}
+
+// ---------- Panel kontrol ----------
+let gui;
+function buildGui() {
+  if (gui) gui.destroy();
+  gui = new GUI({ title: 'Kontrol' });
+  gui.$title.innerHTML = `${ic('adjustments-horizontal')}Kontrol`;
+  // Info aset sebagai deskripsi di bawah judul Kontrol (diisi oleh updateInfo)
+  const infoEl = document.createElement('div');
+  infoEl.id = 'info';
+  gui.$children.prepend(infoEl);
+  // label = ikon (+ kata singkat); keterangan lengkap muncul di tooltip
+  const t = (ctrl, icon, label, tip) => {
+    ctrl.$name.innerHTML = `${ic(icon)}${label}`;
+    tipOn(ctrl.domElement, tip);
+    return ctrl;
+  };
+  const tf = (folder, icon, label, tip) => {
+    folder.$title.innerHTML = `${ic(icon)}${label}`;
+    tipOn(folder.$title, tip);
+    return folder;
+  };
+
+  const fd = tf(gui.addFolder(''), 'player-play', 'Demo', 'demo looping');
+  t(fd.add(state, 'play').listen(), 'player-play', 'putar', 'putar / jeda demo');
+  t(fd.add(state, 'speed', 0.25, 2, 0.25), 'gauge', 'laju', 'kecepatan demo');
+  t(fd.add(state, 'phase', 0, 1, 0.001).decimals(2).listen().onChange(() => {
+    state.play = false;
+    gui.controllersRecursive().forEach((c) => c.updateDisplay());
+  }), 'clock', 'fase', 'posisi siklus (0–1)');
+  t(fd.add({ reset: () => resetPose() }, 'reset'), 'refresh', 'pose awal', 'kembali ke pose awal');
+
+  if (state.mode === 'Satu aset') {
+    const { def, asset } = actives[0];
+    const p = paramsById[def.id];
+    const fp = tf(gui.addFolder(''), 'settings', 'Parameter', 'parameter aset');
+    for (const [k, spec] of Object.entries(def.params)) {
+      let c;
+      if (spec.options) c = fp.add(p, k, spec.options);
+      else if (typeof spec.value === 'number') c = fp.add(p, k, spec.min, spec.max, spec.step);
+      else c = fp.add(p, k);
+      c.onFinishChange(() => build({ reframe: false }));
+    }
+
+    const joints = Object.values(asset.joints);
+    if (joints.length) {
+      const fj = tf(gui.addFolder(''), 'rotate-clockwise-2', 'Joint', 'joint: gerak manual (demo berhenti)');
+      for (const j of joints) {
+        const step = j.max - j.min > 10 ? 1 : 0.01;
+        fj.add(j, 'value', j.min, j.max, step)
+          .decimals(step < 1 ? 2 : 0)
+          .name(`${j.name}${j.unit ? ` (${j.unit})` : ''}`)
+          .listen()
+          .onChange((v) => {
+            state.play = false;
+            asset.set(j.name, v);
+            gui.controllersRecursive().forEach((c) => c.updateDisplay());
+          });
+      }
+    }
+  }
+
+  const fv = tf(gui.addFolder(''), 'eye', 'Tampilan', 'tampilan');
+  t(fv.add(state, 'autoRotate').listen(), 'rotate-360', 'orbit', 'kamera berputar otomatis');
+  t(fv.add(state, 'wireframe').onChange(applyDisplay), 'grid-pattern', 'wireframe', 'lihat segitiga penyusun');
+  t(fv.add(state, 'pivots').onChange(applyDisplay), 'axis-x', 'pivot', 'tampilkan pivot (titik engsel)');
+  t(fv.add(state, 'sockets').onChange(applyDisplay), 'plug-connected', 'socket', 'tampilkan socket (titik sambung)');
+  t(fv.add({ f: frame }, 'f'), 'maximize', 'reset', 'reset kamera ke bingkai awal');
+  t(fv.add({ s: screenshot }, 's'), 'photo-down', 'save', 'simpan gambar (PNG)');
+  applyDock();
+}
+
+// Panel kontrol menempel di kanan; tombol di tepinya untuk menyembunyikan / menampilkan.
+const dockBtn = document.createElement('button');
+dockBtn.id = 'dockToggle';
+dockBtn.className = 'ui-btn ui-panel';
+document.body.appendChild(dockBtn);
+dockBtn.onclick = () => {
+  state.dockHidden = !state.dockHidden;
+  applyDock();
+};
+function applyDock() {
+  document.body.classList.toggle('dock-open', !state.dockHidden);
+  gui?.domElement.classList.toggle('dock-hidden', state.dockHidden);
+  dockBtn.classList.toggle('hidden', state.dockHidden);
+  dockBtn.innerHTML = ic(state.dockHidden ? 'layout-sidebar-right-expand' : 'layout-sidebar-right-collapse');
+  tipOn(dockBtn, state.dockHidden ? 'tampilkan panel' : 'sembunyikan panel');
+}
+
+function resetPose() {
+  state.play = false;
+  state.phase = 0;
+  for (const { asset } of actives) {
+    asset.resetPose();
+    asset.onReset?.();
+  }
+  gui?.controllersRecursive().forEach((c) => c.updateDisplay());
+}
+
+function screenshot() {
+  renderer.render(scene, camera);
+  const a = document.createElement('a');
+  a.download = `${state.mode === 'Galeri' ? 'galeri' : state.id}.png`;
+  a.href = renderer.domElement.toDataURL('image/png');
+  a.click();
+}
+
+// ---------- Info ----------
+function updateInfo() {
+  const info = document.getElementById('info');
+  if (!info) return;
+  const f = state.mode === 'Satu aset' && actives[0]?.asset.focus;
+  const box = f?.isBox3 ? f.clone() : sceneBox();
+  const s = box.getSize(new THREE.Vector3());
+  let tris = 0, meshes = 0, instances = 0;
+  for (const { asset } of actives)
+    asset.root.traverse((o) => {
+      if (!o.isMesh || o.name.startsWith('penanda:')) return; // penanda QC tidak dihitung
+      meshes++;
+      const g = o.geometry;
+      const per = (g.index ? g.index.count : g.attributes.position.count) / 3;
+      // InstancedMesh: satu bentuk digambar sebanyak o.count kali → segitiga dikalikan jumlahnya
+      const n = o.isInstancedMesh ? o.count : 1;
+      if (o.isInstancedMesh) instances += n;
+      tris += per * n;
+    });
+  const name = state.mode === 'Galeri' ? 'Galeri' : actives[0].def.label;
+  const k = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${Math.round(n)}`);
+  info.innerHTML = `<b>${name}</b>
+    <div class="stats">
+      <span class="stat s">${ic('ruler-measure')}${s.x.toFixed(2)} × ${s.z.toFixed(2)} × ${s.y.toFixed(2)} m</span>
+      <span class="stat m">${ic('box-multiple')}${meshes} mesh</span>
+      <span class="stat t">${ic('triangle')}${k(tris)} segitiga</span>
+    </div>`;
+  tipOn(info.querySelector('.s'), `ukuran\nP ${s.x.toFixed(2)} × L ${s.z.toFixed(2)} × T ${s.y.toFixed(2)} m`);
+  tipOn(info.querySelector('.m'), instances ? `${meshes} mesh (bagian)\ntermasuk ${instances.toLocaleString('id-ID')} salinan lewat instancing` : `${meshes} mesh (bagian)`);
+  tipOn(info.querySelector('.t'), `${Math.round(tris).toLocaleString('id-ID')} segitiga`);
+}
+
+// ---------- Loop ----------
+const clock = new THREE.Clock();
+function tick() {
+  const dt = Math.min(clock.getDelta(), 0.1);
+  const time = clock.elapsedTime;
+  // geser titik tengah kamera mengikuti panel (halus, seirama animasi panel)
+  const shiftTarget = panelPx();
+  if (viewShift === null) applyViewShift(shiftTarget);
+  else if (Math.abs(viewShift - shiftTarget) > 0.5) applyViewShift(viewShift + (shiftTarget - viewShift) * Math.min(1, dt * 14));
+  else if (viewShift !== shiftTarget) applyViewShift(shiftTarget);
+
+  const scrubbed = state.phase !== state._lastPhase;
+  if (state.mode === 'Galeri') {
+    // Di galeri setiap aset berjalan dengan durasi siklusnya sendiri.
+    for (const a of actives) {
+      if (state.play) a.phase = ((a.phase ?? 0) + (dt * state.speed) / a.asset.demoDuration) % 1;
+      if (a.asset.demo && (state.play || scrubbed)) a.asset.demo(state.play ? a.phase : state.phase);
+    }
+    if (state.play) state.phase = actives[0]?.phase ?? 0;
+  } else if (actives.length) {
+    const { asset } = actives[0];
+    if (state.play) state.phase = (state.phase + (dt * state.speed) / asset.demoDuration) % 1;
+    // Saat dijeda, demo hanya dipanggil bila posisi siklus digeser → slider joint manual tidak tertimpa.
+    if (asset.demo && (state.play || scrubbed)) asset.demo(state.phase);
+  }
+  state._lastPhase = state.phase;
+  for (const { asset } of actives) asset.update(time, dt);
+  updateQc();
+  controls.autoRotate = state.autoRotate;
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  applyViewShift(panelPx());
+});
+
+setupQc({ renderer, camera, controls, scene, state, getActives: () => actives, fitDist });
+buildList();
+build();
+tick();
+// Frame pertama sudah tergambar: sembunyikan penanda "Memuat…"
+document.getElementById('loading')?.classList.add('hide');
+
+// Akses debug dari konsol browser: __viewer.state, __viewer.camera, dll.
+window.__viewer = {
+  state, camera, controls, scene, renderer, paramsById, frame, pickInfoAt, pickPanelText,
+  get actives() { return actives; },
+  // Bangun ulang aset tertentu (dipakai untuk pemeriksaan otomatis)
+  show(id, params = {}) {
+    state.mode = 'Satu aset';
+    state.id = id;
+    Object.assign(paramsById[id], params);
+    buildList();
+    build();
+  },
+  // Pose + kamera tertentu, lalu render satu frame (tanpa menunggu loop)
+  pose(phase, cam, target) {
+    state.play = false;
+    state.autoRotate = false;
+    state.phase = phase;
+    for (const { asset } of actives) asset.demo?.(phase);
+    if (cam) camera.position.set(...cam);
+    if (target) controls.target.set(...target);
+    controls.update();
+    renderer.render(scene, camera);
+  },
+};

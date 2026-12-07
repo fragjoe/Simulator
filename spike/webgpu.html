@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PortSim — Spike WebGPU + TSL (Three.js 0.187)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" />
+  <link rel="stylesheet" href="../src/ui.css" />
+  <style>
+    #backendBadge {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      padding: 6px 12px;
+      font: 600 12px/1.2 Inter, system-ui, sans-serif;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+    #backendBadge.gpu { color: #0b5d2a; border: 1px solid rgba(11, 93, 42, 0.25); }
+    #backendBadge.gl  { color: #8a4b00; border: 1px solid rgba(138, 75, 0, 0.25); }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js",
+        "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js",
+        "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+        "lil-gui": "https://cdn.jsdelivr.net/npm/lil-gui@0.19.2/dist/lil-gui.esm.min.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="list" class="ui-panel"></div>
+  <div id="backendBadge" class="ui-panel">Menginisialisasi WebGPURenderer…</div>
+  <div id="loading" class="ui-panel"><i class="ti ti-loader-2"></i><span>Memuat WebGPU + TSL…</span></div>
+  <script type="module" src="./webgpu.js"></script>
+</body>
+</html>

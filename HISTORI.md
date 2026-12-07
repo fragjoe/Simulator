@@ -1,0 +1,1822 @@
+# Histori Pembelajaran: Simulator Pelabuhan 3D Prosedural (Three.js)
+
+> **Sifat dokumen:** catatan histori obrolan dan proses belajar, urut waktu.
+> **Bukan** skill dan **bukan** acuan resmi pembuatan. Dokumen ini menjadi bahan mentah sebelum skill sesungguhnya disusun.
+>
+> **Tanggal:** 7 Desember 2026
+> **Peserta:** User (pemilik proyek, awam 3D) dan Claude (asisten)
+
+---
+
+## Daftar isi
+
+1. [Pembukaan: arah proyek](#1-pembukaan-arah-proyek)
+2. [Brainstorm: gambaran besar sistem](#2-brainstorm-gambaran-besar-sistem)
+3. [Fokus aset dulu, siap digerakkan](#3-fokus-aset-dulu-siap-digerakkan)
+4. [Demo gerak looping di preview](#4-demo-gerak-looping-di-preview)
+5. [Pendalaman: 3D dari kode, gaya toy-realistis, bevel](#5-pendalaman-3d-dari-kode-gaya-toy-realistis-bevel)
+6. [Keputusan bevel 1 cm dan pembuatan batch pertama](#6-keputusan-bevel-1-cm-dan-pembuatan-batch-pertama)
+7. [Teguran: jangan bertindak sendiri](#7-teguran-jangan-bertindak-sendiri)
+8. [Alternatif cara kerja QC yang hemat token](#8-alternatif-cara-kerja-qc-yang-hemat-token)
+9. [Pembuatan alat QC: klik identifikasi dan sudut kamera](#9-pembuatan-alat-qc-klik-identifikasi-dan-sudut-kamera)
+10. [Corrugated dan extrusion](#10-corrugated-dan-extrusion)
+11. [WebGL dan lapisan teknologi](#11-webgl-dan-lapisan-teknologi)
+12. [Kenapa dinding berbeda dengan rusuk atap/pintu](#12-kenapa-dinding-berbeda-dengan-rusuk-ataupintu)
+13. [Mana yang lebih berat: extrusion atau rusuk satu per satu](#13-mana-yang-lebih-berat-extrusion-atau-rusuk-satu-per-satu)
+14. [Cara menentukan bagian yang di-extrusion](#14-cara-menentukan-bagian-yang-di-extrusion)
+15. [Dari prompt awam ke daftar bagian](#15-dari-prompt-awam-ke-daftar-bagian)
+16. [Cara mengurai kapal](#16-cara-mengurai-kapal)
+17. [Temuan QC: bagian saling tembus saat bergerak](#17-temuan-qc-bagian-saling-tembus-saat-bergerak)
+18. [Metode mencegah cacat sejak awal](#18-metode-mencegah-cacat-sejak-awal)
+19. [Apakah uji ini QC? Biaya token](#19-apakah-uji-ini-qc-biaya-token)
+20. [Pencatatan](#20-pencatatan)
+21. [Tali dan rantai: kendor dan tegang](#21-tali-dan-rantai-kendor-dan-tegang)
+22. [Apakah tali akan tembus? Deteksi dan respons tabrakan](#22-apakah-tali-akan-tembus-deteksi-dan-respons-tabrakan)
+23. [Pasir curah kering: perlu physics engine?](#23-pasir-curah-kering-perlu-physics-engine)
+24. [Game dan simulator: scripted vs simulated](#24-game-dan-simulator-scripted-vs-simulated)
+25. [Beban anti-tembus pada puluhan objek](#25-beban-anti-tembus-pada-puluhan-objek)
+26. [Preview browser dan render video](#26-preview-browser-dan-render-video)
+27. [Pertanyaan berbeda, mekanisme sama](#27-pertanyaan-berbeda-mekanisme-sama)
+28. [Sambungan tali dan mata tali; eye splice](#28-sambungan-tali-dan-mata-tali-eye-splice)
+29. [Token dan pemilihan model](#29-token-dan-pemilihan-model)
+30. [Referensi teknik geometri: bevel, chamfer, fillet, junction](#30-referensi-teknik-geometri-bevel-chamfer-fillet-junction)
+31. [Apakah ada masalah pada penentuan bevel?](#31-apakah-ada-masalah-pada-penentuan-bevel)
+32. [Bagaimana menentukan bevel: aturan, referensi, atau asumsi?](#32-bagaimana-menentukan-bevel-aturan-referensi-atau-asumsi)
+33. [Tectonics: apa yang menahan setiap bagian](#33-tectonics-apa-yang-menahan-setiap-bagian)
+34. [Articulation dan depth grammar: lapisan kedalaman](#34-articulation-dan-depth-grammar-lapisan-kedalaman)
+35. [Lapisan dari geometry sampai hasil render](#35-lapisan-dari-geometry-sampai-hasil-render)
+36. [Alat bantu hemat token: Playwright, CodeGraph, agy-fast](#36-alat-bantu-hemat-token-playwright-codegraph-agy-fast)
+37. [Aspal dan marka jalan: tekstur](#37-aspal-dan-marka-jalan-tekstur)
+38. [Z-fighting dan permukaan lingkungan berlapis](#38-z-fighting-dan-permukaan-lingkungan-berlapis)
+39. [Terrain](#39-terrain)
+40. [Pemecah ombak: struktur, bukan terrain](#40-pemecah-ombak-struktur-bukan-terrain)
+41. [Membuat aset pemecah ombak (breakwater.js)](#41-membuat-aset-pemecah-ombak-breakwaterjs)
+42. [Generator (procedural generation)](#42-generator-procedural-generation)
+43. [Asal bentuk: referensi atau kesimpulan?](#43-asal-bentuk-referensi-atau-kesimpulan)
+44. [Celah antara jalanPuncak dan jalanKepala](#44-celah-antara-jalanpuncak-dan-jalankepala)
+45. [Slop dan alur berbasis referensi](#45-slop-dan-alur-berbasis-referensi)
+46. [Temuan dari diskusi dengan LLM lain](#46-temuan-dari-diskusi-dengan-llm-lain)
+47. [Mode Dunia: aset → dunia → skenario](#47-mode-dunia-aset--dunia--skenario)
+48. [Skill lintas industri](#48-skill-lintas-industri)
+49. [Susunan skill modular, WebGPU vs GLSL, anggaran performa, parameter](#49-susunan-skill-modular-webgpu-vs-glsl-anggaran-performa-parameter)
+50. [Mesin render dikaji ulang, struktur folder, katalog referensi, realisme, taksonomi](#50-mesin-render-dikaji-ulang-struktur-folder-katalog-referensi-realisme-taksonomi)
+51. [Skill yang berkembang, git, kode hemat token, pemakaian ulang, penamaan, simpan dari preview](#51-skill-yang-berkembang-git-kode-hemat-token-pemakaian-ulang-penamaan-simpan-dari-preview)
+52. [Graf aset (mekanisme CodeGraph), merek asli, preset + generator variasi](#52-graf-aset-mekanisme-codegraph-merek-asli-preset--generator-variasi)
+53. [Jawaban user atas pertanyaan Claude](#53-jawaban-user-atas-pertanyaan-claude)
+54. [Penanda pivot dan socket; hitungan segitiga instancing](#54-penanda-pivot-dan-socket-hitungan-segitiga-instancing)
+55. [Status akhir dan hal yang tertunda](#55-status-akhir-dan-hal-yang-tertunda)
+56. [Lampiran A: daftar istilah yang muncul](#lampiran-a-daftar-istilah-yang-muncul)
+57. [Lampiran B: file yang dibuat](#lampiran-b-file-yang-dibuat)
+
+> Catatan: obrolan soal perombakan UI viewer (panel, ikon, tooltip, posisi kamera) sengaja tidak dicatat di sini, karena hanya alat bantu agar preview mudah dilihat.
+
+---
+
+## 1. Pembukaan: arah proyek
+
+**User:** sedang membuat animasi 3D simulator dengan Three.js secara **prosedural**, tanpa file GLB atau referensi masukan apa pun.
+
+**Claude** menjelaskan bahwa semuanya bisa dibuat dari kode:
+- **Geometri**: primitif bawaan (Box, Cylinder, Lathe, Extrude, Tube) atau BufferGeometry buatan sendiri.
+- **Material dan tekstur**: warna dari material standar, pola dari `CanvasTexture` atau shader noise.
+- **Karakter dan rig**: hierarki `Group` sebagai "tulang", animasi dengan rumus.
+- **Lingkungan**: terrain dari noise, langit gradient, objek berulang dengan instancing.
+- **Fisika/gerak**: integrasi sederhana yang ditulis sendiri.
+
+Claude lalu bertanya: simulator apa, untuk apa hasilnya, gaya visual seperti apa, dan apakah sudah ada kode.
+
+**Jawaban user:**
+1. Industri maritim: pelabuhan, kapal, alat, kendaraan, dan seluruh environment-nya.
+2. Animasi prosedural sesuai kebutuhan, nanti dirender. Contoh: "simulasi kapal bersandar", "bongkar muat cargo", "bongkar muat curah kering", atau kegiatan pelabuhan apa pun.
+3. Gaya **semi realistis, gaya toy tapi tetap realistis detail**.
+4. Ingin **brainstorm** dulu.
+
+---
+
+## 2. Brainstorm: gambaran besar sistem
+
+Claude mengusulkan sistem 4 lapisan:
+```
+[ Skenario ]    "kapal bersandar", "bongkar curah kering" → script/timeline
+[ Aktor ]       kapal, crane, truk, tug, conveyor → generator prosedural + rig
+[ Environment ] laut, dermaga, lapangan penumpukan, gudang, langit
+[ Render ]      preview interaktif + export video frame-by-frame
+```
+Prinsip kunci: setiap objek adalah **fungsi generator dengan parameter**, misalnya `makeShip({type:'bulk', loa:180, ...})`. Satu kode bisa menghasilkan banyak variasi.
+
+**Katalog aset yang diusulkan:**
+- **Kapal**: container ship, bulk carrier, tanker, general cargo, Ro-Ro, tugboat, pilot boat, tongkang.
+- **Alat dermaga**: STS crane, Mobile Harbour Crane, grab, hopper, ship unloader, conveyor, ship loader, bollard, fender, tali tambat.
+- **Lapangan dan kendaraan**: RTG/RMG, reach stacker, side loader, forklift, head truck + chassis, dump truck, wheel loader, excavator, petikemas.
+- **Environment**: laut (shader), dermaga, tiang pancang, gudang, silo, stockpile, breakwater, mercusuar, buoy, kota latar.
+
+**Ciri gaya "toy tapi detail realistis":** bevel halus, proporsi sedikit dilebihkan, palet jenuh tapi kalem, detail kecil tetap ada, soft shadow + ambient occlusion, sedikit tilt-shift.
+
+**Sistem animasi** sebagai data (timeline deklaratif), path follower, rig mesin dengan joint bernama, aksi siap pakai, efek partikel, dan kamera sinematik.
+
+**Render video**: preview real-time, export **deterministik frame-by-frame** (waktu dikendalikan kode), lalu digabung ke MP4 dengan ffmpeg. Tersedia preset rasio 16:9, 9:16, 1:1, dan 4K.
+
+**Usulan tahapan:** Fondasi → kapal bersandar → petikemas → curah kering → exporter video.
+
+**Keputusan yang diajukan:** vanilla Three.js + Vite, ukuran meter asli, kebutuhan caption, dan titik awal.
+
+---
+
+## 3. Fokus aset dulu, siap digerakkan
+
+**User:** ingin fokus ke aset dulu, urusan menggerakkan nanti, tapi aset sudah disiapkan untuk itu.
+
+**Claude** menyetujui dan menetapkan **standar aset rig-ready**:
+1. Bentuk fungsi dengan parameter.
+2. **Pivot di titik putar yang benar**: bagian bergerak dibungkus `Group` yang titik asalnya tepat di engsel.
+3. **Daftar joint bernama** beserta batas geraknya (min/max).
+4. **Socket**: titik sambung ke aset lain (spreader, chassis, bollard, grab, slot petikemas).
+5. **Skala meter asli dan arah seragam**: depan +Z, atas +Y, alas y = 0.
+6. **LOD**: versi `high` dan `low`.
+7. **Material bersama** (palet global).
+
+Diusulkan juga **Asset Viewer** (showroom): daftar aset, slider parameter, slider joint, wireframe, tampilan pivot/socket, dan lighting final.
+
+**Urutan batch:** 0 fondasi → 1 petikemas, bollard, fender, dermaga → 2 tug, container ship → 3 STS, truk, RTG, reach stacker → 4 paket curah → 5 environment.
+
+---
+
+## 4. Demo gerak looping di preview
+
+**User:** di preview, setiap objek aset terlihat bergerak looping.
+
+**Claude:** setiap aset diberi fungsi `demo(t)` dengan t = 0..1 per siklus. Fungsi ini hanya menggerakkan joint yang sudah ada, dengan gerakan mulus yang kembali ke awal sehingga loop tidak patah.
+
+Contoh gerak demo per aset: petikemas (pintu buka-tutup), bollard (tali tegang-kendur), fender (tertekan-memantul), tugboat (mengapung, propeller berputar), STS (boom, trolley, spreader), dan seterusnya.
+
+Fitur viewer: play/pause, kecepatan, scrub siklus, mode manual, mode galeri, kamera orbit otomatis. Logika demo bisa dipakai ulang sebagai aksi saat tahap animasi skenario.
+
+---
+
+## 5. Pendalaman: 3D dari kode, gaya toy-realistis, bevel
+
+**User:** ingin mendalami "semua dibuat dari kode", gaya "toy tapi detail realistis", dan bevel, karena masih awam 3D.
+
+**Penjelasan Claude:**
+
+**Apa itu objek 3D**
+- **Vertex**: titik di ruang (x, y, z).
+- **Face**: segitiga yang menghubungkan 3 titik. Permukaan melengkung pun tersusun dari segitiga kecil.
+- **Material**: aturan pantulan cahaya (warna, kilap, kasar/halus, logam atau bukan).
+- Di Three.js: **Mesh = Geometry + Material**.
+
+**"Dibuat dari kode"** berarti menuliskan resep bentuk, bukan memahat dengan mouse di Blender. Benda rumit dirakit dari bentuk sederhana:
+- Primitif (kotak, silinder, bola, torus)
+- **Lathe**: profil diputar (bollard, tiang, cerobong)
+- **Extrude**: bentuk 2D ditarik jadi 3D (lambung, rangka)
+- **Tube**: pipa mengikuti garis (tali, railing, selang)
+- **Group**: wadah bagian, sekaligus engsel untuk animasi
+
+Kelebihannya: variasi mudah, file kecil, terkendali. Kekurangannya: bentuk organik lebih sulit. Benda industri sangat cocok.
+
+**Apa itu bevel**
+- Di dunia nyata tidak ada tepi yang benar-benar tajam 90°. Bevel membulatkan tepi.
+- Tepi membulat **menangkap cahaya** (highlight tipis), sehingga terbaca sebagai benda nyata.
+- **Besar bevel menentukan kesan skala**: bevel kecil terasa besar dan nyata, bevel besar terasa mainan.
+
+**Resep gaya:** bentuk ala mainan + detail dan cahaya ala dunia nyata.
+
+| Unsur | Kesan toy | Kesan realistis |
+|---|---|---|
+| Bentuk | Bevel sedang, proporsi sedikit gemuk | Ukuran meter asli |
+| Detail | Disederhanakan | Rusuk, engsel, tangga, railing, baut |
+| Material | Warna jenuh dan bersih | Kilap berbeda per bahan |
+| Cahaya | Bayangan lembut, langit cerah | Bayangan benar, ambient occlusion |
+| Kamera | Depth of field (tilt-shift) | Lensa wajar |
+
+**Demo interaktif:** sebuah petikemas 20' dengan slider bevel (0–30 cm) dan tombol lapisan: (1) bentuk dasar, (2) + bevel, (3) + detail, (4) + cahaya lembut.
+
+**Catatan untuk pemula:** bevel "mahal" (butuh banyak segitiga), detail lebih penting dari tekstur, material berbeda per bahan, dan cahaya menentukan separuh hasil.
+
+---
+
+## 6. Keputusan bevel 1 cm dan pembuatan batch pertama
+
+**User:** "saya oke di bevel 1 cm, ya lanjut".
+
+**Claude membuat proyek** (Three.js via CDN dengan importmap, server lokal `python3 -m http.server 5173`):
+
+**Fondasi**
+- `src/core/materials.js`: palet material global (cat, baja, besi cor, karet, UHMW, beton, aspal, kuning keselamatan, tali, kayu, interior, air) dan warna petikemas generik.
+- `src/core/helpers.js`: `BEVEL = 0.01` (1 cm), `rbox`, `cyl`, `lathe`, `tube`, `extrude`, `at`, `pivot`, `shadowAll`, `canvasTexture`, `decal`, `ladder`.
+- `src/core/asset.js`: kelas `Asset` (root, joints, sockets, demo, onUpdate, resetPose).
+- `src/core/anim.js`: fungsi gerak (`smooth`, `pingpong`, `seg`, `hold`, `spring`).
+
+**Aset batch 1**
+| Aset | Isi | Demo |
+|---|---|---|
+| Petikemas | 20'/40', standar/high cube, 8 warna, dinding bergelombang, corner casting, batang pengunci, kode dan logo dari canvas, interior + lantai kayu | Kunci diputar → pintu terbuka → tutup → kunci |
+| Bollard + tali | Tee/jamur, 30–150 t, pelat + baut angkur, tali dengan kurva yang melengkung sesuai tegangan, konteks bibir dermaga + air + lambung kapal | Kendur → tegang (pantulan pegas) → kendur |
+| Fender kerucut | Karet kerucut (lathe), panel baja + bantalan UHMW, rantai mata per mata | Tertekan (memendek + menggembung) → memantul |
+| Segmen dermaga | Deck di atas tiang pancang, rel crane STS (gauge 30,48 m), pita kuning-hitam, tangga, bollard dan fender dipakai ulang, laut sampai cakrawala, daratan | Pasang-surut + fender tertekan bergantian |
+
+**Viewer** (`index.html`, `src/viewer.js`): daftar aset, mode galeri, panel kontrol (demo, parameter, joint, tampilan), info ukuran dan jumlah segitiga, simpan PNG.
+
+**Perbaikan saat pengecekan awal:** konteks bollard dibenahi (kapal tidak lagi berdiri di tanah), kamera membingkai bagian utama (`asset.focus`), laut dermaga diganti laut sampai cakrawala, anchor rantai fender dipindah, galeri menyembunyikan konteks besar.
+
+---
+
+## 7. Teguran: jangan bertindak sendiri
+
+**User:** "jangan lanjut bentuk baru dulu, masih mendalami keutuhan dan kesempurnaan bentuk objek."
+
+Claude menafsirkannya sebagai perintah revisi, lalu mulai memotret close-up petikemas di tab browser.
+
+**User menegur:** "jangan bertindak sendiri, saya tidak memberi pernyataan untuk melanjutkan sebagai revisi."
+
+**Claude** meminta maaf, berhenti, dan melaporkan:
+- Tidak ada bentuk aset yang diubah.
+- Ditambahkan fungsi bantu pemeriksaan (`show`, `pose`) di `viewer.js`.
+- Catatan dari close-up (belum dikerjakan): arah pegangan tidak seragam, kode tertimpa batang, corner casting kurang menonjol, belum ada gasket pintu.
+
+> **Pelajaran cara kerja:** penjelasan dan usulan boleh, eksekusi hanya setelah ada instruksi.
+
+---
+
+## 8. Alternatif cara kerja QC yang hemat token
+
+**User:** fungsi pemeriksaan ini memakan token, butuh alternatif.
+
+**Claude meluruskan:** fungsi di kode tidak memakan token. Yang mahal adalah **screenshot yang dibaca Claude**.
+
+**Empat alternatif:**
+1. **User memeriksa, Claude mengerjakan**: alat klik-identifikasi bagian + tombol sudut kamera tetap.
+2. **Pemeriksaan otomatis berbasis teks**: skrip mengecek bagian melayang, tembus, celah, dan ukuran.
+3. **Screenshot hanya bila diminta**, resolusi kecil.
+4. **Checklist** bagian benda asli per aset.
+
+**User:** "viewer.js ini berfungsi sebagai QC ya kurang lebih?" Jawabannya: ya, ruang **QC sekaligus showroom**, dan tidak ikut ke hasil akhir.
+
+**Keputusan user:** setuju **nomor 1 sebagai utama**. Nomor 2, 3, dan 4 dijalankan **hanya jika ada input dari user**.
+
+---
+
+## 9. Pembuatan alat QC: klik identifikasi dan sudut kamera
+
+**Yang dibuat:**
+- Semua bagian di 4 aset **diberi nama** (fungsi `nm()`), misalnya `tiangSudut`, `dindingSamping`, `panelPintu`, `batangPengunci`, `pegangan`, `camKeeper`, `kerucutKaret`, `bantalanUHMW`, `tiangPancang`.
+- `src/qc.js`:
+  - **Klik bagian**: kotak magenta, panel berisi nama bertingkat, nomor urut (mis. 3/8), ukuran, posisi dari pusat aset, dan warna.
+  - Tombol **Salin untuk chat**, **Fokus ke bagian ini**, **Tutup (Esc)**.
+  - **Tombol sudut kamera**: Iso, Depan, Belakang, Kanan, Kiri, Atas, Bawah. Khusus petikemas: Close-up pintu, Close-up sudut atas/bawah, Kolong.
+- Diverifikasi **lewat teks**, tanpa screenshot.
+
+**Format catatan QC yang disepakati:**
+```
+[container.js] Petikemas › pintuKanan › batangPengunci › pegangan (3/8) | ukuran ... | posisi ... | warna ...
++ catatan user, mis. "terlalu panjang"
+```
+
+---
+
+## 10. Corrugated dan extrusion
+
+**User** (dengan baris QC `dindingSamping`): pola seperti bentuk asli itu disebut apa di 3D?
+
+**Claude:**
+- Di dunia nyata disebut **corrugated** (pelat baja bergelombang trapesium, kuat tanpa harus tebal).
+- Di 3D dibuat sebagai **geometri asli** dengan **extrusion profile**: profil zig-zag 2D (gelombang 27,8 cm, kedalaman 3,6 cm) ditarik setinggi dinding. Fungsinya `corrugated()`.
+- Terlihat nyata karena setiap sisi miring menerima cahaya berbeda, dan siluet serta bayangannya benar.
+
+| Teknik | Cara kerja | Kelebihan | Kekurangan |
+|---|---|---|---|
+| Geometri asli | Bentuk benar-benar bergelombang | Paling meyakinkan | Segitiga lebih banyak |
+| Normal/bump map | Gambar yang menipu arah cahaya | Sangat ringan | Datar dari samping |
+| Displacement | Gambar menggeser titik permukaan | Bentuk asli dari tekstur | Berat |
+
+---
+
+## 11. WebGL dan lapisan teknologi
+
+**User** mencatat istilah untuk skill nanti (corrugated, extrusion, bevel, lathe, tube, show, pose, LOD, vertex, face, material, group, rotation, joints, socket, demo(t)), lalu bertanya: ini WebGL, kan?
+
+**Koreksi istilah:** "joins" yang benar **joints**. `show` dan `pose` adalah fungsi buatan sendiri, bukan istilah umum.
+
+| Lapisan | Apa itu | Analogi |
+|---|---|---|
+| WebGL | Kemampuan browser menyuruh GPU menggambar segitiga | Mesin mobil |
+| Three.js | Library di atas WebGL (scene, kamera, cahaya, geometri) | Mobil utuh |
+| Kode kita | Aset, joint, demo, viewer QC | Rute dan cara mengemudi |
+
+Sebutan yang tepat: **animasi 3D prosedural berbasis WebGL dengan Three.js**. Penerus WebGL adalah **WebGPU**, dan Three.js sudah mendukung keduanya. Render video juga lewat WebGL, frame demi frame.
+
+---
+
+## 12. Kenapa dinding berbeda dengan rusuk atap/pintu
+
+**User:** kenapa `dindingSamping` diperlakukan berbeda dengan `rusukAtap` dan `rusukPintu`? Apa yang memutuskan?
+
+**Claude:** keputusannya ada pada penulis kode (Claude), bukan aturan 3D.
+
+| | dindingSamping | rusukAtap / rusukPintu |
+|---|---|---|
+| Teknik | Extrusion profil gelombang | Pelat datar + balok `rbox` ditempel |
+| Objek | 1 mesh per dinding | 1 mesh per rusuk |
+| Sisi gelombang | Miring (trapesium) | Tegak + bevel |
+| Kesan | Pelat ditekuk | Balok ditempel |
+
+Alasannya: dinding paling terlihat dan gelombangnya dalam. Atap asli bergelombang dangkal, dan pintu asli berupa panel bergelombang horizontal. Keduanya disederhanakan.
+
+**Penilaian jujur:** penyederhanaan atap dan pintu **kurang konsisten** dan termasuk catatan QC yang valid. Fungsi `corrugated()` bisa dipakai ulang untuk keduanya.
+
+---
+
+## 13. Mana yang lebih berat: extrusion atau rusuk satu per satu
+
+**Claude:** secara konsep **extrusion lebih ringan**. Beratnya diukur dari dua hal:
+1. **Jumlah segitiga (beban GPU)**: dinding extrusion sekitar 500, sedangkan 14 rusuk atap dengan bevel sekitar 4.000. Bevel menambah banyak segitiga pada setiap balok kecil.
+2. **Draw call (beban CPU)**: setiap mesh = 1 perintah gambar per frame. 1 dinding = 1 draw call, 14 rusuk = 14. Pada 2.000 petikemas perbedaannya terasa.
+
+| Pakai extrusion | Pakai bagian terpisah |
+|---|---|
+| Pola berulang yang menyatu dan statis | Bagian yang bergerak sendiri |
+| Penampang konsisten | Bahan/warna berbeda |
+| | Perlu bisa diklik terpisah di QC |
+
+**Teknik penghemat:** **merge** (gabung geometri statis jadi 1 mesh) dan **instancing** (satu bentuk diulang ribuan kali dengan 1 draw call).
+
+---
+
+## 14. Cara menentukan bagian yang di-extrusion
+
+**Pertanyaan kunci:** *"Kalau dipotong, apakah irisannya selalu sama?"*
+- Irisan sama → **extrusion**
+- Irisan lingkaran yang ukurannya berubah → **lathe**
+- Mengikuti lengkungan → **tube**
+- Rumit → rakitan
+
+Bentuk seperti ini disebut **profil / prismatik**, dan meniru cara benda dibuat di pabrik (pelat tekuk, kanal C, pipa).
+
+**Pertimbangan tambahan:** seberapa terlihat, pentingnya siluet, berulang atau tidak, bergerak atau tidak.
+
+**Kondisi petikemas (jujur):** baru dinding yang memakai extrusion. Kandidat kuat untuk diubah: atap, pintu, tiang sudut (profil tekuk), rel bawah dan cross member (kanal C). Corner casting, engsel, pegangan, dan cam tetap rakitan.
+
+---
+
+## 15. Dari prompt awam ke daftar bagian
+
+**User:** dari prompt awam "buat box container", bagaimana Claude menentukan dindingSamping, panelPintu, dan mana yang di-extrusion?
+
+**Sumber pengetahuan:** pelatihan dari banyak teks: standar ISO 668/1496 (ukuran, corner casting, kode 22G1), cara pembuatan, dan istilah bagian. Claude tidak "melihat" petikemas, tapi membangunnya dari pengetahuan tertulis.
+
+**Cara mengurai:**
+1. Identifikasi benda dan standarnya.
+2. Urai berdasarkan struktur pabrik: **rangka → kulit → lantai → pintu/mekanisme → tanda**.
+3. Tentukan apa yang bergerak (joint, pivot).
+4. Tentukan teknik per bagian (uji irisan).
+5. Tentukan tingkat detail sesuai gaya.
+6. Beri nama bagian.
+
+**Keterbatasan:** ingatan bisa keliru, level detail ditebak, dan mata user tetap penentu.
+
+**Prompt yang lebih baik** menyebut benda, ukuran/standar, bagian yang bergerak, dan bagian yang harus detail. Foto referensi boleh diberikan untuk dibaca Claude (bukan sebagai aset 3D).
+
+---
+
+## 16. Cara mengurai kapal
+
+**User:** bagaimana kalau kapal?
+
+**Perbedaan dengan benda kecil:** bagian jauh lebih banyak (bertingkat), lambung melengkung ke segala arah, dan ada jenis-jenis kapal.
+
+**Struktur container ship:** lambung (haluan + bulbous bow, badan tengah, buritan + transom, garis air), geladak (hatch cover, lashing bridge, forecastle, poop deck), bangunan atas (akomodasi, bridge, funnel, mast), keselamatan (sekoci + davit), penggerak (propeller, rudder, bow thruster), dan muatan (bay/row/tier).
+
+**Teknik:**
+- Badan tengah: **extrusion** (*parallel midbody*, 50–70% panjang kapal).
+- Haluan dan buritan: **loft**, yaitu beberapa irisan berbeda (**station**, dari **lines plan**) yang disambung.
+- Bangunan atas: kotak + bevel. Cerobong dan tiang: lathe/extrusion. Railing dan pipa: tube.
+- Bollard, winch, fairlead: **pakai ulang builder**. Petikemas muatan: **instancing**.
+
+**Parametrik:** LOA, Beam, Depth, Draft, dan **Cb** (*block coefficient*: tanker ~0,85, kapal kontainer cepat ~0,65).
+
+**Joint kapal:** propeller, rudder, radar, hatch cover, jangkar, crane, davit. Untuk seluruh kapal: sarat, roll, pitch. **Socket:** tali tambat, slot petikemas, titik dorong tug.
+
+**Urutan kerja:** lambung dulu (QC paling teliti) → geladak dan bangunan atas → perlengkapan → detail + joint → LOD.
+
+User menunda topik **"metode menangkap informasi dari referensi"** untuk dibahas nanti.
+
+---
+
+## 17. Temuan QC: bagian saling tembus saat bergerak
+
+**User** menggeser posisi siklus petikemas dan menemukan:
+1. **Fase 0.04**: batang pengunci menabrak panel pintu, artinya arah animasi salah.
+2. **Fase 0.23**: panel pintu terbuka dengan arah benar, tapi engselPintu menabrak tiangSudut.
+3. **Fase 0.33–0.34** (pintu kanan 222°): `batangPengunci › batang` tembus ke interior, menabrak `dindingSamping`.
+4. **Semua camKeeper terlihat terbang.**
+
+**Penjelasan umum:** di 3D, **benda tidak punya badan padat**. Mesh hanya kulit segitiga, dan komputer tidak tahu pintu tidak boleh menembus tiang. Gerak yang benar harus **dirancang**. Istilahnya **clipping / interpenetration**.
+
+**Penjelasan per temuan (dicocokkan dengan angka kode):**
+1. **Arah putar terbalik.** Tanda plus/minus sudut (aturan tangan kanan) salah, sehingga pegangan dan cam berputar masuk ke panel pintu.
+2. **Pivot di dalam tiang.** Tiang sudut menempati x 2,87–3,03 m dan z 1,06–1,22 m, sedangkan pivot engsel ada di x 3,01 dan z 1,07, yaitu **di dalam tiang**. Pada petikemas asli, engsel berada di sisi luar tiang.
+3. **Akibat lanjutan dari nomor 2.** Di atas 180°, sisi luar pintu (yang ada batang) menghadap dinding samping. Pada petikemas asli memang begitu di 270°. Supaya muat, engsel harus di luar dinding minimal sejauh tebal pintu + tonjolan batang (sekitar 15–20 cm). Di kode, engsel justru sekitar 15 cm di dalam garis dinding, jadi sejak sekitar 220° batang masuk dinding.
+4. **camKeeper melayang.** Diletakkan di x 3,12 m, padahal muka balok atas dan ambang hanya sampai x 3,03 m. Ada celah sekitar 6 cm di udara yang baru terlihat saat pintu terbuka.
+
+**Akar masalah:** bagian ditempatkan dengan angka satu per satu tanpa memeriksa hubungan antarbagian. Bentuk diam benar, tapi **rakitan geraknya tidak dirancang**.
+
+**Perbaikan yang diusulkan (belum dikerjakan):** pindahkan pivot engsel ke luar tiang, balik arah putar batang, tempelkan camKeeper ke balok, atur batas buka ke 270°, dan pasang cek tabrakan otomatis.
+
+---
+
+## 18. Metode mencegah cacat sejak awal
+
+**User:** sebelum mengubah, apakah ada metode untuk meminimalisir ini dari awal?
+
+**Metode dari dunia teknik mesin / CAD:**
+1. **Kinematic first**: tentukan engsel, sumbu putar, dan batas gerak dulu, lalu **swept volume** (ruang yang dilewati gerak harus kosong), baru bentuk.
+2. **Mate / constraint**: posisi bagian dirujuk ke permukaan bagian lain, bukan angka lepas. Ukuran utama disimpan di satu tempat (**single source of truth**).
+3. **Uji pose ekstrem**: setiap joint diuji di min, tengah, dan maks, termasuk kombinasinya.
+4. **Interference check otomatis**: tabrakan sepanjang siklus, bagian melayang, arah joint, dan ukuran standar. Hasilnya teks dan dijalankan sebelum aset diserahkan.
+5. **Definition of done** per aset: pivot benar, posisi terikat, cek otomatis bersih, pose ekstrem diuji, bagian bernama, dan QC visual oleh user.
+
+| Metode | Mencegah |
+|---|---|
+| Kinematic first | Engsel dalam tiang, pintu tembus dinding |
+| Mate / constraint | Bagian melayang, celah salah |
+| Uji pose ekstrem | Tabrakan di luar jalur demo |
+| Cek otomatis | Semua di atas, sebelum sampai ke user |
+| Definition of done | Aset dianggap jadi padahal belum |
+
+---
+
+## 19. Apakah uji ini QC? Biaya token
+
+**User:** apakah uji ini seperti QC? Dengan membaca kode, atau harus melihat browser dengan banyak token?
+
+**Claude:** ya, ini **QC teknis otomatis**, tanpa screenshot dan tanpa membaca kode baris per baris.
+
+| Cara | Token | Akurasi |
+|---|---|---|
+| Melihat screenshot | Besar | Sedang (tabrakan kecil bisa terlewat) |
+| Membaca kode | Sedang–besar | Rendah (posisi setelah diputar sulit dihitung di kepala; buktinya kesalahan lolos) |
+| **Skrip cek otomatis** | **Kecil** (hanya laporan teks) | **Tinggi** (dihitung matematis) |
+
+**Cara kerja skrip:** bangun aset di memori → geser siklus 0..1 (misalnya 200 langkah) → hitung posisi dan batas setiap bagian → laporkan tabrakan, bagian melayang, arah salah. Contoh laporan:
+```
+container.js — 3 masalah
+✗ tabrakan  fase 0.23–0.41  pintuKanan › engselPintu  ×  tiangSudut (2/4)
+✗ arah      kunci +        batangPengunci bergerak masuk ke panelPintu
+✗ melayang  camKeeper (1–8) celah 6 cm dari balokAtasUjung
+```
+
+**Tempat menjalankan:** di tab browser lewat JavaScript (tanpa screenshot), atau **di Node tanpa browser** (disarankan: satu perintah terminal, perlu sedikit penyesuaian untuk tulisan yang memakai canvas).
+
+**Pembagian QC:** QC teknis = skrip otomatis. QC visual = user (bentuk, proporsi, gaya, warna).
+
+---
+
+## 20. Pencatatan
+
+**User:** "menarik, catat".
+
+Claude menyimpan ke memori proyek:
+- Glosarium istilah dan metode (bahan skill nanti, **belum** dibuat skill).
+- Cara kerja yang diminta user: tidak bertindak tanpa instruksi, verifikasi lewat teks, tidak mengganggu tab yang dipakai user, dan alur QC lewat "Salin untuk chat".
+
+**User:** minta seluruh obrolan dicatat dalam markdown sebagai **histori lengkap**, bukan skill dan bukan acuan pembuatan, karena ini masih tahap pembelajaran sebelum menyusun skill sesungguhnya. Dokumen ini adalah hasilnya.
+
+---
+
+## 21. Tali dan rantai: kendor dan tegang
+
+**User:** rantai atau tali yang bisa kendor dan tegang itu di 3D bagaimana penjelasan dan mekanismenya?
+
+**Claude:** tali tidak bisa digerakkan seperti engsel, yang cukup diputar pada satu titik. Bentuknya dihitung ulang setiap frame dari empat hal: **dua titik ujung**, **panjang tali**, **gravitasi**, dan **berat tali**.
+
+- **Kendor (slack):** tali lebih panjang dari jarak kedua ujungnya. Kelebihannya turun ke bawah dan membentuk lengkungan yang disebut **sag**.
+- **Tegang (tension):** panjang tali hampir sama dengan jarak ujungnya, jadi tali lurus.
+- Bentuk alami tali yang menggantung disebut **catenary** ("kurva rantai").
+- Penggeraknya adalah selisih panjang tali dan jarak ujung. Contoh: kapal menjauh, jarak bertambah, panjang tali tetap, maka tali makin tegang.
+
+**Tiga cara membuatnya (ringan → berat):**
+
+| Cara | Prinsip | Kelebihan | Kekurangan |
+|---|---|---|---|
+| 1. Kurva tiruan (dipakai sekarang di `bollard.js`) | Kurva Bezier; titik tengah diturunkan sesuai joint `tegangan` | Sangat ringan, mudah di-rig | Panjang tali tidak dijaga, tali seperti karet |
+| 2. Catenary matematis | `y = a·cosh(x/a)`; nilai `a` dicari dari panjang tali dan jarak ujung | Panjang tetap, akurat, ringan, deterministik | Tidak bisa berayun atau bergoyang |
+| 3. Simulasi fisika (Verlet / mass-spring / PBD) | Tali = 20–50 titik yang diikat **constraint** jarak, lalu gravitasi dihitung berulang | Bisa berayun, tersentak, tertiup angin, menempel | Lebih berat, hasil bisa beda tiap putaran; untuk video di-**bake** |
+
+**Cara menggambar:**
+- **Tali:** tabung disapukan mengikuti kurva (**sweep**, `TubeGeometry`), dibangun ulang setiap frame.
+- **Rantai:** mata rantai (**torus**) diletakkan berjarak sama di sepanjang kurva, arahnya mengikuti **tangen**, dan setiap mata diputar 90° bergantian. Ini dilakukan fungsi `layChain` di `fender.js`, dengan `sag` tetap.
+
+**Hal yang sering terlupa:**
+- Tali yang sangat kendor harus rebah di lantai atau air, tidak menembusnya.
+- Ujung tali menempel di socket (leher bollard, **chock** kapal) dan ikut bergerak.
+- Lebih benar jika yang diatur adalah *panjang tali*, lalu tegang atau kendor menjadi hasilnya (single source of truth). Joint `tegangan` sekarang terbalik: lengkungannya diatur langsung.
+
+**Kondisi aset:** tali bollard masih Bezier (panjang berubah), rantai fender memakai `sag` tetap. Keduanya bisa dinaikkan ke catenary atas keputusan user.
+
+**User:** istilah "catenary", "TubeGeometry", "layChain", "sag", "slack", "tension" menarik untuk dicatat.
+
+---
+
+## 22. Apakah tali akan tembus? Deteksi dan respons tabrakan
+
+**User:** apakah kurva tiruan sekarang akan tembus jika menyentuh objek lain, misalnya kapal mendekat lalu tali melonggar dan menempel ke kapal, atau jatuh ke dermaga? Kalau dibuat agar objek tidak bisa saling tembus, apakah berat? Seperti kasus batang pintu container yang menembus dinding dalam, padahal di dunia nyata mentok di dinding luar. Mungkin berlaku juga untuk roda di pijakan.
+
+**Claude:** ya, tembus. Di Three.js objek hanya gambar; tali, kapal, dan dermaga tidak tahu satu sama lain ada. Semuanya saling tembus kecuali aturannya ditulis sendiri.
+
+**Pekerjaan anti-tembus terdiri dari dua bagian:**
+1. **Deteksi:** apakah dua benda bersentuhan. Mesh asli terhadap mesh asli itu berat (container ±35 ribu segitiga), jadi dipakai **collider**: bentuk pengganti sederhana yang tidak terlihat (kotak, bola, kapsul, bidang). Lambung kapal cukup satu kotak atau kapsul, lantai dermaga cukup satu bidang.
+2. **Respons:** apa yang terjadi setelah bersentuhan (berhenti, didorong keluar, memantul, rebah). Bagian inilah yang menentukan berat atau tidaknya sistem.
+
+| Kasus | Cara | Beban saat jalan |
+|---|---|---|
+| Batang pintu container | Tanpa deteksi. Hitung sekali sudut saat pintu menempel di dinding luar (±270°), jadikan batas `max` joint. Pivot engsel dipindah ke luar tiang. | Nol |
+| Tali menyentuh dermaga/kapal | Setiap titik kurva dicek terhadap collider; titik yang masuk didorong ke permukaan | Sangat ringan |
+| Roda di pijakan | **Raycast**: sinar dari roda lurus ke bawah mencari permukaan | Ringan |
+
+**Prinsip:** kita yang menentukan pasangan mana yang boleh bertabrakan; tidak semua benda dicek terhadap semua benda.
+
+**Physics engine** (Rapier, cannon-es, Ammo.js): semua benda menjadi **rigid body** dan engine menghitung tabrakan, gravitasi, dorongan. Ratusan benda sederhana masih lancar, tetapi untuk proyek ini bermasalah: sulit dikendalikan (kapal bisa memantul, benda bergetar/*jitter*), hasil tidak selalu sama tiap putaran, dan setiap benda perlu diatur massa, gesekan, pantulannya.
+
+**Pendekatan yang dipakai simulator dan film:** kinematik untuk alat berat, pintu, dan kapal; tabrakan terarah hanya di tempat perlu; fisika penuh hanya untuk yang "liar" (kargo jatuh, curah tumpah), hasilnya di-bake.
+
+---
+
+## 23. Pasir curah kering: perlu physics engine?
+
+**User:** physics engine mungkin berguna untuk pasir yang dipindahkan dari dry bulk carrier ke truk? Pasirnya butuh fisika.
+
+**Claude:** arahnya benar, curah kering memang bagian yang butuh perilaku fisika. Tetapi physics engine rigid body bukan alat yang tepat untuk pasir: satu bak truk berisi jutaan butir. Simulasi pasir sungguhan disebut **DEM (Discrete Element Method)**, dihitung berjam-jam di komputer khusus.
+
+**Cara yang biasa dipakai (gabungan tiga trik):**
+
+| Bagian | Cara | Beban |
+|---|---|---|
+| Aliran jatuh dari grab/hopper | **Partikel**: beberapa ribu butir digambar sekaligus (instancing), hanya kena gravitasi, tidak saling bertabrakan | Ringan |
+| Tumpukan di palka dan bak truk | **Heightfield**: grid permukaan yang tingginya naik di titik jatuhnya pasir | Ringan |
+| Debu | Sprite transparan yang mengembang lalu memudar | Ringan |
+
+**Angle of repose:** sudut lereng maksimum sebelum longsor (pasir kering ±30–35°, batu bara ±38°). Jika lereng di satu titik grid lebih curam, sebagian pasir dipindahkan ke tetangganya. Hasilnya kerucut alami dan kawah bekas grab muncul sendiri.
+
+**Jaga volume:** isi grab yang diambil dari palka = yang dijatuhkan ke truk, dicatat sebagai satu angka (single source of truth). Tumpukan palka turun, bak truk naik, tonase di layar sesuai yang terlihat.
+
+**Kesimpulan:** untuk pasir yang dipakai adalah partikel + heightfield + angle of repose. Physics engine berguna untuk benda padat yang sedikit (karung jatuh, palet terguling, container terlepas).
+
+**User:** minta ini dicatat.
+
+---
+
+## 24. Game dan simulator: scripted vs simulated
+
+**User:** berarti physics engine cocok untuk game? Simulator seperti ini ditentukan oleh skenario yang mau dibuat dan dijalankan sesuai cerita; benturan dibuat sebagai skenario, bukan dari coding yang sudah disiapkan.
+
+**Claude:** hampir tepat, dengan satu pelurusan.
+
+- **Game:** pemain bebas, tabrakan tidak bisa ditebak, jadi dunia harus bereaksi sendiri. Physics engine wajib.
+- **Simulator video:** cerita sudah ditentukan seperti naskah film. Benturan menjadi adegan dalam skenario. Ini pendekatan **scripted**, lawan dari **simulated**.
+
+**Pelurusannya:** skenario menentukan *apa dan kapan*; kode aset menjamin *terjadi dengan benar* ("hukum dunia").
+
+| Disiapkan di kode aset (berlaku selalu) | Ditentukan di skenario (per cerita) |
+|---|---|
+| Batas sudut engsel pintu container | Kapan pintu dibuka |
+| Tali tidak menembus dermaga/kapal | Kapan kapal mendekat, tali dikendorkan |
+| Roda menempel di jalan | Rute dan kecepatan truk |
+| Tumpukan pasir mengikuti angle of repose | Berapa kali grab mengambil dan menuang |
+| Fender tertekan sesuai jarak kapal | Seberapa keras kapal bersandar |
+
+Skenario cukup bilang "kapal merapat"; fender tertekan, tali rebah, dan tidak ada yang tembus karena aturannya ada di aset. Ini gunanya aset **rig-ready**.
+
+**Kapan simulator butuh fisika seperti game:** simulator pelatihan interaktif (operator memegang kendali crane), dan adegan "liar" dalam video yang fisikanya dijalankan sekali lalu di-bake.
+
+**Ringkas:** game → fisika memutuskan. Simulator video → skenario memutuskan, kode aset menjaga hukumnya, fisika hanya untuk adegan tertentu lalu di-bake.
+
+---
+
+## 25. Beban anti-tembus pada puluhan objek
+
+**User:** apakah tetap berat jika konsep anti-tembus disiapkan sekarang? Nanti puluhan objek rasanya akan berat.
+
+**Claude:** tidak berat jika disiapkan dengan benar. Beban puluhan objek datang dari tampilan, bukan pengecekan tembus.
+
+| Jenis anti-tembus | Contoh | Kapan dihitung | Beban saat jalan |
+|---|---|---|---|
+| Batas desain | Sudut maks engsel, posisi camKeeper | Sekali saat aset dibuat | Nol |
+| Pengecekan QC (interference check) | Cek tabrakan antar-bagian di pose ekstrem | Saat QC, di Node | Nol |
+| Tabrakan terarah | Tali–lantai, roda–jalan | Setiap frame | Sangat kecil |
+
+**Hitungan kasar:** satu frame di 60 fps = ±16,7 ms. Satu cek "titik terhadap kotak/bidang" = beberapa nanodetik. Skenario 50 objek, 10 tali × 30 titik × 5 collider ≈ 1.500 cek ≈ 0,01–0,05 ms, kurang dari 1% jatah frame.
+
+**Tiga aturan agar tetap ringan:** hanya benda bergerak yang dicek; hanya pasangan yang relevan; pakai collider sederhana. Untuk ratusan objek ada **broad phase**: dunia dibagi kotak area, hanya benda di kotak yang sama yang dicek.
+
+**Yang benar-benar berat:**
+
+| Sumber beban | Penanganan |
+|---|---|
+| Jumlah segitiga | LOD |
+| Jumlah draw call | Merge, instancing |
+| Bayangan | Batasi area dan resolusi |
+
+---
+
+## 26. Preview browser dan render video
+
+**User:** berarti paling lag di preview browser, tetapi kalau dirender menjadi video akan enteng? Misalnya memakai HyperFrames atau FFmpeg.
+
+**Claude:** betul. Ini **render offline**: video tidak pernah lag, hanya proses rendernya yang lebih lama.
+
+| | Preview di browser | Render video |
+|---|---|---|
+| Target | 60 fps real-time | Tidak ada batas waktu per frame |
+| Kalau berat | Patah-patah | Render lebih lama |
+| Hasil | Tergantung komputer | Selalu mulus |
+
+Contoh: 0,5 detik per frame, video 60 detik di 30 fps (1.800 frame) → render ±15 menit, hasil tetap mulus. Kualitas bisa dinaikkan (4K, bayangan lebih halus, antialiasing lebih tinggi).
+
+**Peran alat:**
+- **FFmpeg** hanya menyusun gambar menjadi video (MP4/ProRes); tidak bisa menggambar 3D.
+- **HyperFrames** (atau Puppeteer manual) menjalankan halaman Three.js di browser **headless**, melompat ke waktu tertentu per frame, menangkap gambar, lalu menyerahkannya ke FFmpeg.
+
+```
+skenario(t) → Three.js gambar frame → tangkap PNG → ulang semua frame → FFmpeg → MP4
+```
+
+**Syarat render offline:**
+1. Animasi digerakkan oleh waktu `t`, bukan jam asli (`demo(t)` sudah begini).
+2. **Deterministik:** waktu sama → gambar sama. Tidak memakai `Math.random()` tanpa **seed**, tidak memakai `Date.now()`, fisika di-bake.
+3. Tidak bergantung pada frame sebelumnya, atau dihitung berurutan dari awal (tali simulasi, pasir).
+4. GPU aktif di browser headless; tanpanya Chrome menggambar dengan CPU (**SwiftShader**) dan jauh lebih lambat.
+
+**Kesimpulan:** preview dijaga ringan (tempat kerja dan QC); render video boleh berat, taruhannya hanya waktu tunggu. Keputusan awal `demo(t)` membuat proyek sudah siap untuk render offline.
+
+**User:** minta obrolan 3D ini ditambahkan ke histori; obrolan perombakan UI tidak perlu.
+
+---
+
+## 27. Pertanyaan berbeda, mekanisme sama
+
+**User:** minta diberi tahu jika pertanyaannya ternyata memakai mekanisme yang sudah dibahas di kasus lain, karena sebagai awam ia kadang tidak sadar.
+
+**Claude:** menyimpannya sebagai aturan cara kerja, lalu meninjau obrolan sejauh ini:
+
+| Pertanyaan baru | Sudah dibahas di | Benang merahnya |
+|---|---|---|
+| 22. Batang pintu menembus dinding | 17–18 | Kinematic first: pivot benar + batas joint, dicek interference check |
+| 25. Puluhan objek akan berat | 13 | Beban = segitiga + draw call; merge, instancing, LOD |
+| 24. Simulator digerakkan skenario | 3–4 | Aset digerakkan angka (joint + `t`); skenario hanya mengubah angka |
+| 26. Render video jadi enteng | 4 | Gerak berbasis `t` → setiap frame bisa dipanggil langsung |
+| 21 & 23. Panjang tali; volume pasir | 18 | Single source of truth |
+
+**Tiga ide dasar yang terus berulang:**
+1. Gerak digerakkan oleh angka (joint dan `t`).
+2. Satu sumber kebenaran.
+3. Beban = segitiga + draw call.
+
+---
+
+## 28. Sambungan tali dan mata tali; eye splice
+
+**User:** kode QC `B:taliTambat` dan `B:mataTali`: ujungnya tidak saling terkait jika di-zoom. Apakah ini sudah dibahas secara mekanisme?
+
+**Claude:** ya, ini **mate / constraint** (bagian 18), sama dengan kasus camKeeper melayang dan engsel pintu.
+- `mataTali` adalah cincin (torus) yang kemiringannya ikut berubah sesuai `tegangan`.
+- Titik awal `taliTambat` (`p0`) adalah angka tetap, tidak dihitung dari cincin. Saat cincin miring, ujung tali tertinggal.
+- Solusinya: socket kecil di titik depan cincin; setiap frame posisi dan arahnya diambil sebagai awal kurva tali, dengan arah awal searah cincin.
+- Hal baru: pada tali asli, mata tali dibuat dengan **eye splice** (ujung tali dilipat dan dianyam kembali ke badan tali), ada bagian peralihan yang menebal lalu meruncing.
+
+**User:** eye splice berlaku ke objek seperti apa saja?
+
+**Claude:** eye splice termasuk keluarga **terminasi tali** (cara mengakhiri ujung tali/kawat agar bisa dikaitkan).
+
+| Objek | Terminasi | Ciri visual |
+|---|---|---|
+| Tali tambat | Soft eye splice | Anyaman menebal lalu meruncing |
+| Tali tunda kapal tunda | Eye splice + pelindung gesekan | Mata berselubung |
+| Sling angkat | Eye; sling kawat memakai Flemish eye + **ferrule** | Selongsong logam pres |
+| Kawat crane | **Wedge socket** atau **thimble** | Blok baji / cincin logam tetes air |
+| Tali fender, tangga, jaring gangway | Eye kecil + **shackle** | Logam U dengan pin ulir |
+| Rantai fender | Shackle (tanpa splice) | — |
+
+**Tiga varian utama:** soft eye, eye + thimble, Flemish eye + ferrule.
+
+**Di 3D polanya sama:** ujung tali = socket; tali dimulai dari socket (mate/constraint); terminasi = bentuk peralihan kecil. Bisa dibuat sebagai komponen pakai ulang, misalnya `buatMataTali(jenis)`.
+
+---
+
+## 29. Token dan pemilihan model
+
+**User:** proses mana yang menghabiskan token: membuat/upgrade/revisi kode, mencari referensi, atau yang lain? Tujuannya untuk menentukan model saat menjalankan perintah.
+
+**Claude:** ada dua jenis token:
+1. **Input:** semua yang dibaca setiap kali menjawab (riwayat obrolan, file, hasil perintah, isi halaman, screenshot).
+2. **Output:** semua yang ditulis (kode, penjelasan, proses berpikir).
+
+**Setiap giliran seluruh riwayat obrolan dibaca ulang.** Sebagian besar di-cache sehingga lebih murah, tetapi makin panjang sesi makin besar beban setiap jawaban.
+
+| Aktivitas (paling boros → hemat) | Kenapa |
+|---|---|
+| Sesi sangat panjang | Seluruh riwayat terbaca setiap giliran |
+| Screenshot | ±1–1,5 ribu token per gambar |
+| Membaca isi halaman browser | Daftar elemen bisa ±2 ribu token |
+| Membuat aset baru | Banyak kode ditulis + membaca helper dan contoh |
+| Mencari referensi di web | Halaman panjang perlu disaring |
+| Revisi kecil | Hanya bagian yang diubah |
+| Penjelasan konsep | Output sedang, tanpa membaca file |
+
+**Yang sudah menghemat:** kode singkat QC, `grep` ke baris relevan, edit sebagian (bukan tulis ulang file), verifikasi lewat teks tanpa screenshot.
+
+**Pemilihan model (Claude):**
+
+| Jenis perintah | Model | Alasan |
+|---|---|---|
+| Merancang aset kompleks (kapal, crane, mekanisme) | Opus | Butuh penalaran 3D, pivot, constraint |
+| Memperbaiki bug mekanisme | Opus | Perlu hitungan posisi dan arah yang teliti |
+| Revisi jelas dan kecil | Sonnet | Instruksi tegas |
+| UI viewer, server, alat bantu | Sonnet | Pola web biasa |
+| Penjelasan konsep | Sonnet | Cukup akurat |
+| Mencari di file, merangkum, catatan | Haiku / Sonnet | Pekerjaan mekanis |
+
+**Kebiasaan paling berpengaruh:**
+1. Satu sesi untuk satu aset atau topik besar; sesi baru cukup membaca `HISTORI.md`.
+2. Perintah tegas ("pindahkan pivot engsel ke luar tiang sudut") lebih hemat daripada perintah terbuka.
+3. Gabungkan revisi kecil dalam satu pesan.
+
+**User:** minta dicatat, karena kemungkinan akan memakai **Antigravity** dengan perintah **/swarm** saat mengerjakannya, meskipun belum tahu betul apa itu.
+
+**Catatan Claude:** prinsip di atas (input/output, riwayat panjang, model kuat untuk mekanisme, model ringan untuk pekerjaan mekanis) berlaku umum, tetapi nama model dan cara memilihnya di Antigravity bisa berbeda. Memori Claude Code tersimpan di luar folder proyek dan tidak terbaca alat lain; yang terbawa adalah file di folder proyek seperti `HISTORI.md`.
+
+---
+
+## 30. Referensi teknik geometri: bevel, chamfer, fillet, junction
+
+**User:** mengirim gambar referensi berisi tiga profil pertemuan geometri (*abrupt*, *chamfered*, *filleted junction*) dan tabel teknik: bevel, chamfer, fillet, taper, lofting, sweeping, CSG/Boolean, vertex welding, surface continuity. Apakah sudah dibahas?
+
+**Claude:**
+
+| Teknik | Status | Rujukan |
+|---|---|---|
+| Bevel | Sudah | Bagian 5–6 |
+| Lofting | Sudah | Bagian 16 |
+| Sweeping | Sudah | Extrusion (10, 14) = sweep jalur lurus; `TubeGeometry` (21) = sweep jalur lengkung |
+| Taper | Sekilas | Eye splice (28) |
+| Chamfer | Belum | — |
+| Fillet | Belum (nama), sudah dipakai | `RoundedBoxGeometry` |
+| CSG / Boolean | Belum | — |
+| Vertex welding | Belum | Berbeda dengan merge |
+| Surface continuity | Belum | — |
+
+**Pelurusan:** "bevel" adalah istilah payung. Chamfer = potong miring, fillet = membulatkan. Helper `rbox` memakai `RoundedBoxGeometry`, jadi yang dipakai proyek sebenarnya **fillet 1 cm pada tepi**.
+
+**Penjelasan yang baru:**
+- **Chamfer vs fillet** soal karakter material. Chamfer: logam dilas/dipotong (pelat kapal, sudut balok). Fillet: benda cor, karet, plastik cetak (bollard, fender, corner casting). Transisi dipilih sesuai material, bukan rata ke semua benda.
+- **Junction (pertemuan geometri):** titik dua bentuk bertemu, bukan tepi luar.
+  - *Abrupt:* dua kotak menempel begitu saja (container sekarang: tiang sudut bertemu rel atas). Aman untuk baja las.
+  - *Filleted:* pertemuan melengkung. Seharusnya untuk leher bollard ke alas, pangkal fender ke pelat, peralihan eye splice ke tali.
+- **Taper:** ukuran mengecil bertahap (ujung eye splice, tiang lampu, lengan crane).
+- **CSG / Boolean:** union, intersection, subtraction; dipakai untuk melubangi (lubang oval corner casting, chock di lambung, bukaan palka). Di Three.js butuh library tambahan (misal `three-bvh-csg`); hasilnya sering berat dan kotor, jadi bila bisa bentuk dirakit langsung berlubang.
+- **Vertex welding vs merge:** merge = banyak mesh jadi satu (performa, draw call). Welding = menyatukan titik berposisi sama agar permukaan mulus tanpa garis cahaya (kualitas). Di Three.js: `mergeVertices`.
+- **Surface continuity:** G0 = hanya bersentuhan (sudut tajam); G1 = arah sama (tanpa sudut, pantulan masih sedikit patah); G2 = kelengkungan sama (pantulan mengalir mulus). Penting untuk lambung kapal hasil loft.
+
+**Benang merah:** fillet di pertemuan dan taper adalah **bentuk peralihan**, sama dengan eye splice (28). Dua bagian yang bertemu perlu ditentukan *cara* bertemunya, bukan hanya *posisinya* (mate/constraint, 18).
+
+---
+
+## 31. Apakah ada masalah pada penentuan bevel?
+
+**User:** apa ada masalah penentuan bevel dengan temuan baru itu?
+
+**Claude:** ukuran 1 cm tetap aman. Setelah kode dicek:
+
+1. **Bug tersembunyi di helper `extrude`** (`helpers.js`). Bevel `ExtrudeGeometry` di Three.js **menambah ke luar**: profil membesar 1 cm per sisi (`bevelSize`) dan ketebalan bertambah 1 cm di depan dan belakang (`bevelThickness`). Bentuk jadi 2 cm lebih besar dari rancangan, resep bagian saling tembus (17) dan melanggar mate (18). Helper ini belum dipakai aset mana pun, tetapi rencana atap/pintu extrusion akan memakainya; perlu diperbaiki dulu (profil dikecilkan 1 cm ke dalam dan posisi digeser).
+2. **Standar tidak seragam:** dinding corrugated container dibuat dengan `bevelEnabled: false` (tepi tajam), sementara bagian lain membulat. Tidak terlalu terlihat dan realistis untuk pelat tipis, tetapi merupakan pengecualian yang belum tertulis.
+3. **Bevel seragam vs sesuai material:** semua bagian di-fillet 1 cm. Cocok dengan gaya toy; untuk lebih realistis bisa dibedakan per material (baja las kecil, besi cor lebih besar, karet besar).
+4. **Junction tetap abrupt:** fillet hanya membulatkan tepi setiap kotak; di pertemuan dua kotak muncul alur V kecil. Realistis untuk baja las; benda cor sebaiknya dilengkungkan di profil lathe.
+5. **Benda sangat besar** (mekanisme sama dengan bagian 13): bevel 1 cm di lambung 200 m tidak terlihat dari jauh tetapi menambah segitiga; dipakai hanya di bagian yang dilihat dekat, atau dihilangkan di LOD jauh.
+
+**Yang sudah benar:** bagian lebih tipis dari 2 cm aman; radius otomatis dibatasi setengah ketebalan.
+
+**Prioritas:** hanya nomor 1 yang perlu ditangani (sebelum `extrude` dipakai). Nomor 2 dan 3 adalah keputusan standar milik user.
+
+---
+
+## 32. Bagaimana menentukan bevel: aturan, referensi, atau asumsi?
+
+**User:** penentuan bevel sebaiknya ditentukan dari benda yang mau dibuat, diasumsikan, atau dibaca dari referensi gambar dan ditimbang dengan aset 1:1?
+
+**Claude:** gabungan ketiganya dengan urutan prioritas (menyentuh topik tertunda "menangkap informasi dari referensi"):
+
+**1. Aturan per material (default, ditetapkan sekali):**
+
+| Cara dibuat | Tepi luar | Pertemuan | Contoh |
+|---|---|---|---|
+| Baja pelat/las | Fillet atau chamfer kecil (1 cm) | Abrupt (garis las) | Container, kapal, rel |
+| Besi cor | Fillet sedang (2–5 cm) | Filleted | Bollard, corner casting |
+| Karet cetak | Fillet besar | Filleted | Fender |
+| Beton cor | Chamfer (dari bekisting) | Abrupt atau chamfer | Dermaga, tiang pancang |
+
+Pola single source of truth: aturan di satu tempat, setiap aset cukup menyatakan kelas materialnya.
+
+**2. Referensi gambar (mengalahkan aturan umum):**
+- Jenis transisi (tajam/chamfer/membulat) cukup mudah dibaca.
+- Ukuran kira-kira lewat **skala 1:1**: cari ukuran pasti di foto sebagai penggaris. Contoh: corner casting ISO ±178 mm; jika 178 piksel dan lengkungan tepi ±20 piksel, radius ±2 cm.
+- Batasan: perspektif miring membuat ukuran meleset; resolusi rendah menyembunyikan lengkung kecil. Terbaik: close-up tegak lurus dengan benda berukuran standar di dekatnya.
+
+**3. Asumsi (cadangan terakhir):** ditulis terbuka, misalnya "corner casting: fillet 2 cm (asumsi, belum dicek referensi)", agar bisa diperiksa saat QC visual.
+
+**Khusus gaya toy:** 1 cm adalah **batas bawah agar terlihat**. Bevel nyata yang lebih kecil (tepi pelat baja ±1–2 mm) tetap dibuat 1 cm, karena kilau tepi itulah yang membuat gaya toy terasa; bevel nyata yang lebih besar mengikuti ukuran aslinya.
+
+**User:** minta yang belum tercatat dicatat.
+
+---
+
+## 33. Tectonics: apa yang menahan setiap bagian
+
+**User:** mengirim gambar referensi "Tectonic grammar & attachment coherence": penampang kanopi. Kiri *disconnected assembly* (celah melayang di dinding, balok, tiang, tanah). Kanan *coherent assembly* (mounting ke dinding, bracket penyangga, base plate di tanah).
+
+**Claude:** sebagian besar mekanisme lama dengan nama lebih luas:
+
+| Di gambar | Sudah dibahas sebagai | Kasus proyek |
+|---|---|---|
+| Floating gaps | Bagian melayang (17) | camKeeper melayang 6 cm |
+| Attachment constraint | Mate / constraint (18) | Posisi dirujuk ke permukaan lain |
+| Sambungan terputus | Socket (28) | `taliTambat` ↔ `mataTali` |
+| Junction detailing | Junction (30) | Cara dua bentuk bertemu |
+| Deteksi celah otomatis | Interference check (18–19) | Laporan "melayang" |
+
+**Yang baru: tectonics.** Setiap bagian harus menjawab "**apa yang menahanku?**" dan sambungannya terlihat jujur, lewat **bagian penghubung** nyata:
+- **Mounting:** pelat/baut yang menempel ke dinding.
+- **Bracket:** siku penyangga miring.
+- **Base plate:** pelat kaki tiang di atas tanah.
+
+**Beda dengan mate:** mate = posisinya pas (geometri). Tectonics = ada benda penghubung yang masuk akal secara konstruksi; posisi bisa pas tetapi tetap terlihat palsu (tiang menancap tanpa pelat kaki).
+
+**Tectonic grammar:** kumpulan aturan cara bagian tersambung, seperti tata bahasa. Contoh: "tiang baja di atas beton → base plate + baut"; "balok ke dinding → mounting atau bracket".
+
+**Penerapan di aset:**
+
+| Aset | Sudah koheren | Perlu dicek |
+|---|---|---|
+| Container | Engsel pintu ada | camKeeper melayang; engsel menembus tiang |
+| Bollard | Duduk di dermaga | Base plate/baut ke deck; mata tali tidak tersambung |
+| Fender | Rantai dan jangkarnya | Pelat pemasangan fender ke dinding dermaga |
+| Dermaga | Deck di atas tiang pancang | Pile cap di pertemuan tiang dan deck |
+
+Aset berikutnya yang akan sering memakainya: tiang lampu (base plate), tangga (bracket), rel crane (klem rel), tangga kapal (mounting ke lambung).
+
+**Terjemahan ke procedural 3D:**
+1. **Support relationship:** setiap bagian mencatat penopangnya (misal `ditopang: 'deck'`); hanya tanah dan dasar laut boleh tanpa penopang.
+2. **Konektor sebagai bagian resmi:** base plate, bracket, mounting dibuat otomatis sesuai jenis sambungan.
+3. **Cek otomatis:** jarak bagian ke penopangnya harus nol; lebih dari toleransi = "melayang".
+
+**Ringkas:** mate menjawab "posisinya pas?", tectonics menjawab "apa yang menahannya, dan apakah sambungannya terlihat?".
+
+---
+
+## 34. Articulation dan depth grammar: lapisan kedalaman
+
+**User:** mengirim gambar "Geometric articulation & depth grammar": *flat facade* (jendela persegi gelap di permukaan dinding) vs *articulated facade* (opening, reveal, jamb, frame, glazing, mullion, sill, shadow depth). Disebut sebagai salah satu alasan bangunan terlihat seperti prototipe Three.js.
+
+**Claude:** sebagian sudah disentuh dari sisi lain:
+
+| Di gambar | Sudah dibahas sebagai |
+|---|---|
+| Kedalaman dari bentuk, bukan warna | Corrugated: geometri, bukan tekstur (10, 12) |
+| Tepi yang menangkap cahaya | Bevel (5) |
+| Bentuk peralihan antar-lapisan | Junction (30) |
+| Detail jauh cukup palsu | Normal map, LOD (5, 13) |
+
+**Yang baru:** flat facade adalah ciri prototipe: tanpa kedalaman dan bayangan, mata membacanya palsu. Articulated facade menyusun bukaan dalam lapisan yang mundur bertahap:
+
+| Lapisan | Arti | Fungsi visual |
+|---|---|---|
+| Opening | Lubang di dinding | Dasar bukaan |
+| Reveal | Sisi tebal dinding di dalam lubang | Menunjukkan ketebalan dinding |
+| Jamb | Sisi kiri/kanan kusen | Tepi vertikal |
+| Frame | Kusen yang sedikit menonjol | Garis tepi penangkap cahaya |
+| Glazing | Kaca, mundur dari permukaan | Bidang paling dalam |
+| Mullion | Batang pembagi kaca | Ritme dan skala |
+| Sill | Ambang bawah menonjol keluar | Garis cahaya + bayangan di bawahnya |
+| Shadow depth | Bayangan di dalam reveal | Membuat semuanya terbaca "dalam" |
+
+**Depth grammar:** aturan seberapa jauh setiap lapisan maju/mundur (misal kaca mundur 10 cm, sill menonjol 5 cm, frame menonjol 2 cm), dipakai ulang agar konsisten.
+
+**Penting:** jangan articulate yang memang datar. Cat, kode container, logo, marka jalan tetap datar (seperti `markaKode` dan `logo` sekarang).
+
+**Penerapan di pelabuhan:** jendela anjungan kapal (frame, kaca miring, visor), porthole (cincin frame, kaca mundur), kabin crane/pos jaga/gudang, panel pintu container (sudah sebagian), tutup palka dengan **coaming** (dinding tepi yang menonjol).
+
+**Beban** (mekanisme bagian 13): jendela berulang → instancing; dari jauh → LOD jendela datar + normal map. Istilah terkait: **ambient occlusion (AO)**, bayangan halus di sudut dan celah yang membuat reveal terlihat dalam tanpa matahari langsung.
+
+**Ringkas:** tectonics menjawab "apa yang menahannya", articulation menjawab "seberapa dalam lapisannya".
+
+---
+
+## 35. Lapisan dari geometry sampai hasil render
+
+**User:** mengirim gambar tiga lapisan: *Geometry* (vertices & topology) → *Mesh* (form & materials) → *Rendered result* (shaders & lighting), dengan tabel geometry, topology, mesh, material, shader, texture, lighting, assembly; serta catatan bahwa Three.js menyediakan `BufferGeometry`, `ExtrudeGeometry` (termasuk bevel), dan material PBR `MeshStandardMaterial`, tetapi tidak otomatis tahu bagaimana jendela seharusnya terpasang pada dinding.
+
+**Claude:** hampir seluruhnya rangkuman yang sudah dibahas: vertex/face/mesh/material (5), texture normal/displacement (5), assembly (18, 28, 33), `ExtrudeGeometry` (10, 14, bug bevel 31), lapisan WebGL → Three.js → kode (11).
+
+**Istilah baru:**
+- **Topology:** cara titik dan segitiga saling tersambung, bukan sekadar letaknya. Menentukan pencahayaan mulus, bisa ditekuk rapi, dan keberhasilan vertex welding (30).
+- **Shader:** program kecil di GPU yang menghitung posisi akhir titik dan warna akhir piksel. Material Three.js adalah shader siap pakai.
+- **PBR (Physically Based Rendering):** material meniru fisika cahaya. **Albedo** = warna dasar tanpa cahaya/bayangan; **roughness** = kasar/licin (mengatur kilau; sudah dipakai di `paint`); **metalness** = logam atau bukan.
+- **Silhouette:** garis luar bentuk sebagai bayangan hitam, yang pertama dibaca mata dari jauh. Bevel memengaruhi kilau tepi; silhouette ditentukan bentuk besar (rusuk, tiang, lapisan menonjol).
+- **Transform:** gabungan posisi, rotasi, skala. Joint proyek pada dasarnya transform yang dibatasi min/max.
+
+**Kalimat terpenting:** Three.js menyediakan **bahan** (geometri, material, cahaya); **pengetahuan cara merakit** (tectonics, articulation, aturan bevel per material, mate/constraint) harus ditulis sendiri. Lapisan pengetahuan ini yang membedakan prototipe dari aset yang terasa nyata, dan kumpulan aturannya layak dijadikan skill nanti.
+
+**User:** minta temuan yang belum tercatat dicatat.
+
+---
+
+## 36. Alat bantu hemat token: Playwright, CodeGraph, agy-fast
+
+**User:** apakah Playwright, CodeGraph, dan agy-fast (github.com/INK-Q/agy-fast) membantu mengirit token?
+
+**Claude:** ketiganya membantu untuk hal berbeda; untuk proyek yang masih kecil penghematannya belum besar. Kebiasaan kerja (bagian 29) tetap paling berpengaruh.
+
+**Playwright** (pengendali browser otomatis): tergantung cara pakai.
+- Mengirit jika dipakai sebagai **skrip** yang berjalan sendiri dan hanya mengeluarkan laporan teks singkat (misal cek QC otomatis).
+- Bisa boros jika dipakai lewat MCP untuk menjelajah halaman langkah demi langkah (isi halaman ±2 ribu token atau screenshot setiap langkah).
+- Cocok untuk render video (bagian 26) dan QC otomatis versi browser; untuk cek tabrakan, Node tanpa browser tetap lebih ringan.
+
+**CodeGraph** (indeks kode): satu pertanyaan langsung mengembalikan potongan kode relevan beserta hubungan antarfungsi, tanpa cari-buka file berulang.
+- Sekarang (±10 file, sudah memakai `grep`) penghematannya kecil.
+- Terasa saat ada puluhan aset, helper, skenario (misal "bagian mana saja yang memakai `rbox`?").
+- Proyek belum diindeks; keputusan user (`codegraph init`). Indeks di folder sesi ikut terhapus bila sesi dihapus.
+
+**agy-fast** (dibaca dari halaman GitHub-nya, 7 Desember 2026):
+- Plugin untuk **Google Antigravity**, bukan Claude Code. Lima alat yang menggabungkan pencarian, baca potongan file, edit banyak file, dan cek build menjadi lebih sedikit langkah, plus ringkasan folder kerja ≤1,5 KB di awal sesi. Model tidak berubah.
+- Klaim: giliran −34%, kuota −31%, dari transkrip penulis sendiri dengan sampel kecil; data mentah tidak dipublikasikan, ada alat benchmark untuk menguji di transkrip sendiri.
+- Perhatian: `apply_edits` menulis langsung ke file proyek; README menyarankan `agy --dangerously-skip-permissions` (mematikan konfirmasi izin; disarankan **tidak** dipakai karena bertentangan dengan cara kerja user); klaim "pemeriksaan keamanan berurutan menjadi 1/N" perlu dicek; instal lewat `curl … | sh`, baca skripnya dulu.
+- Kesimpulan: bisa dicoba jika benar memakai Antigravity, diuji dengan benchmark-nya sendiri, tanpa opsi skip-permissions.
+
+| Cara | Perkiraan dampak di proyek ini |
+|---|---|
+| Sesi baru per aset/topik besar | Besar |
+| Perintah tegas + gabung revisi dalam satu pesan | Besar |
+| Verifikasi lewat teks, bukan screenshot | Besar (sudah dipakai) |
+| Cek QC otomatis lewat skrip (Node/Playwright) | Sedang |
+| CodeGraph | Kecil sekarang, sedang nanti |
+| agy-fast | Belum terbukti; hanya untuk Antigravity |
+
+**User:** minta dicatat.
+
+---
+
+## 37. Aspal dan marka jalan: tekstur
+
+**User:** aspal atau marka jalan yang terlihat mirip tekstur itu mekanismenya bagaimana? Bukankah berat jika memakai tekstur asli?
+
+**Claude:** sebagian mekanisme lama: marka termasuk "yang memang datar" (34), detail permukaan lewat tekstur (5), roughness PBR (35).
+
+**Beban tekstur:** tekstur tidak menambah segitiga, tetapi memakai memori GPU (1024² ±5 MB, 4096² ±85 MB). Yang berat adalah tekstur besar unik; tekstur kecil yang diulang (**tiling**) murah. Proyek ini tanpa file referensi, jadi tekstur dibuat oleh kode.
+
+**Kondisi `quay.js`:** aspal = warna rata, `roughness 0.95`, tanpa tekstur (terlihat seperti plastik). Marka putih = geometri tipis dengan `polygonOffset`. Pita kuning-hitam = `canvasTexture` diulang.
+
+**Aspal prosedural:**
+1. Tekstur **noise** dari kode → tiga peta: albedo (bintik agregat), roughness (bagian aus lebih licin), normal/bump (permukaan bergerindil).
+2. **Dua skala** agar pengulangan tidak terlihat: detail kecil diulang rapat + variasi besar tidak berulang (bercak, bekas ban, tambalan).
+3. Alternatif: **noise di shader** (dihitung GPU per piksel, tanpa memori tekstur, tanpa pengulangan, kode lebih rumit).
+
+**Marka jalan:**
+
+| Cara | Kelebihan | Kekurangan |
+|---|---|---|
+| Geometri tipis di atas aspal (sekarang) | Tajam dari dekat | Satu mesh per marka; rawan z-fighting |
+| Digambar di tekstur aspal | Nol mesh tambahan | Perlu tekstur unik, kurang tajam |
+| Decal | Bisa diberi efek aus | Perlu pengaturan lapisan |
+
+**Z-fighting:** dua permukaan di ketinggian sama membuat GPU bingung mana yang di depan → berkedip belang. Solusi: `polygonOffset` (sudah dipakai) atau angkat marka 1–2 mm (cat thermoplastic memang timbul). Marka nyata: efek aus dengan noise, roughness sedikit lebih rendah dari aspal.
+
+**User:** "Z-fighting" dan "polygonOffset" menarik, karena beberapa aset pernah terlihat flicker berkedip.
+
+---
+
+## 38. Z-fighting dan permukaan lingkungan berlapis
+
+**Pelurusan:** z-fighting bukan tabrakan.
+
+| | Tembus (17) | Z-fighting |
+|---|---|---|
+| Yang terjadi | Volume saling masuk | Dua permukaan di bidang yang persis sama |
+| Gejala | Bagian menembus | Belang berkedip saat kamera bergerak |
+| Penyebab | Posisi/pivot salah | GPU tidak bisa memutuskan mana di depan |
+
+**Empat penyebab:** (1) dua muka di bidang sama → `polygonOffset` atau angkat 1–2 mm; (2) kotak yang menempel persis → beri jarak kecil atau jangan buat sisi tersembunyi; (3) rentang kamera terlalu lebar (`near` terlalu kecil, `far` sangat jauh seperti laut sampai cakrawala) → naikkan `near` atau **logarithmic depth buffer**; (4) pelat tipis sejajar → seperti nomor 1.
+
+**User:** saran untuk environment? Aspal dan dermaga polos terasa aneh; curah kering minimal ada pasir, area batu bara ada pudar hitam, tanker ada minyak. Gradasinya bagaimana?
+
+**Claude: material berlapis.**
+```
+lapisan dasar (aspal / beton / pelat baja)
++ detail kecil (butiran, pori)          → diulang, murah
++ variasi besar (bercak, tambalan)       → tidak berulang
++ lapisan kotoran (pasir / batu bara / minyak) → di tempat tertentu, lewat mask
+```
+**Mask:** peta hitam-putih yang menentukan di mana dan seberapa tebal kotoran.
+
+| Kotoran | Albedo | Roughness | Tambahan |
+|---|---|---|---|
+| Pasir / curah kering | Lebih terang, kekuningan | Naik (kusam) | Gundukan kecil di sudut dan kaki dinding (heightfield, 23) |
+| Debu batu bara | Menggelap ke hitam | Naik (hitam kusam) | Paling pekat dekat hopper/conveyor |
+| Minyak (tanker) | Menggelap, kecokelatan | **Turun** (mengilap basah) | Genangan terbaca dari pantulan |
+
+Batu bara dan minyak sama-sama gelap, tetapi roughness berlawanan: itu yang membedakan debu kering dari tumpahan basah.
+
+**Gradasi alami (empat aturan):**
+1. **Sumber + falloff:** paling pekat di sumber, memudar halus (`smoothstep`).
+2. **Tepi dipecah noise:** batas pudar tidak berbentuk lingkaran sempurna (paling berpengaruh).
+3. **Arah:** condong mengikuti angin atau jalur ban truk.
+4. **Menumpuk di sudut:** pojok, kaki dinding, celah (konsep AO, 34).
+
+**Cara membuat:** canvas texture per zona (mudah, deterministik dengan seed, cocok render); shader berlapis (tanpa batas resolusi, bisa dianimasikan, rumit); decal untuk noda lokal (rawan z-fighting).
+
+**Saran:** satu **kit permukaan** dipakai ulang, misalnya `permukaan({ dasar: 'aspal', kotoran: [{ jenis: 'batuBara', pusat, radius, kekuatan }] })`, memakai seed. Bonus (single source of truth, 18): jumlah muatan yang dibongkar bisa menggerakkan `kekuatan` kotoran, sehingga area makin kotor seiring skenario (24).
+
+---
+
+## 39. Terrain
+
+**User:** kalau soal terrain?
+
+**Claude:** hampir seluruhnya mekanisme lama dalam skala lebih luas: heightfield (23), material berlapis + mask (38), LOD (13), raycast (22), seed (26).
+
+**Terrain di pelabuhan sedikit tetapi terlihat:** area pelabuhan hampir semuanya datar buatan. Terrain alami muncul di **dasar laut** (bathymetry: alur pelayaran yang dikeruk, lereng ke dermaga), **garis pantai**, **breakwater** (sebenarnya struktur, lihat 40), dan **latar belakang** (bukit, kota; cukup siluet).
+
+**Membentuk tinggi: fBm (fractal Brownian motion)** = noise ditumpuk beberapa **octave** (bukit besar + punggungan sedang + gundukan kecil). Lalu **flatten**: area dermaga, jalan, lapangan penumpukan dipaksa rata dengan tepi melandai (falloff), sesuai kenyataan urugan.
+
+**Pewarnaan otomatis (splat map):** mask dari aturan ketinggian (bawah air lumpur/pasir laut, garis pantai pasir basah, atas rumput/tanah), kemiringan (curam = batu/tanah terbuka), dan aturan pelabuhan (dekat area kerja = debu). Bentuk bisa diubah tanpa melukis ulang.
+
+**Garis pantai:** warna air ikut kedalaman (dangkal terang, dalam gelap), **foam** di garis pertemuan, pita pasir basah (lebih gelap dan mengilap).
+
+**Beban:** **chunk** (petak dekat detail, jauh kasar); latar belakang siluet; untuk render video detail hanya di area yang terlihat kamera.
+
+---
+
+## 40. Pemecah ombak: struktur, bukan terrain
+
+**User:** pemecah ombak misalnya butuh terrain?
+
+**Claude:** tidak. **Breakwater** adalah struktur buatan yang **berdiri di atas terrain** (dasar laut). Mekanismenya lama: sweep (21, 30), instancing (13), tectonics (33).
+
+**Susunan rubble mound (penampang trapesium berlapis):**
+```
+              ┌──crown wall──┐        ← dinding beton di puncak
+         ▲▲▲▲▲│              │▲▲▲▲▲   ← armour layer: batu besar / tetrapod
+       ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓    ← underlayer: batu sedang
+~~~~~▓▓▓▓▓▓▓▓▓▓▓▓ core ▓▓▓▓▓▓▓▓▓▓▓▓~~~~ ← inti   (muka air)
+══toe══════════ dasar laut ═════════toe═ ← kaki pengunci
+```
+
+| Lapisan | Teknik |
+|---|---|
+| Inti + underlayer | Sweep profil trapesium sepanjang jalur |
+| Armour | Instancing 3–5 bentuk batu/tetrapod, acak dengan seed |
+| Penempatan armour | **Surface sampling** (Three.js: `MeshSurfaceSampler`) |
+| Crown wall | Extrusion profil dinding |
+| Dasar laut | Heightfield di sekitar kaki saja |
+
+**Agar nyata:** busa di garis air, batu basah di bawah garis air, **zona pasang surut** (pita gelap berlumut), rotasi tetrapod benar-benar acak. **Hemat:** buat hanya bagian di atas air + sedikit di bawahnya. **Varian:** **caisson breakwater** (kotak beton raksasa berjajar, dinding tegak).
+
+---
+
+## 41. Membuat aset pemecah ombak (`breakwater.js`)
+
+**User:** "coba kita buat pembatas pemecah ombak", dari pengalamannya bentuknya seperti tumpukan batu.
+
+**Claude membuat aset `breakwater.js`** (kode QC **P**, tipe rubble mound):
+
+| Bagian (nama QC) | Teknik | Keterangan |
+|---|---|---|
+| `inti` | Sweep profil trapesium (Extrude diputar) | Melebar ke dasar laut; teras kecil tempat batu terbawah bertumpu |
+| `kepalaInti` | Lathe setengah putaran | Ujung bulat menghadap laut |
+| `batuArmour` / `tetrapod` | Instancing, acak dengan seed | Batu = ikosahedron diacak dan dipipihkan; tetrapod = 4 kaki kerucut terpancung |
+| `lapisanBawah` | Instancing batu low-poly | Hanya terlihat dari celah (hemat segitiga) |
+| `jalanPuncak`, `jalanKepala`, `dindingGelombang` | Kotak/silinder beton | Jalan inspeksi + crown wall (lihat bagian 43: ini asumsi) |
+| `daratan (konteks)` | Kotak beton | Pangkal menempel daratan (tectonics) |
+
+**Detail:** zona pasang surut lewat warna per batu (`setColorAt`, tanpa tekstur); batu diacak posisi/rotasi/ukuran dengan seed; armour hanya sampai 3 m di bawah air; pusat batu sedikit tenggelam ke selubung agar bertumpu.
+
+**Parameter:** panjang, kedalaman, tinggi dan lebar puncak, kemiringan, jenis armour, ukuran armour, batas bawah armour, dinding puncak, kepala bulat, seed. **Joint:** `pasang` (demo air naik-turun). **Socket:** `lampuNavigasi`, `pangkal`. Tidak ikut Galeri (punya laut sendiri).
+
+**Hasil cek otomatis (teks, raycast dari setiap batu ke penopangnya):**
+- Masalah ditemukan dan diperbaiki: inti dan kepala bulat **terbalik arah mukanya** (sisi luar menghadap ke dalam, tidak tergambar dari luar). Penyebab: pencerminan `scale(1, 1, -1)` membalik urutan segitiga; urutan titik profil lathe terbalik. Perbaikan: hanya rotasi tanpa cermin; profil lathe diurut dari kaki ke pusat puncak.
+- Batu melayang: 0 di ketiga variasi (batu, tetrapod, tanpa dinding). Baris terbawah terbenam ±10 cm di teras (bertumpu).
+- Beban: ±100 ribu segitiga untuk ±2.000 batu. Console tanpa error.
+- Live reload sempat memuat ulang tab cek di tengah pengecekan; cek diulang.
+
+**Pelajaran:** **arah muka (face winding)**. Cermin dengan skala negatif membalik muka segitiga; renderer hanya menggambar sisi depan, sehingga bentuk "hilang" dari luar. Ini bisa dideteksi otomatis dengan raycast dari luar.
+
+---
+
+## 42. Generator (procedural generation)
+
+**User:** pernah mendengar "generator", apakah cocok untuk tumpukan acak?
+
+**Claude:** cocok, dan pemecah ombak sudah memakai generator (mekanisme yang sudah ada, belum diberi nama).
+
+**Generator** = kode yang menghasilkan bentuk dari aturan + parameter + seed (**procedural generation, PCG**). Di `breakwater.js`: generator bentuk (`rockGeometry`, 4 variasi batu) dan generator penempatan (`scatter`). Berbeda dengan "generator function" (`function*`) di JavaScript.
+
+| Cara tumpukan acak | Prinsip | Hasil | Beban |
+|---|---|---|---|
+| Scatter terstruktur (sekarang) | Grid digeser acak | Rapat, dari dekat bisa terlalu teratur | Sangat ringan |
+| **Poisson disk sampling** | Titik acak dengan jarak minimum | Acak alami tanpa tumpuk/lubang besar | Ringan |
+| **Relaxation** | Batu tumpang-tindih didorong menjauh berulang | Mengurangi saling tembus | Ringan |
+| **Physics drop + bake** | Batu dijatuhkan physics engine sampai diam, lalu direkam | Paling alami, saling mengunci | Berat saat dibuat, nol saat diputar |
+
+Physics drop + bake = contoh nyata bagian 22–24 (fisika sekali, hasil di-bake, tetap deterministik).
+
+**Saran:** scatter cukup untuk kamera jauh/sedang; Poisson + relaxation jika dari dekat terlalu teratur; physics drop + bake untuk close-up sinematik di ruas yang disorot. Generator lain di proyek: terrain (fBm), lapangan penumpukan container, kotoran permukaan, kota latar belakang. Pola selalu: aturan + parameter + seed.
+
+---
+
+## 43. Asal bentuk: referensi atau kesimpulan?
+
+**User:** `P:jalanKepala`, `P:jalanPuncak`, `P:dindingGelombang`: bentuknya disimpulkan atau dari referensi? Jika referensi, dalam bentuk apa (memori, gambar, catatan)?
+
+**Claude:** disimpulkan, bukan dari referensi. Tidak ada gambar, catatan, atau pencarian web. Sumbernya pengetahuan umum dari pelatihan model ("ingatan" tentang buku teknik pantai dan contoh pelabuhan), bukan memori proyek, dan tidak bisa ditunjuk sumbernya satu per satu.
+
+| Bagian | Pengetahuan umum | Murni asumsi |
+|---|---|---|
+| `dindingGelombang` | Banyak rubble mound memakai crown wall di sisi laut | Tinggi 1,5 m, tebal 1 m, kotak tegak; aslinya sering melengkung ke laut (recurved) atau bertangga |
+| `jalanPuncak` | Puncak sering diberi jalan inspeksi | Tebal 0,6 m, lebar mengikuti puncak inti |
+| `jalanKepala` | — | Setengah lingkaran beton; aslinya kepala biasanya tetap tumpukan armour, kadang dengan alas kecil untuk menara lampu |
+
+**Pelanggaran aturan bagian 32:** asumsi tidak ditandai terbuka di kode. Selain itu, pengalaman user "tumpukan batu" dan banyak breakwater pelabuhan Indonesia **tanpa** dinding dan jalan beton, jadi default `dindingPuncak` mungkin seharusnya mati.
+
+**Pilihan perapian (menunggu user):** (1) tandai asumsi di kode; (2) ubah default `dindingPuncak` mati; (3) pakai foto referensi user dengan skala 1:1; (4) kepala menjadi tumpukan armour penuh dengan alas kecil untuk socket `lampuNavigasi`.
+
+**User:** minta semua dicatat lengkap sebelum melanjutkan pembahasan itu.
+
+---
+
+## 44. Celah antara `jalanPuncak` dan `jalanKepala`
+
+**User:** kenapa bevel `P:jalanPuncak` berbeda dengan `P:jalanKepala`, sehingga saat di-zoom terlihat celah tembus sampai air?
+
+**Claude:** mekanisme lama (junction, 30; alur V di pertemuan kotak ber-bevel, 31 poin 4), diperparah karena dua bagian dibuat dengan dua generator bentuk berbeda:
+
+| | `jalanPuncak` | `jalanKepala` |
+|---|---|---|
+| Dibuat dengan | `rbox` → `RoundedBoxGeometry` | `CylinderGeometry` setengah lingkaran |
+| Tepi | Semua 12 tepi dibulatkan 4 cm, termasuk ujung yang menempel | Tajam, tanpa bevel |
+| Sisi potong | — | Bidang datar di garis potong **tidak dibuat** (silinder parsial Three.js terbuka) |
+
+**Di sambungan:** (1) alur V di atas (ujung kotak melengkung turun, tepi silinder tajam); (2) takik di dua sudut yang tidak tertutup, tembus ke sela batu armour sampai air; (3) silinder terbuka di sisi potong, bagian dalamnya tidak tergambar (hanya sisi depan, 41), terlihat tembus.
+
+**Akar masalah umum:** `rbox` membulatkan semua tepi, termasuk yang menempel ke bagian lain. Di dunia nyata jalan badan dan kepala dicor menyatu sebagai satu pelat. **Aturan: bevel hanya untuk tepi yang terlihat (exposed); tepi yang menempel tidak di-bevel, atau kedua bagian dijadikan satu bentuk.**
+
+| Perbaikan | Prinsip | Catatan |
+|---|---|---|
+| 1. Satu bentuk utuh (disarankan) | Garis luar persegi panjang + setengah lingkaran ("stadion"), di-extrude sekali | Sesuai kenyataan; perlu perbaikan bug `extrude` dulu (31) |
+| 2. Tumpang-tindih | Kotak diperpanjang masuk ke silinder | Cepat tetapi hanya menutupi; rawan z-fighting |
+| 3. Bevel selektif | Helper yang bisa memilih tepi | Berguna untuk aset lain, kerja paling banyak |
+
+Terkait bagian 43: jalan kepala sendiri adalah asumsi; jika kepala menjadi tumpukan armour penuh, sambungan ini hilang.
+
+---
+
+## 45. Slop dan alur berbasis referensi
+
+**User:** masalah-masalah ini bisa disebut **slop**. Jika nanti memberi referensi 2–4 gambar dari beberapa sudut, dan AI dianggap mengerti tetapi masih ada slop, apakah perlu aturan dan penilaian tentang bentuk dan gerak yang seharusnya, bukan berdasarkan asumsi?
+
+**Claude:** perlu. Gambar saja tidak cukup; yang menghilangkan slop adalah aturan + spesifikasi tertulis + pemeriksaan.
+
+**Kenapa slop tetap muncul:** bentuk ditulis sebagai kode tanpa melihat hasil render; 2–4 gambar tidak menunjukkan bagian tersembunyi, sambungan dalam, ketebalan, dan gerak (diisi asumsi). Masalahnya bukan kurang paham, tetapi tidak ada titik periksa antara "saya kira" dan "sudah benar".
+
+**Alur: spesifikasi dulu, baru bangun.**
+1. **User kirim referensi:** 2–4 gambar (depan, samping, atas, serong ¾); benda berukuran pasti sebagai penggaris skala 1:1; close-up sambungan; untuk gerak: video pendek atau foto beberapa posisi.
+2. **Claude buat lembar spesifikasi tertulis (tanpa kode),** setiap baris berlabel asal: 📷 terlihat di gambar, 📐 standar/pengetahuan umum, ❓ asumsi.
+
+   | Bagian | Ukuran | Material / transisi | Ditopang oleh | Gerak | Asal |
+   |---|---|---|---|---|---|
+   | jalanPuncak | lebar 5 m, tebal 0,6 m | beton, chamfer | inti | — | 📷 gambar 2 |
+   | dindingGelombang | tinggi 1,5 m | beton, profil melengkung | jalanPuncak | — | 📐 standar umum |
+   | kepala | — | tumpukan armour | inti | — | ❓ asumsi |
+3. **User periksa lembar itu** (koreksi di sini jauh lebih murah daripada membongkar kode).
+4. **Bangun,** dengan asumsi ditandai di kode.
+5. **Periksa:** cek otomatis (skrip, teks) untuk slop teknis; cek visual user dengan viewer pada **sudut kamera yang sama dengan foto referensi**, dibandingkan berdampingan.
+
+**Aturan anti-slop (bisa dicek otomatis):**
+
+| Aturan | Slop yang pernah terjadi |
+|---|---|
+| Tidak ada bagian melayang (tectonics) | camKeeper, mata tali |
+| Tidak saling tembus di seluruh rentang gerak | engsel dan batang pengunci container |
+| Arah muka menghadap keluar | inti breakwater terbalik |
+| Tidak ada bentuk terbuka (mesh tertutup) | silinder setengah tanpa sisi potong |
+| Bevel hanya di tepi terlihat | celah `jalanPuncak` ↔ `jalanKepala` |
+| Tidak ada permukaan sejajar berimpit | z-fighting |
+| Ukuran sesuai spesifikasi (toleransi) | bevel `extrude` membesarkan 2 cm |
+| Semua asumsi ditandai | jalan dan dinding breakwater |
+
+Ini **definition of done** (18) yang dibuat konkret; penilaian lulus/gagal per aturan, bukan "kelihatannya bagus".
+
+**Khusus gerak:** setiap joint dicatat sumbu, pivot, batas min/max, apa yang membatasinya (mentok di mana), dan asalnya (📷/📐/❓). Skrip memutar joint dari min ke max dan memeriksa tabrakan di setiap langkah (kinematic first, 18).
+
+**Ringkas:** referensi mengurangi asumsi; spesifikasi berlabel membuat sisa asumsi terlihat sebelum dibangun; aturan + cek otomatis menangkap slop teknis; cek visual dari sudut foto menangkap sisanya.
+
+---
+
+## 46. Temuan dari diskusi dengan LLM lain
+
+**User:** menempelkan jawaban LLM lain atas pertanyaannya (kira-kira: bagaimana agar AI menerjemahkan gambar referensi kapal tanker LNG menjadi kode Three.js WebGPU prosedural tanpa `.glb`), meminta dipelajari dan dipilah yang layak dicatat. Pembahasan pemilihan gaya low-poly **tidak dicatat** atas permintaan user (itu uji coba perbandingan gaya di LLM tersebut).
+
+**Sudah dibahas sebelumnya:** bagian tersembunyi dikarang AI (43, 45); rasio ukuran/skala (32); detail geometri vs disederhanakan (13, 34); 1 unit = 1 m; group dan pivot per bagian (5, 16); roughness/metalness (35); InstancedMesh (13, 41); bangun bertahap (18, 45).
+
+**Pelurusan atas jawaban itu:**
+1. "Z-fighting / clipping" digabung, padahal berbeda (38): clipping = volume masuk; z-fighting = permukaan berimpit. Menyebut posisi relatif mencegah clipping, tidak z-fighting.
+2. "Sediakan fallback WebGPU": `WebGPURenderer` versi baru Three.js otomatis jatuh ke WebGL2.
+3. "4 tangki kubah/membran": dua tipe kapal LNG yang bentuknya sangat berbeda. **Moss** = 4–5 bola besar menonjol di atas dek; **membran** = tangki prismatik di dalam lambung, dari luar dek rata dengan trunk memanjang. Referensi yang menentukan (contoh pentingnya label 📷/❓).
+4. Tidak dibahas sama sekali: aturan pemeriksaan, penandaan asumsi, rig (joint, socket). Fokus ke cara membuat, belum cara memastikan benar.
+
+**Yang baru dan layak dicatat:**
+1. **Flat vs smooth shading:** flat = satu arah cahaya per segitiga (bersegi); smooth = dihaluskan antar-segitiga (silinder tampak bulat walau segmen sedikit). Pilih per bagian; lambung/tangki smooth 12–24 segmen.
+2. **Konvensi arah kapal** (diputuskan sebelum kapal pertama): misalnya haluan (bow) +Z, buritan (stern) −Z, kiri kapal (port) +X, kanan (starboard) −X, garis air y = 0. Ditulis di spesifikasi, dipakai semua kapal, agar socket/joint konsisten dan skenario bersandar tidak tertukar sisi.
+3. **Kunci pencahayaan dan latar** untuk QC dan render: perbedaan warna/roughness memang dari material, bukan lampu.
+4. **WebGPU dan TSL** (keputusan, bukan langkah sekarang): TSL = Three Shading Language, cara menulis shader di JavaScript untuk WebGPU, relevan untuk kit permukaan dan shader noise (37–38). Konsekuensi: Three.js naik versi, viewer dan material khusus disesuaikan; aset prosedural umumnya tetap jalan. Saran: tetap WebGL selama fokus aset; pertimbangkan WebGPU saat shader lingkungan atau performa adegan besar.
+5. `MeshPhysicalMaterial`: material PBR lanjutan (clearcoat, kaca).
+
+---
+
+## 47. Mode Dunia: aset → dunia → skenario
+
+**User:** selain mode per aset dan Galeri, bagaimana jika ada world/map besar untuk melihat tata letak pelabuhan dan aset di dalamnya, bisa digerakkan atau tidak (opsional)? Simulasi nanti tergantung kebutuhan: bongkar muat container di dermaga, bongkar muat truk di gudang, jembatan timbang, segala aspek kegiatan industri maritim (jenis rangkaian, flow, alat, kendaraan, keterhubungan, apa menggunakan apa, fleksibilitas objek sesuai kenyataan).
+
+**Claude:** mekanisme sebagian besar sudah ada: socket (28), single source of truth (18), scripted (24), LOD/instancing (13), generator (42). Yang baru: cara menyusunnya dalam skala pelabuhan.
+
+| Tingkat | Pertanyaan | Status |
+|---|---|---|
+| 1. Aset | Bentuk, bagian bergerak, titik sambung | Ada (per aset + Galeri) |
+| 2. Dunia (layout) | Ditaruh di mana, terhubung lewat apa | Belum |
+| 3. Skenario (flow) | Siapa melakukan apa, memakai apa, urutannya | Belum |
+
+Pemisahan ini membuat satu aset dan satu dunia dipakai untuk banyak skenario.
+
+**Dunia dari data (data-driven layout):**
+```
+zona: dermagaContainer   → posisi, panjang, tambatan, rel crane
+zona: lapanganPenumpukan → blok, baris, tingkat tumpukan
+zona: gerbang            → jembatan timbang, pos pemeriksaan
+zona: gudang (CFS)       → pintu muat truk
+zona: dermagaCurah       → hopper, conveyor, lapangan curah
+zona: jettyTanker        → manifold, pipa
+breakwater, alur pelayaran, kolam pelabuhan
+jaringan jalan           → titik & ruas penghubung semua zona
+```
+Jaringan jalan = **graf** (titik: simpang, gerbang, pintu gudang, bawah crane; ruas: jalan). Truk cukup diberi tujuan; rute dicari lewat graf.
+
+**"Apa menggunakan apa": socket bertipe.**
+
+| Socket bertipe | Dimiliki oleh | Menerima |
+|---|---|---|
+| `twistlock` (4 titik sudut ISO) | spreader, chassis truk, kapal, tumpukan | container |
+| `tali tambat` | bollard ↔ chock kapal | tali |
+| `hopper` | grab ↔ hopper ↔ bak truk | curah |
+| `manifold` | jetty ↔ tanker | pipa/lengan muat |
+| `jalur roda` | jalan, rel crane, jembatan timbang | truk, crane |
+
+Terbentuk peta hubungan (STS crane memakai spreader → mengangkat container → diletakkan di chassis; truk melewati jembatan timbang → ke lapangan → RTG mengangkat ke tumpukan). Fleksibel sesuai kenyataan: alat untuk dua jenis muatan cukup ditambah tipe socket.
+
+**Flow = rantai langkah (scripted, 24).** Contoh impor container: kapal sandar → STS angkat → truk → lapangan (graf jalan) → RTG ke tumpukan → (hari lain) truk luar masuk gerbang → jembatan timbang → ambil → keluar. Skenario lain memakai dunia dan aset yang sama dengan rantai berbeda.
+
+| Mode gerak (opsional) | Isi | Guna |
+|---|---|---|
+| Diam | Tata letak, pose awal | Periksa denah dan proporsi |
+| Hidup ringan | Demo looping tiap aset | Pelabuhan terasa hidup |
+| Skenario | Satu flow, kamera mengikuti | Render video |
+
+**Beban:** kamera jauh → aset jadi kotak/siluet, ribuan container lewat instancing; kamera dekat → hanya zona itu detail; pindah zona → kamera terbang ke zona (seperti tombol fokus).
+
+**Urutan disarankan (belum dikerjakan):** (1) model domain tertulis (zona, aset, tipe socket, hubungan), diperiksa user; (2) blockout dunia kecil dari aset yang ada, aset belum ada diganti kotak bertanda; (3) dunia tumbuh mengikuti aset baru; (4) skenario pertama setelah aset satu flow lengkap.
+
+---
+
+## 48. Skill lintas industri
+
+**User:** catatan memori terfokus pelabuhan karena idenya di sana; apakah skill yang dibuat nanti bisa dipakai di industri lain?
+
+**Claude:** bisa, asal dipisah menjadi lapisan. Sebagian besar yang dipelajari adalah ilmu membuat aset 3D prosedural yang benar; pelabuhan hanya kasus pertama.
+
+| Lapisan | Isi | Lintas industri? |
+|---|---|---|
+| Inti: cara membuat aset | Bevel per material, tectonics, articulation, junction, extrusion/lathe/sweep/loft, shading, generator + seed, LOD/instancing | Ya |
+| Inti: cara memastikan benar | Spesifikasi berlabel, aturan anti-slop, cek otomatis, QC visual dari sudut foto, definition of done | Ya |
+| Inti: rig dan gerak | Joint, socket bertipe, `demo(t)`, kinematic first, scripted vs simulated, bake, render offline | Ya |
+| Inti: dunia dan flow | Layout dari data, zona, graf jalan, apa memakai apa, rantai langkah | Ya |
+| Domain: pelabuhan | ISO container, bollard, fender, breakwater, STS/RTG, bongkar muat, curah, tanker | Tidak |
+
+Bentuk skill nanti: **satu skill inti + satu skill domain per industri.** Contoh pemakaian ulang: pergudangan/logistik, pertambangan (curah, conveyor, angle of repose), rail yard, pabrik (robot lengan = joint), bandara (garbarata teleskopik), migas (manifold, tangki).
+
+**Syarat agar portabel:** ditulis sebagai file markdown di folder proyek (memori Claude tidak terbaca alat lain); aturan inti tanpa nama benda pelabuhan; contoh boleh dari pelabuhan.
+
+**Jawaban user atas pertanyaan Claude:**
+1. Industri lain yang dibayangkan: militer, pabrik pembuatan khusus, bongkar muat gudang, sejarah (strategi perang, bangunan zaman lampau), "apapun aspek simulasi objek".
+2. Tujuan video: pembelajaran/edukasi berbasis simulasi di industri terkait.
+3. Skill harus lintas alat.
+4. **Fokus sekarang tetap uji coba di industri maritim.**
+
+**Implikasi ke cara kerja sekarang:**
+- Sejarah/militer kuno: label asal (📷/📐/❓) jauh lebih penting; sumber berupa catatan sejarah, rekonstruksi, asumsi; penonton edukasi perlu bisa membedakan bukti dari rekonstruksi.
+- Edukasi: butuh kejelasan alur. Bagian bernama dan socket bisa jadi label di video; flow sebagai rantai langkah bisa jadi narasi; kemungkinan perlu **mode tampilan edukasi** (bagian yang dijelaskan disorot, sisanya pudar).
+- Lintas alat: aturan dan catatan penting harus berakhir sebagai markdown di folder proyek (`HISTORI.md` sudah memenuhi). Folder proyek sekarang adalah folder sementara milik sesi ini; jika dibawa ke alat lain, perlu dipindah ke folder tetap.
+
+**User:** minta semua dicatat agar tidak lupa.
+
+---
+
+## 49. Susunan skill modular, WebGPU vs GLSL, anggaran performa, parameter
+
+**User:** masih bingung harus WebGPU atau GLSL, tetap gaya toy-realistis prosedural; belum dibahas cara agar ringan dibuka di browser. Bagaimana urutan dan kategori skill (tidak semua harus terhubung): skill menentukan lingkup industri/market; skill mencari pengetahuan lengkap (flow, alur, keadaan); turunannya menentukan denah, bangunan, alat, perlengkapan sampai detail kecil yang saling terhubung; skill membuat objek. Tidak harus berurutan, tetap terstruktur, bisa dikustomisasi, dan AI selalu bisa menanyakan kemungkinan yang tidak terpikirkan antara relasi dan pengetahuan. Parameter ditentukan bagaimana? Skill adegan menyusul, tetapi tulangnya sudah disiapkan. Apakah bisa?
+
+**Claude:**
+
+**WebGPU vs GLSL bukan pilihan "atau":**
+
+| Istilah | Apa itu | Lapisan |
+|---|---|---|
+| WebGL | Antarmuka browser ke GPU (dipakai sekarang) | Mesin |
+| WebGPU | Penerus WebGL | Mesin |
+| GLSL | Bahasa shader untuk WebGL | Bahasa shader |
+| WGSL | Bahasa shader untuk WebGPU | Bahasa shader |
+| TSL | Bahasa shader Three.js di JavaScript, diterjemahkan otomatis ke GLSL atau WGSL | Jembatan |
+
+Gaya toy-realistis tidak bergantung pada mesin. Jangan menulis GLSL sendiri; pakai material standar agar perpindahan mudah. (Keputusan mesin dikaji ulang di bagian 50.)
+
+**Ringan di browser: anggaran performa tertulis (performance budget):**
+
+| Tuas | Cara |
+|---|---|
+| Render saat perlu | Gambar ulang hanya saat ada perubahan |
+| Batasi resolusi piksel | Pixel ratio maks 1,5–2 |
+| Anggaran bayangan | Area/resolusi dibatasi; benda kecil tanpa bayangan |
+| Instancing + merge | Satu draw call untuk benda berulang/statis |
+| LOD | Versi sederhana untuk benda jauh |
+| Pakai ulang geometri dan material | Satu bentuk/material untuk bagian sama |
+| Muat per zona | Mode Dunia hanya memuat zona yang dilihat |
+| Anggaran per aset | Misal maks 50 ribu segitiga, 100 mesh; masuk aturan anti-slop |
+
+**Peta skill (modular, masukan/keluaran berupa file markdown di proyek):**
+```
+0. Profil proyek (pengaturan bersama, bukan skill): gaya, skala, mesin, konvensi arah, anggaran, bahasa
+1. Lingkup          → lingkup.md       industri, market, tujuan edukasi, penonton, batasan
+2. Riset domain     → domain.md        flow, alat, kendaraan, standar, keadaan, sumber berlabel
+3. Model domain     → model.md         zona, bangunan, alat, perlengkapan, relasi, socket bertipe
+4. Spesifikasi aset → spek/<aset>.md   bagian, ukuran, parameter, joint, label asal
+5. Bangun aset      → src/assets/…     mengikuti aturan inti
+6. QC anti-slop     → laporan QC
+7. Rakit dunia      → dunia.md + data
+8. Adegan           → adegan/<nama>    (menyusul)
+9. Render           → video            (menyusul)
+Lintas semua: "pertanyaan kemungkinan"
+```
+**Tidak wajib berurutan:** setiap skill memeriksa file hulu; jika ada dipakai, jika tidak bertanya seperlunya atau lanjut dengan asumsi ❓ dan mencatat "perlu dicek". Kustomisasi lewat profil proyek per industri.
+
+**Pertanyaan kemungkinan** (langkah terakhir setiap skill, disajikan sebagai pilihan untuk user): pemicu sebelum/sesudah, penopang, varian nyata, keadaan khusus (hujan, malam, pasang), kegagalan, relasi yatim (socket tanpa pemakai), pengetahuan yang tidak terpakai.
+
+**Parameter** (diakui: parameter breakwater ditentukan dari pengetahuan umum tanpa aturan):
+
+| | Kapan berubah | Contoh |
+|---|---|---|
+| Parameter | Sekali saat dibuat (beda antar-unit) | Ukuran container, panjang breakwater |
+| Joint | Selama animasi | Sudut pintu, tekanan fender |
+| Turunan | Dihitung dari yang lain | Tebal armour = 1,7 × ukuran batu |
+
+Parameter layak dibuat jika lolos salah satu: (1) varian nyata, (2) terlihat berbeda di referensi, (3) dibutuhkan skenario. Jika tidak, konstanta. Setiap parameter dicatat dengan satuan, rentang nyata, default, label asal.
+
+**Skill adegan:** fondasi sudah ada (joint berbatas, socket serah terima, `demo(t)`, scripted).
+
+---
+
+## 50. Mesin render dikaji ulang, struktur folder, katalog referensi, realisme, taksonomi
+
+**User:** jangan mengandalkan "karena sudah jalan"; harus realistis untuk kebutuhan yang mungkin kompleks. Struktur file seperti apa (asumsi: folder sistem, skill, out seperti preview, rilis prototipe web)? Perlukah setiap referensi dicatat agar tidak dibaca ulang, semacam skill yang memetakan input dari pengalaman atau referensi? Parameter dan bentuk realistis sepertinya perlu skill; apakah fondasi gerak termasuk realisme? Apakah referensi merek/jenis membantu dan bisa diklasifikasikan?
+
+**Mesin render menurut kebutuhan:**
+
+| Kebutuhan | WebGL | WebGPU + TSL |
+|---|---|---|
+| Ribuan partikel curah | Terbatas, CPU | Compute shader di GPU |
+| Dunia besar | Bisa dengan instancing | Lebih efisien |
+| Kit permukaan, shader noise | GLSL | TSL, lebih mudah dirawat |
+| Dukungan browser | Semua | Chrome/Edge; Safari/Firefox menyusul; `WebGPURenderer` jatuh otomatis ke WebGL2 |
+| Render video headless | Paling aman | Risiko; perlu diuji |
+
+Kesimpulan: arah realistis **WebGPU + TSL**. Saran: **uji coba kecil (spike)**: viewer ke Three.js terbaru + `WebGPURenderer`, cek 5 aset, render satu frame headless, bandingkan performa; pindah sebelum aset bertambah jika lulus. Pengetahuan dukungan browser Claude bisa tertinggal, jadi uji coba sekaligus verifikasi.
+
+**Struktur folder usulan:**
+```
+proyek/
+├─ README.md
+├─ profil/profil-proyek.md
+├─ skills/inti/, skills/domain/maritim/
+├─ pengetahuan/ lingkup.md, domain/, model-domain.md, taksonomi.md
+├─ referensi/ katalog.md, <aset>/ (foto, PDF, catatan)
+├─ spek/<aset>.md
+├─ src/ core/, assets/<kategori>/, dunia/, adegan/, viewer/
+├─ tools/ qc/, render/
+├─ out/ qc/, render/, web/   (bisa dihapus dan dibuat ulang)
+└─ catatan/ HISTORI.md, keputusan.md
+```
+**Preview vs rilis web:** preview membaca kode sumber langsung + alat QC; rilis dibundel (misal Vite), alat QC dibuang, hasil di `out/web/`.
+
+**Katalog referensi:** setiap referensi dibaca sekali lalu dicatat sebagai kartu (gambar mahal token):
+```
+REF-012  breakwater-pelabuhan-x-01.jpg
+  jenis      : foto (dari user) | tanggal masuk
+  menunjukkan: sisi laut, serong ¾
+  diambil    : 📷 puncak tanpa dinding beton; batu ±1–2 m (penggaris: orang)
+  dipakai di : spek/breakwater.md
+  belum jelas: sisi kolam tidak terlihat
+```
+Label asal menjadi empat: **📷 gambar, 📐 standar, 👤 pengalaman user, ❓ asumsi.** Usulan skill **"Pencatat referensi" (intake)**: membaca masukan apa pun, memecah jadi fakta berlabel, menyimpan ke katalog dan pengetahuan.
+
+**Realisme:** bukan skill terpisah, tetapi aturan yang tertanam di skill spesifikasi dan dicek di QC.
+
+| Aspek | Ditentukan di spesifikasi | Dicek di QC |
+|---|---|---|
+| Bentuk | Proporsi dari referensi, transisi per material, tectonics | Melayang, tembus, ukuran |
+| Parameter | Varian nyata, rentang nyata, berlabel | Nilai di luar rentang ditolak |
+| Gerak (fondasi) | Per joint: sumbu, pivot, batas, **kecepatan dan urutan nyata** | Tabrakan, kecepatan dalam batas |
+
+Fondasi gerak masuk spesifikasi aset; koreografi masuk skill adegan, yang memakai batas dan kecepatan dari spesifikasi.
+
+**Taksonomi:** kategori → jenis → tipe → **model** (datasheet pabrikan: ukuran, jangkauan, kapasitas, kecepatan; sumber 📐 terbaik), disimpan di `pengetahuan/taksonomi.md`; sumber dari user (👤) atau pencarian (📐).
+
+---
+
+## 51. Skill yang berkembang, git, kode hemat token, pemakaian ulang, penamaan, simpan dari preview
+
+**User:** apakah skill fleksibel bisa diperbaiki jika ada penemuan baru? Bagaimana AI membaca setiap create/edit/update jika baris terlalu banyak (batas baris tetapi fleksibel)? Bisakah memakai ulang part jika merek/jenis/fungsi sama, dalam bentuk penawaran; jika referensi baru sejenis tetapi parameter beda? Bagaimana menamai aset di kode dan tampilan nama, apakah pecah file memungkinkan? Apakah perubahan nama atau string di preview bisa disimpan?
+
+**Skill berkembang:** kotak temuan (`catatan/temuan.md`) → promosi ke aturan resmi setelah disetujui → **ID aturan** (misal `R-BEVEL-02`) dirujuk QC dan spesifikasi → catatan perubahan per skill → **retro per aset** ("apa yang muncul yang belum ada aturannya?").
+
+**Belum pernah dibahas:** **git** (proyek belum memakai git; fondasi fleksibilitas dan pembatalan perubahan), standar cahaya dan kamera, palet warna, lisensi referensi (foto internet untuk dipelajari, bukan ditampilkan), bahasa nama/label/narasi.
+
+**Kode hemat token:** batas lunak ±300 baris per file; **kartu aset** di kepala file (bagian, joint, socket, parameter, asumsi, file berisi apa); nama bagian = alamat (sama di kode QC, spesifikasi, kode); edit sebagian.
+
+**Pemakaian ulang:** **komponen** (`src/komponen/`: corner casting, twistlock, tangga, pagar, bollard, rel, pelat kaki) dirakit menjadi aset. Referensi baru yang mirip dinilai lalu AI **menawarkan**:
+
+| Perbedaan | Keputusan | Contoh |
+|---|---|---|
+| Hanya ukuran/warna | **Preset** baru | Container 45' |
+| Bagian tambahan/hilang | **Parameter fitur** (on/off) | Reefer = container + unit pendingin |
+| Gerak/struktur berbeda | Aset/tipe baru | Open-top |
+
+**Penamaan tiga lapis:** ID di kode (alamat, tidak berubah sembarangan) / label tampilan / istilah teknis (penghubung ke datasheet). Usulan: ID Inggris + label Indonesia. **Pecah file per aset:** `src/assets/container/` → `index.js` (kartu + perakitan), `rangka.js`, `dinding.js`, `pintu.js`, `preset.json`.
+
+**Simpan dari preview:** sekarang tidak tersimpan (hilang saat reload). Usulan: tombol simpan → file di proyek lewat `serve.py` (satu sumber kebenaran untuk viewer, AI, render, rilis). Boleh disimpan: parameter/preset, label tampilan. **Tidak** dari preview: ID kode (memutus rujukan; lewat permintaan edit).
+
+---
+
+## 52. Graf aset (mekanisme CodeGraph), merek asli, preset + generator variasi
+
+**User:** mekanisme CodeGraph mana yang bisa diterapkan ke proyek? Penamaan alat sesuai merek asli boleh, dengan penjelasan bahwa ini bagian dari referensi asli yang disimulasikan (contoh "Toyota … 1980"). Parameter dan preset berpatokan pada referensi asli, tetapi generator variasi diperbolehkan (misal warna container). Label tampilan aman. User mempersilakan Claude bertanya.
+
+**Graf aset (knowledge graph proyek):**
+
+| Titik | Garis |
+|---|---|
+| Aset, bagian, komponen | memakai |
+| Socket bertipe | tersambung ke |
+| Kartu referensi | bersumber dari |
+| Baris spesifikasi, aturan ber-ID | dicek oleh / melanggar |
+| Preset, model/merek | varian dari |
+| Zona, langkah flow | berada di / dipakai di |
+
+| Mekanisme CodeGraph | Penerapan |
+|---|---|
+| Blast radius | "Corner casting diubah → aset mana terdampak?" |
+| Jejak panggilan | "Container sampai truk lewat socket dan alat apa?" |
+| Potongan relevan saja | Edit pintu → kirim kartu aset + spek pintu + kartu REF saja |
+| Indeks bertahap | Hanya file yang berubah diindeks ulang |
+| Simbol yatim | Socket tanpa pasangan, referensi tak terpakai, aturan tak pernah dicek → sumber pertanyaan kemungkinan |
+| Jejak asal | Bagian → baris spek → kartu REF → foto asli |
+
+Graf dibangun otomatis dari kartu aset, kepala spesifikasi, dan kartu referensi; hasilnya satu file data di `out/`.
+
+**Merek asli:** boleh nama lengkap merek dan model dengan keterangan "simulasi berdasarkan referensi asli". Tanggung jawab hak publikasi merek di video tetap pada user saat rilis.
+
+**Preset + generator variasi:** preset = patokan asli; generator = keragaman di dalam batas yang pernah teramati, dengan seed. Contoh: warna container dari daftar warna perusahaan pelayaran nyata; tingkat karat/kotor/penyok dari rentang foto lapangan; kode container format **ISO 6346** (4 huruf + 7 angka, digit cek benar); susunan tumpukan dari model domain. Variasi tanpa referensi ditandai ❓.
+
+---
+
+## 53. Jawaban user atas pertanyaan Claude
+
+| No | Pertanyaan | Jawaban user |
+|---|---|---|
+| 1 | Penonton | Bisa ditargetkan ke penonton tertentu (fleksibel); utamanya mekanisme belajar yang detail |
+| 2 | Video atau web interaktif | Web interaktif hanya untuk orang dengan hak akses tertentu; publik melalui video |
+| 3 | Format video | Landscape (seperti sekarang) utama; vertikal disesuaikan nanti dari komposisi |
+| 4 | Bahasa | Untuk dev: campuran agar tidak membingungkan; untuk rilis: nama part asli sesuai bahasa umum |
+| 5 | Flow pertama | **Bongkar muat curah kering** |
+| 6 | Pelabuhan | Dibuat custom |
+| 7 | Sumber referensi | Agen AI mencari referensi, user juga memberi input; AI memastikan sedikit dari internet (dokumen atau apa pun); mungkin perlu skill pencarian |
+| 8 | Datang ke pelabuhan | Mungkin |
+| 9 | Komputer | Hybrid: di rumah PC Windows 11 Pro (AMD Ryzen 5 7600X, NVIDIA RTX 5060 Ti 16 GB, RAM 32 GB DDR5, NVMe 1 TB + 500 GB, monitor 24" 165 Hz); di kantor Mac |
+| 10 | Git dan GitHub | Ya |
+| 11 | Folder tetap | Nanti dibuatkan |
+| 12 | ID kode | Setuju Inggris + label Indonesia |
+| 13 | Peran user | Tidak mengubah kode; melihat struktur, menganalisis, menawarkan asumsi ke AI; mengarahkan dan QC 50:50 |
+| 14 | Pengguna skill | Sementara user sendiri |
+| 15 | Dibagikan/dijual | Ya, seperti proses pembuatan objeknya |
+
+**Implikasi (catatan Claude):**
+- **Curah kering sebagai flow pertama** menentukan aset berikutnya: kapal curah (bulk carrier), alat bongkar (grab crane / ship unloader), hopper, conveyor, truk curah, lapangan tumpukan (stockpile), jembatan timbang. Teknik yang langsung terpakai: partikel + heightfield + angle of repose (23), kit permukaan debu (38). Kebutuhan partikel ini menambah alasan untuk WebGPU (compute).
+- **Kerja hybrid Windows + Mac:** git + GitHub (repo privat) menjadi wajib untuk sinkron rumah–kantor. Kode dan skrip harus jalan di kedua sistem. PC rumah dengan RTX 5060 Ti cocok untuk render video dan uji WebGPU headless.
+- **Web interaktif berakses terbatas:** hosting rilis nanti perlu pembatas akses (bukan halaman publik biasa); diputuskan saat rilis.
+- **Bahasa:** dev campuran (ID kode Inggris, label Indonesia); rilis memakai nama umum part yang dipakai di lapangan.
+- **Skill pencarian referensi:** agen mencari dokumen/referensi seperlunya, hasilnya masuk katalog referensi lewat skill pencatat referensi.
+- **Skill akan dibagikan/dijual:** lisensi referensi, keterangan merek, dan dokumentasi skill menjadi lebih penting; skill harus rapi dan mandiri.
+- **Peran user 50:50 (arah + QC):** struktur file dan kartu aset harus mudah dibaca tanpa membaca kode; asumsi dan analisis user dicatat sebagai 👤.
+
+**User:** minta semua obrolan yang belum masuk dicatat.
+
+---
+
+## 54. Penanda pivot dan socket; hitungan segitiga instancing
+
+**User:** di preview, pivot efeknya apa, dan socket apa?
+
+**Claude:** keduanya penanda bantu QC (tidak ikut render). **Pivot** = sumbu kecil (merah X, hijau Y, biru Z) di titik engsel joint, untuk memeriksa titik dan arah putar (kasus engsel pintu container, 17). **Socket** = bola magenta di titik sambung (bollard `leher`; dermaga `bollard_N`, `fender_N`, `relSisiLaut/Darat`; pemecah ombak `lampuNavigasi`, `pangkal`), fondasi socket bertipe dan mode Dunia (47).
+
+**User:** pivot tidak menampilkan apa pun; bola socket muncul tetapi tidak hilang saat dimatikan.
+
+**Cek teks (tab terpisah) mengonfirmasi dua bug:**
+- **Pivot tidak pernah tampil di aset mana pun.** Penjelasan Claude sebelumnya (pivot muncul di container) **salah**: ketiga joint container juga bertipe `fn` (rumus khusus), sedangkan penanda hanya mencari joint tipe putar/geser.
+- **Socket menumpuk:** 9 → dimatikan 18 → dinyalakan lagi 27. Penanda ditempel langsung ke bagian aset, sedangkan pembersih hanya mengosongkan wadah penanda terpisah; setiap perubahan di grup Tampilan menambah bola baru.
+
+**Perbaikan (atas persetujuan user):**
+- `asset.js`: setiap joint bisa mencatat `pivots: [{ obj, axis, sign }]` (titik engsel, sumbu, arah putar saat nilai naik). Joint `rot` otomatis; joint `fn` yang memutar bagian wajib mengisinya; joint tanpa engsel (pasang, tegangan, tekanan) kosong.
+- `container.js`: `kunci` (4 batang pengunci), `pintuKanan`, `pintuKiri` diberi data engsel.
+- `viewer.js`: penanda pivot = sumbu warna + **busur kuning berpanah** (arah putar); tidak ikut terpilih saat klik-identifikasi. Semua penanda dicatat di satu daftar dan dihapus bersih setiap tampilan diperbarui. Nama socket muncul saat bola **diklik** (breadcrumb), bukan saat hover (viewer belum punya hover 3D).
+- Hasil cek: container 6 pivot + 9 socket; mati = 0; nyala lagi = 6 + 9; ubah wireframe tidak menambah. Bollard dan pemecah ombak tanpa pivot (normal). Console tanpa error.
+
+**Temuan berikutnya:** panel info pemecah ombak menulis "1.9k segitiga" padahal ±100 ribu, karena InstancedMesh dihitung sekali.
+
+**Perbaikan (atas persetujuan user):** segitiga InstancedMesh dikalikan jumlah salinan; penanda QC tidak dihitung; tooltip angka mesh menyebut jumlah salinan instancing.
+
+| Aset | Sebelum | Sesudah |
+|---|---|---|
+| Container | 35.2k | 35.2k |
+| Pemecah ombak (batu) | 1.9k | 102.4k |
+| Pemecah ombak (tetrapod) | ±1.9k | 106.6k |
+
+Angka mesh pemecah ombak tetap 15 (jumlah perintah gambar ke GPU): bukti instancing bekerja.
+
+**Pelajaran:** penjelasan tentang perilaku alat harus diverifikasi di kode atau lewat cek, bukan dari ingatan. Penanda QC yang rusak membuat seluruh pemeriksaan engsel (17) tidak pernah bisa dilakukan secara visual.
+
+**Lanjutan:** user memutuskan mengerjakan tahap berikutnya di **Antigravity**. Claude menyiapkan paket serah terima: `KONTEKS.md` (ringkasan + isi memori Claude yang tidak terbaca alat lain), `AGENTS.md` (aturan agen), `.gitignore`, pindah ke folder tetap, git + GitHub.
+
+---
+
+## 55. Status akhir dan hal yang tertunda
+
+**Sudah ada:**
+- Fondasi (material, helper bevel 1 cm, kelas Asset, fungsi gerak).
+- 5 aset: petikemas, bollard + tali, fender kerucut, segmen dermaga, pemecah ombak (bagian 41), masing-masing dengan joint, socket, dan demo looping.
+- Viewer QC + showroom: klik identifikasi bagian, salin untuk chat, sudut kamera tetap.
+
+**Belum dikerjakan (menunggu keputusan user):**
+- Perbaikan rakitan pintu petikemas: pivot engsel ke luar tiang, arah putar batang pengunci, camKeeper menempel ke balok, batas buka 270°.
+- Keseragaman atap dan pintu ke extrusion bergelombang. Kandidat lain: tiang sudut, rel bawah, cross member.
+- Catatan close-up: arah pegangan seragam, posisi kode petikemas, corner casting menonjol + lubang oval, gasket pintu.
+- Skrip cek otomatis (interference check), dijalankan di Node.
+- Keputusan apakah metode pencegahan (kinematic first, mate, uji pose, cek otomatis, definition of done) dijadikan standar semua aset.
+- Tali bollard dan rantai fender dinaikkan ke catenary dengan panjang tali sebagai input, plus tali rebah di lantai/air (bagian 21–22).
+- Sambungan `taliTambat` ke `mataTali` lewat socket di cincin, opsional bentuk peralihan eye splice (bagian 28).
+- Live reload sudah aktif di viewer; pose, fase, dan sudut kamera belum diingat setelah reload.
+- Perbaikan helper `extrude` agar bevel tidak membesarkan bentuk 2 cm (bagian 31); wajib sebelum atap/pintu dijadikan extrusion.
+- Keputusan standar bevel: pengecualian pelat tipis (dinding corrugated tanpa bevel) dan tabel aturan per material dengan batas bawah 1 cm (bagian 31–32).
+
+**Topik "menangkap informasi dari referensi"** sudah mulai tersentuh lewat cara membaca transisi dan ukuran dari foto dengan skala 1:1 (bagian 32), tetapi pembahasan lengkapnya masih ditunda.
+
+**Cek tectonics (bagian 33), belum dikerjakan:** base plate/baut bollard ke deck, pelat pemasangan fender ke dinding dermaga, pile cap di pertemuan tiang pancang dan deck. Keputusan apakah support relationship dan konektor otomatis dijadikan standar aset.
+
+**Pemecah ombak (bagian 41–44), menunggu user:** celah sambungan jalan puncak–kepala (44); tandai asumsi di kode; default `dindingPuncak` mati atau tidak; bentuk kepala (tumpukan armour + alas lampu); foto referensi; Poisson disk + relaxation atau physics drop + bake jika susunan terlalu teratur; foam di garis air.
+
+**Lingkungan (bagian 37–39), belum dikerjakan:** kit permukaan berlapis (aspal noise dua skala, kotoran pasir/batu bara/minyak dengan mask dan falloff); cek `near`/`far` kamera bila flicker di kejauhan; terrain dasar laut dan garis pantai.
+
+**Cara kerja dan arah (bagian 45–48), menunggu user:** jadikan alur spesifikasi berlabel + aturan anti-slop sebagai standar (file aturan di folder proyek); konvensi arah kapal sebelum kapal pertama; keputusan WebGL vs WebGPU (nanti); model domain tertulis lalu blockout mode Dunia; skill inti + skill domain (lintas alat, markdown) saat diminta; folder proyek perlu dipindah ke folder tetap jika dibawa ke alat lain.
+
+**Fondasi proyek (bagian 49–53), sudah disetujui atau menunggu langkah:**
+- Disetujui user: git + GitHub; ID kode Inggris + label Indonesia; flow pertama bongkar muat curah kering; pelabuhan custom; landscape utama; merek asli boleh; preset + generator variasi dalam batas referensi; label tampilan boleh disimpan dari preview.
+- Belum dikerjakan: folder tetap proyek (akan dibuatkan); uji coba WebGPU + TSL (termasuk render headless, cocok di PC Windows + RTX); struktur folder baru; profil proyek; peta skill; katalog referensi + skill pencatat referensi + skill pencarian referensi; kotak temuan + ID aturan; graf aset; komponen + preset + pecah file per aset; ganti ID kode ke Inggris; simpan parameter/label dari preview ke file lewat `serve.py`; anggaran performa.
+- Aset untuk flow curah kering: kapal curah, grab crane / ship unloader, hopper, conveyor, truk curah, stockpile, jembatan timbang.
+
+**Alat (bagian 36), keputusan user:** indeks CodeGraph (`codegraph init`); cek QC otomatis lewat skrip; agy-fast hanya jika memakai Antigravity.
+
+**Topik ditunda:** metode menangkap informasi dari referensi (foto, gambar teknik).
+
+**Aset berikutnya (diperbarui bagian 53):** flow pertama = **bongkar muat curah kering**, didahului fondasi (folder tetap + git, uji coba WebGPU + TSL, struktur folder, profil proyek, rapikan kode). Urutan lama (kapal → petikemas → curah) tidak berlaku lagi.
+
+**Alat kerja berikutnya:** user akan melanjutkan di **Antigravity**; konteks ringkas ada di `KONTEKS.md`, aturan agen di `AGENTS.md`.
+
+---
+
+## 56. Spike sementara WebGPU + TSL di Mac (belum final)
+
+Dilakukan uji coba terpisah di `spike/` (`webgpu.html`, `webgpu.js`, `run-spike.mjs`) memakai Three.js 0.187 (`WebGPURenderer` + `three/tsl`) pada Mac Apple M3 (Metal 3, Chrome 158 headless), tanpa mengubah viewer WebGL utama.
+
+- **Fungsional lulus di Mac:** ke-5 aset (`container`, `bollard`, `fender`, `quay`, `breakwater`) + Galeri, `RoomEnvironment`/`PMREMGenerator`, render 1 frame PNG headless (`--headless=new` tanpa flag khusus), `toDataURL`, dan mode fallback WebGL2 berjalan dengan 0 error dan 0 warning (penyesuaian: `await renderer.init()`, `PCFShadowMap`, `renderer.render()`).
+- **Tabel performa tidak valid:** (1) `gl.finish()` di WebGL tidak sebanding dengan `onSubmittedWorkDone()` di WebGPU, (2) hitungan draw call tidak di-reset antar-uji sehingga kumulatif, (3) angka "tanpa jeda" tidak tersimpan di `out/spike/report.json`, (4) 20 frame terlalu sedikit untuk pengukuran stabil.
+- **Demo 10k partikel bukan simulasi curah:** hanya gerak jatuh berulang + warna sinus untuk uji pipeline compute/TSL, bukan simulasi material curah (tanpa tabrakan butir, heightfield, maupun *angle of repose*).
+- **Keputusan ditahan (uji Windows + RTX menyusul):** viewer utama **belum dimigrasikan**. Sesuai instruksi user, uji performa di **PC Windows + RTX** dengan skrip pengukuran yang diperbaiki dilewati dulu dan dicatat sebagai **uji coba menyusul**, agar proyek bisa lanjut ke Tahap B.
+
+---
+
+## 57. Temuan pola skill dan QC dari repo blender-skills (usulan)
+
+Dipelajari pola dan format dari repo `blender-skills` (bukan kodenya) dan dirangkum sebagai 7 usulan **T1–T7** di `TEMUAN-blender-skills.md` (status: **usulan**, belum disetujui untuk diterapkan).
+Isinya mencakup: skill pengatur rute "Pengarah" (T1), format `SKILL.md` pendek + folder `references/` agar hemat token (T2), kolom tambahan pada kartu REF dan lembar spek (T3), daftar cek kecocokan visual yang disesuaikan dengan QC teks + visual user (T4), tingkat keparahan cacat `Blocker/Major/Minor/Note` beserta putusan (T5), satu sumber skill untuk banyak alat (T6), serta rancangan skrip cek QC otomatis hemat token dari diskusi proyek ini (T7).
+Rujukan lengkap dan hal-hal yang ditolak (bevel <1 cm, QC wajib screenshot, persona, pemasangan 94 skill) tercatat di `TEMUAN-blender-skills.md`, untuk dievaluasi di Tahap B langkah 5 (`KONTEKS.md` §7).
+
+---
+
+## Lampiran A: daftar istilah yang muncul
+
+| Istilah | Arti singkat |
+|---|---|
+| Prosedural | Bentuk dan gerak dibuat oleh kode, bukan file model |
+| Vertex | Titik di ruang 3D |
+| Face | Segitiga penyusun permukaan |
+| Mesh | Geometry + Material |
+| Material | Aturan pantulan cahaya pada permukaan |
+| Group | Wadah bagian, bisa jadi engsel |
+| Pivot | Titik putar sebuah bagian |
+| Rotation | Putaran (derajat/radian) pada sumbu x, y, z |
+| Joint | Bagian yang bisa digerakkan, dengan batas min/max |
+| Socket | Titik sambung untuk aset lain |
+| demo(t) | Fungsi gerak looping, t = 0..1 |
+| Bevel | Pembulatan tepi (standar proyek 1 cm) |
+| Lathe | Profil diputar mengelilingi sumbu |
+| Extrusion | Profil 2D ditarik menjadi 3D |
+| Tube | Pipa mengikuti kurva |
+| Loft | Beberapa irisan berbeda disambung menjadi permukaan |
+| Corrugated | Pelat bergelombang trapesium |
+| Station / lines plan | Irisan lambung di titik-titik sepanjang kapal / gambar garis bentuk kapal |
+| LOA, Beam, Depth, Draft, Cb | Panjang, lebar, tinggi lambung, sarat, koefisien kegemukan lambung |
+| LOD | Level of detail: versi detail dan ringan |
+| Draw call | Satu perintah gambar CPU → GPU per mesh per frame |
+| Merge | Menggabung geometri statis jadi satu mesh |
+| Instancing | Satu bentuk diulang banyak kali dalam satu draw call |
+| Normal map / bump map / displacement | Teknik detail permukaan berbasis tekstur |
+| WebGL / WebGPU | Antarmuka browser ke GPU (WebGPU penerusnya) |
+| Three.js | Library 3D di atas WebGL/WebGPU |
+| Clipping / interpenetration | Bagian saling tembus |
+| Kinematic first | Rancang gerak (engsel, batas) sebelum bentuk |
+| Swept volume | Ruang yang dilewati bagian saat bergerak |
+| Mate / constraint | Posisi bagian terikat ke permukaan bagian lain |
+| Single source of truth | Ukuran utama disimpan di satu tempat |
+| Interference check | Pemeriksaan tabrakan otomatis |
+| Definition of done | Daftar syarat aset dianggap selesai |
+| QC teknis / QC visual | Cek otomatis oleh skrip / penilaian mata oleh user |
+| show / pose | Fungsi bantu debug buatan sendiri di viewer (bukan istilah umum) |
+| Catenary | Bentuk alami tali/rantai yang menggantung, `y = a·cosh(x/a)` |
+| Sag | Lengkungan turun pada tali yang kendor |
+| Slack / tension | Kendor / tegang |
+| TubeGeometry | Tabung yang disapukan (sweep) mengikuti kurva |
+| layChain | Fungsi proyek di `fender.js`: mata rantai torus disusun di sepanjang kurva |
+| Tangen | Arah kurva di satu titik |
+| Verlet / mass-spring / PBD | Metode simulasi tali/kain dari titik + constraint |
+| Collider | Bentuk sederhana tak terlihat untuk cek tabrakan |
+| Raycast | Sinar untuk mencari permukaan (misal roda ke jalan) |
+| Rigid body | Benda padat yang dihitung physics engine |
+| Physics engine | Pustaka fisika penuh (Rapier, cannon-es, Ammo.js) |
+| Broad phase | Penyaringan awal: hanya benda berdekatan yang dicek |
+| DEM | Discrete Element Method: simulasi butiran sungguhan (berat, offline) |
+| Heightfield | Grid permukaan dengan tinggi per titik (tumpukan curah) |
+| Angle of repose | Sudut lereng maksimum curah sebelum longsor |
+| Scripted / simulated | Gerak ditentukan skenario / dihitung fisika |
+| Bake | Merekam hasil simulasi untuk diputar ulang |
+| Deterministik / seed | Waktu sama → hasil sama / angka awal acak yang tetap |
+| Render offline / headless | Render frame demi frame tanpa real-time / browser tanpa jendela |
+| FFmpeg / HyperFrames | Penyusun gambar jadi video / perender halaman HTML per frame |
+| Terminasi tali | Cara mengakhiri ujung tali/kawat agar bisa dikaitkan |
+| Eye splice | Mata tali dari ujung tali yang dianyam kembali ke badannya |
+| Thimble | Cincin logam tetes air di dalam mata tali, pelindung gesekan |
+| Ferrule / Flemish eye | Selongsong logam pres pada mata sling kawat |
+| Wedge socket | Terminasi kawat crane berbentuk baji |
+| Shackle | Segel/belenggu: logam U dengan pin ulir |
+| Chock | Lubang pengarah tali di tepi kapal |
+| Token input / output | Yang dibaca / yang ditulis model; riwayat obrolan ikut terbaca setiap giliran |
+| Cache | Bagian riwayat yang tersimpan sehingga dibaca ulang lebih murah |
+| Chamfer | Tepi atau sudut dipotong miring |
+| Fillet | Tepi atau pertemuan dibulatkan (yang dipakai `rbox` proyek) |
+| Junction (abrupt / chamfered / filleted) | Cara dua bentuk bertemu: menempel begitu saja / miring / melengkung |
+| Taper | Ukuran mengecil bertahap |
+| CSG / Boolean | Union, intersection, subtraction antarbentuk (misal melubangi) |
+| Vertex welding | Menyatukan titik berposisi sama agar permukaan mulus (`mergeVertices`) |
+| Surface continuity (G0/G1/G2) | Tingkat kemulusan sambungan permukaan: bersentuhan / searah / kelengkungan sama |
+| Batas bawah bevel | 1 cm minimum agar tepi terlihat dalam gaya toy |
+| Skala 1:1 dari foto | Ukuran pasti di foto dipakai sebagai penggaris untuk menaksir ukuran lain |
+| Tectonics / tectonic grammar | Setiap bagian punya penahan yang jelas / aturan cara bagian tersambung |
+| Support relationship | Catatan bagian mana yang menopang bagian lain |
+| Mounting / bracket / base plate | Pelat/baut ke dinding / siku penyangga / pelat kaki tiang |
+| Pile cap | Kepala tiang pancang di bawah deck |
+| Articulation / depth grammar | Penyusunan lapisan kedalaman / aturan maju-mundur setiap lapisan |
+| Opening, reveal, jamb, frame, glazing, mullion, sill | Lapisan bukaan: lubang, tebal dinding, sisi kusen, kusen, kaca, pembagi kaca, ambang bawah |
+| Coaming | Dinding tepi menonjol di sekeliling palka |
+| Ambient occlusion (AO) | Bayangan halus di sudut dan celah tertutup |
+| Topology | Cara titik dan segitiga saling tersambung |
+| Shader | Program GPU penghitung posisi titik dan warna piksel |
+| PBR: albedo / roughness / metalness | Material berbasis fisika: warna dasar / kasar-licin / logam atau bukan |
+| Silhouette | Garis luar bentuk, dibaca pertama dari jauh |
+| Transform | Posisi, rotasi, skala sebuah objek |
+| Playwright | Pengendali browser otomatis (skrip atau MCP) |
+| CodeGraph | Indeks kode: satu pertanyaan → potongan kode relevan + hubungan fungsi |
+| agy-fast | Plugin Antigravity penggabung langkah (klaim hemat belum teruji independen) |
+| Skip-permissions | Opsi mematikan konfirmasi izin; tidak disarankan |
+| Noise | Pola acak halus untuk tekstur, terrain, mask |
+| Tiling | Tekstur kecil diulang |
+| Albedo / roughness / normal map | Peta warna dasar / kasar-licin / arah permukaan |
+| Shader noise | Noise dihitung GPU per piksel, tanpa memori tekstur |
+| Z-fighting | Dua permukaan di bidang sama → berkedip |
+| polygonOffset | Geser kedalaman di mata GPU tanpa mengubah posisi |
+| near / far kamera | Batas dekat/jauh kamera; rentang terlalu lebar → flicker di jauh |
+| Logarithmic depth buffer | Cara menyimpan kedalaman agar teliti di jarak jauh |
+| Material berlapis | Dasar + detail + variasi + kotoran |
+| Mask | Peta hitam-putih penentu letak dan tebal lapisan |
+| Falloff / smoothstep | Pudar dari sumber / kurva pudar yang lembut |
+| Kit permukaan | Usulan fungsi pakai-ulang untuk permukaan lingkungan |
+| Bathymetry | Bentuk dasar laut |
+| fBm / octave | Noise bertumpuk / satu lapis tumpukan noise |
+| Flatten | Meratakan terrain di area bangunan |
+| Splat map | Mask pewarnaan terrain dari aturan tinggi dan kemiringan |
+| Foam | Busa di pertemuan air dengan darat/batu |
+| Chunk | Petak terrain untuk LOD |
+| Breakwater (rubble mound / caisson) | Pemecah ombak tumpukan batu / kotak beton tegak |
+| Armour layer / underlayer / core / toe | Lapisan pelindung / lapisan bawah / inti / kaki di dasar laut |
+| Crown wall | Dinding beton di puncak breakwater |
+| Tetrapod | Unit beton berkaki empat pengganti batu armour |
+| Surface sampling | Mengambil titik acak di permukaan mesh (`MeshSurfaceSampler`) |
+| Face winding (arah muka) | Urutan titik segitiga yang menentukan sisi depan; cermin skala negatif membaliknya |
+| Generator / PCG | Kode penghasil bentuk dari aturan + parameter + seed |
+| Poisson disk sampling | Titik acak dengan jarak minimum |
+| Relaxation | Mendorong objek yang tumpang-tindih agar menjauh |
+| Physics drop + bake | Menjatuhkan objek dengan fisika sekali lalu merekam hasilnya |
+| Exposed edge | Tepi yang terlihat; hanya tepi ini yang di-bevel |
+| Silinder parsial | `CylinderGeometry` dengan sudut < 360°; sisi potongnya terbuka |
+| Slop | Sebutan user untuk cacat-cacat kecil hasil kerja AI |
+| Lembar spesifikasi berlabel | Daftar bagian dengan asal 📷 gambar / 📐 standar / ❓ asumsi, dibuat sebelum kode |
+| Aturan anti-slop | Daftar cek lulus/gagal: melayang, tembus, arah muka, mesh tertutup, bevel, z-fighting, ukuran, asumsi |
+| Mesh tertutup (watertight) | Bentuk tanpa lubang atau sisi terbuka |
+| Flat / smooth shading | Cahaya per segitiga (bersegi) / dihaluskan antar-segitiga (bulat) |
+| Bow / stern / port / starboard | Haluan / buritan / kiri kapal / kanan kapal |
+| LNG Moss / membran | Tangki bola di atas dek / tangki prismatik di dalam lambung |
+| TSL | Three Shading Language: shader dalam JavaScript untuk WebGPU |
+| MeshPhysicalMaterial | Material PBR lanjutan (clearcoat, kaca) |
+| World / layout / zona | Tata letak pelabuhan / susunan dari data / area fungsi |
+| Data-driven layout | Tata letak ditulis sebagai data, bukan digambar di kode |
+| Graf jalan (node, ruas) | Jaringan jalan sebagai titik dan sambungan untuk mencari rute |
+| Socket bertipe | Socket yang hanya menerima pasangan yang cocok (twistlock, hopper, manifold, …) |
+| Model domain | Daftar tertulis zona, aset, tipe socket, dan hubungan "apa memakai apa" |
+| Flow / rantai langkah | Urutan langkah skenario yang memakai hubungan antar-aset |
+| Skill inti / skill domain | Aturan umum lintas industri / kamus benda per industri |
+| Mode tampilan edukasi | Bagian yang dijelaskan disorot, sisanya pudar |
+| GLSL / WGSL | Bahasa shader WebGL / WebGPU |
+| Performance budget | Anggaran performa tertulis (segitiga, mesh, bayangan, resolusi) |
+| Render saat perlu | Menggambar ulang hanya saat ada perubahan |
+| Profil proyek | File pengaturan bersama untuk semua skill |
+| Peta skill | Daftar skill beserta masukan dan keluarannya |
+| Pertanyaan kemungkinan | Langkah akhir skill: menanyakan relasi/kemungkinan yang belum terpikirkan |
+| Parameter / joint / turunan | Diatur sekali / berubah saat animasi / dihitung dari nilai lain |
+| Spike | Uji coba kecil untuk memverifikasi keputusan teknis |
+| Compute shader | Program GPU untuk perhitungan (misal partikel), bukan menggambar |
+| Katalog referensi / kartu REF | Daftar referensi yang sudah dicerna, agar tidak dibaca ulang |
+| 👤 pengalaman user | Label asal keempat |
+| Skill pencatat referensi (intake) | Mengubah masukan apa pun menjadi fakta berlabel di katalog |
+| Taksonomi | Kategori → jenis → tipe → model |
+| Datasheet | Lembar data pabrikan (ukuran, kapasitas, kecepatan) |
+| Kotak temuan / ID aturan / retro | Tempat temuan baru / kode aturan resmi / evaluasi setelah aset selesai |
+| Git | Riwayat versi; bisa membandingkan dan membatalkan perubahan |
+| Kartu aset | Ringkasan di kepala file kode aset |
+| Komponen / preset / parameter fitur | Bagian pakai-ulang / simpanan nilai parameter / bagian on-off |
+| Graf aset (knowledge graph) | Titik dan hubungan antar-aset, bagian, referensi, aturan |
+| Blast radius | Apa saja yang terdampak oleh satu perubahan |
+| ISO 6346 | Format kode container (4 huruf + 7 angka + digit cek) |
+| Bundel (bundle) | Menggabung dan mengecilkan kode untuk rilis web |
+
+---
+
+## Lampiran B: file yang dibuat
+
+| File | Isi |
+|---|---|
+| `index.html` | Halaman viewer + importmap Three.js & lil-gui |
+| `src/viewer.js` | Viewer: scene, cahaya, daftar aset, panel kontrol, demo, galeri |
+| `src/qc.js` | Alat QC: klik identifikasi bagian, salin untuk chat, sudut kamera |
+| `src/core/materials.js` | Palet material global |
+| `src/core/helpers.js` | Helper bentuk (BEVEL 1 cm, rbox, lathe, tube, extrude, nm, …) |
+| `src/core/asset.js` | Kelas Asset (joint, socket, demo) |
+| `src/core/anim.js` | Fungsi gerak untuk demo |
+| `src/assets/container.js` | Petikemas |
+| `src/assets/bollard.js` | Bollard + tali |
+| `src/assets/fender.js` | Fender kerucut |
+| `src/assets/quay.js` | Segmen dermaga |
+| `src/assets/breakwater.js` | Pemecah ombak (rubble mound) |
+| `serve.py` | Server lokal tanpa cache + live reload |
+| `.claude/launch.json` | Konfigurasi server lokal (port 5173) |
+| `HISTORI.md` | Dokumen ini (arsip lengkap; dibuka hanya saat perlu) |
+| `KONTEKS.md` | Ringkasan untuk agen AI: keputusan, status, langkah berikutnya |
+| `AGENTS.md` | Aturan kerja untuk agen AI mana pun (Claude Code, Antigravity, dll.) |

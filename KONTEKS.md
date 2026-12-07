@@ -1,0 +1,115 @@
+# KONTEKS PROYEK (ringkasan untuk agen AI)
+
+> Baca file ini di awal setiap sesi, bersama `AGENTS.md`.
+> `catatan`/arsip lengkap ada di `HISTORI.md` (±1.700 baris). **Jangan dibaca penuh**: buka bagian yang dirujuk saja (nomor bagian ditulis "§N").
+> Perbarui file ini setiap selesai satu langkah kerja. Terakhir diperbarui: 7 Desember 2026.
+
+---
+
+## 1. Proyek ini apa
+
+Simulator 3D industri maritim/pelabuhan dengan **Three.js murni prosedural**: semua bentuk dibuat dari kode, tanpa file model (.glb) dan tanpa tekstur dari luar. Hasil akhir: **video edukasi** (landscape utama) yang dirender dari skenario; web interaktif hanya untuk orang berhak akses.
+
+- **Gaya:** "toy tapi detail realistis". Skala **1 unit = 1 meter**. Bevel standar **1 cm** (`BEVEL = 0.01`) sebagai batas bawah agar tepi terlihat.
+- **Aset rig-ready:** setiap aset punya joint (bagian bergerak dengan batas min/max), socket (titik sambung), dan `demo(t)` (gerak looping, t = 0..1) untuk preview.
+- **Flow pertama yang disimulasikan:** **bongkar muat curah kering**. Pelabuhan **custom** (tidak meniru pelabuhan tertentu).
+- **Jangka panjang:** keahlian ini akan dijadikan **skill lintas industri** (militer, pabrik, gudang, sejarah) dan **lintas alat**; fokus sekarang tetap maritim. (§48)
+
+## 2. Tentang user
+
+- Awam 3D, sedang belajar; jelaskan dengan bahasa Indonesia sederhana.
+- **Peran 50:50:** user mengarahkan, menganalisis, menawarkan asumsi, dan melakukan QC visual. **User tidak mengubah kode.** Struktur dan kartu aset harus mudah dibaca tanpa membaca kode.
+- **Kerja hybrid:** rumah = PC Windows 11 (Ryzen 5 7600X, RTX 5060 Ti 16 GB, RAM 32 GB); kantor = Mac. Kode dan skrip harus jalan di keduanya.
+- Mengumpulkan istilah untuk skill nanti (glosarium di `HISTORI.md` Lampiran A).
+
+## 3. Keputusan yang sudah disetujui user
+
+| Keputusan | Rujukan |
+|---|---|
+| Bevel 1 cm, gaya toy-realistis, skala meter | §5–6 |
+| Fokus aset dulu, skenario belakangan; aset harus rig-ready | §3–4 |
+| ID di kode **bahasa Inggris** + label tampilan **bahasa Indonesia**; rilis memakai nama umum part di lapangan | §51, §53 |
+| Git + GitHub (repo privat) | §53 |
+| Merek/model asli boleh disebut sebagai referensi simulasi | §52 |
+| Preset = patokan referensi asli; generator variasi boleh, dalam batas yang pernah teramati (pakai seed) | §52 |
+| Label tampilan dan parameter boleh disimpan dari preview; ID kode tidak | §51 |
+| Label asal setiap fakta/bentuk/ukuran: 📷 gambar, 📐 standar/datasheet, 👤 pengalaman user, ❓ asumsi | §45, §50 |
+| Gaya low-poly **tidak** dipakai (hanya uji coba user di LLM lain) | §46 |
+
+## 4. Keputusan yang belum diambil / menunggu langkah
+
+- **Mesin render:** arah realistis **WebGPU + TSL** (partikel curah butuh compute shader, dunia besar, shader lingkungan). **Status sementara (uji coba Windows + RTX menyusul):** spike awal di Mac (Apple M3, Three.js 0.187 `WebGPURenderer`) **lulus fungsional** (5 aset + Galeri, headless PNG, fallback WebGL2 jalan 0 error/warning), tetapi **tabel performa tidak valid** (`gl.finish()` vs `onSubmittedWorkDone()` tidak sebanding, draw call tidak di-reset, angka "tanpa jeda" tidak ada di `out/spike/report.json`, 20 frame terlalu sedikit) dan demo 10k partikel hanya gerak sederhana/sinus, bukan simulasi curah. Uji ulang performa di **PC Windows + RTX** dengan skrip ukur yang diperbaiki dicatat sebagai **uji coba menyusul** (dilewati dulu agar proyek bisa lanjut ke Tahap B). **Viewer utama belum dimigrasikan.** Jangan menulis GLSL sendiri. (§49–50, §56)
+- Konvensi arah kapal (bow/stern/port/starboard terhadap sumbu) sebelum kapal pertama. (§46)
+- Standar bevel per material + pengecualian pelat tipis. (§31–32)
+- Default `dindingPuncak` pemecah ombak (kemungkinan mati, sesuai pengalaman user). (§43)
+
+## 5. Kondisi kode sekarang
+
+```
+index.html            viewer (importmap Three.js 0.160 WebGL, lil-gui, ikon Tabler, font Inter)
+serve.py              server lokal tanpa cache + live reload (python serve.py 5173)
+src/viewer.js         viewer QC: daftar aset, panel kontrol, demo, galeri, penanda pivot/socket
+src/qc.js             klik-identifikasi bagian, kode QC singkat, sudut kamera, tooltip
+src/ui.css            gaya UI (panel kanan menempel, bisa disembunyikan)
+src/core/             materials.js, helpers.js (BEVEL, rbox, lathe, tube, extrude, …), asset.js, anim.js
+src/assets/           container.js (C), bollard.js (B), fender.js (F), quay.js (D), breakwater.js (P)
+HISTORI.md            arsip lengkap obrolan belajar
+```
+
+**Kode QC:** user mengirim kode singkat hasil tombol salin, misalnya `C:pintuKanan › batangPengunci` atau `P:jalanPuncak`. Huruf depan = kode aset; sisanya = nama bagian (ID di kode). Kerjakan **hanya** yang disebut.
+
+## 6. Masalah yang diketahui (belum diperbaiki)
+
+| Aset / bagian | Masalah | Rujukan |
+|---|---|---|
+| Container: pintu | Pivot engsel di dalam tiang sudut; batang pengunci berputar ke arah salah; camKeeper melayang 6 cm; pintu menembus dinding samping dari ±220° | §17 |
+| Bollard: tali | `taliTambat` tidak tersambung ke `mataTali` (titik awal tali angka tetap); panjang tali tidak dijaga (Bezier) | §21, §28 |
+| Fender: rantai | `sag` tetap, belum catenary | §21 |
+| Pemecah ombak | Celah `jalanPuncak` ↔ `jalanKepala` (bevel beda, silinder setengah terbuka); asumsi jalan/dinding/kepala belum ditandai di kode | §43–44 |
+| `helpers.js` `extrude` | Bevel membesarkan bentuk 2 cm (bevel Three.js menambah ke luar). Belum dipakai aset, wajib diperbaiki sebelum dipakai | §31 |
+| Container: dinding | Dinding corrugated tanpa bevel (pengecualian belum tertulis) | §31 |
+| Viewer | Pose/fase/kamera belum diingat setelah reload; parameter dari preview belum bisa disimpan ke file | §51 |
+
+## 7. Urutan langkah berikutnya (disetujui sebagai rencana, tiap langkah tetap menunggu instruksi user)
+
+**Tahap A: fondasi kerja**
+1. ✅ Folder proyek + git + GitHub privat (`Simulator`).
+2. ⏭️ Uji coba WebGPU + TSL (spike) → fungsional lulus sementara di Mac; uji performa di **PC Windows + RTX** dengan skrip ukur yang diperbaiki dicatat sebagai **uji coba menyusul** (§56). Viewer utama tetap WebGL dulu.
+
+**Tahap B: struktur proyek** (§50–51)
+3. Susun ulang folder:
+   ```
+   profil/profil-proyek.md     gaya, skala, mesin, konvensi arah, anggaran performa
+   skills/inti/, skills/domain/maritim/
+   pengetahuan/                lingkup.md, domain/, model-domain.md, taksonomi.md
+   referensi/                  katalog.md (kartu REF), <aset>/
+   spek/<aset>.md              lembar spesifikasi berlabel
+   src/core, src/komponen, src/assets/<kategori>/<aset>/, src/dunia, src/adegan, src/viewer
+   tools/qc, tools/render
+   out/qc, out/render, out/web (hasil, bisa dibuat ulang)
+   catatan/                    HISTORI.md, keputusan.md, temuan.md
+   ```
+4. Rapikan kode: ID ke bahasa Inggris + label Indonesia; pecah file per aset (±300 baris, kartu aset di kepala file); komponen pakai ulang; preset; perbaiki `extrude`.
+5. Dokumen aturan: peta skill, aturan anti-slop ber-ID, katalog referensi, kotak temuan. Pola skill dan QC: lihat `TEMUAN-blender-skills.md` (T1–T7, status usulan). (§57)
+
+**Tahap C: curah kering**
+6. Riset domain curah kering (sumber berlabel) → `pengetahuan/domain/`.
+7. Model domain: zona dermaga curah, relasi, socket bertipe.
+8. Aset pertama lewat alur lengkap (referensi → spesifikasi → bangun → QC). Kandidat: hopper atau grab crane. Aset flow ini: kapal curah, grab crane / ship unloader, hopper, conveyor, truk curah, stockpile, jembatan timbang.
+
+**Skill** ditulis setelah satu aset curah kering melewati alur lengkap (aturan teruji, bukan teori).
+
+## 8. Prinsip inti yang sudah dipelajari (ringkas)
+
+- **Gerak digerakkan angka:** joint + waktu `t`; skenario hanya mengubah angka. Render video offline frame demi frame, harus deterministik (seed, tanpa `Date.now`). (§24, §26)
+- **Satu sumber kebenaran:** ukuran utama di satu tempat; yang lain dihitung darinya. (§18)
+- **Beban = segitiga + draw call:** LOD, merge, instancing; anggaran performa per aset. (§13, §49)
+- **Kinematic first:** rancang engsel dan batas gerak dulu, bentuk belakangan; uji pose min/tengah/maks. (§18)
+- **Mate/constraint + tectonics:** posisi dirujuk ke permukaan bagian lain; setiap bagian punya penopang yang terlihat (mounting, bracket, base plate). (§18, §33)
+- **Articulation:** bukaan berlapis (reveal, frame, sill); yang memang datar (cat, marka, kode) tetap datar. (§34)
+- **Bevel hanya di tepi terlihat;** bevel per material (baja kecil, besi cor sedang, karet besar). (§31–32, §44)
+- **Anti-tembus:** batas desain (gratis) → cek QC (gratis) → tabrakan terarah dengan collider sederhana (murah). Physics engine hanya untuk adegan "liar", hasilnya di-bake. Curah = partikel + heightfield + angle of repose. (§22–25)
+- **Generator:** aturan + parameter + seed. (§42)
+- **Alur anti-slop:** referensi → lembar spesifikasi berlabel → user periksa → bangun (asumsi ditandai) → cek otomatis + cek visual dari sudut foto. (§45)
+- **Parameter** hanya jika: varian nyata, terlihat beda di referensi, atau dibutuhkan skenario; selain itu konstanta. Joint = berubah saat animasi; turunan = dihitung. (§49)
+- **Hemat token:** sesi baru per aset/topik besar; perintah tegas; gabung revisi kecil; verifikasi lewat teks, bukan screenshot. Model kuat untuk mekanisme/aset kompleks, model ringan untuk catatan/merapikan. (§29)

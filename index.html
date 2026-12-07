@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PortSim — Asset Viewer</title>
+  <!-- UI saja: font Inter + ikon Tabler (tidak dipakai di dalam 3D) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" />
+  <link rel="stylesheet" href="./src/ui.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+        "lil-gui": "https://cdn.jsdelivr.net/npm/lil-gui@0.19.2/dist/lil-gui.esm.min.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="list" class="ui-panel"></div>
+  <!-- Penanda memuat: tampil saat halaman dibuka, disembunyikan viewer.js setelah frame pertama -->
+  <div id="loading" class="ui-panel"><i class="ti ti-loader-2"></i><span>Memuat…</span></div>
+  <script>
+    // Live reload: server memberi tahu jika ada file yang berubah.
+    (function () {
+      if (!window.EventSource) return;
+      const es = new EventSource('/__live');
+      es.addEventListener('reload', () => {
+        es.close();
+        const el = document.getElementById('loading');
+        el.querySelector('span').textContent = 'File berubah, memuat ulang…';
+        el.classList.remove('hide');
+        setTimeout(() => location.reload(), 250);
+      });
+    })();
+  </script>
+  <script type="module" src="./src/viewer.js"></script>
+</body>
+</html>

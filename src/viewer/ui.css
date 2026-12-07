@@ -51,6 +51,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe1ec; fon
 /* ---------- Daftar aset (kiri atas) ---------- */
 #list { position: fixed; top: var(--ui-gap); left: var(--ui-gap); z-index: 2; display: flex; flex-direction: column; gap: 2px; padding: 4px; }
 #list .ui-btn { justify-content: flex-start; width: 100%; }
+#listToggle { display: none; }
+#listItems { display: contents; }
 
 /* ---------- Info aset (di dalam panel kanan, di bawah judul Kontrol) ---------- */
 #info { padding: 8px 10px 9px; border-top: 1px solid var(--ui-border); font-size: 12px; line-height: 1.5; }
@@ -140,3 +142,92 @@ html body .lil-gui.root {
 .lil-gui .title .ti, .lil-gui .name .ti { font-size: 15px; vertical-align: -2px; margin-right: 4px; color: var(--ui-accent); }
 .lil-gui.root > .children > .lil-gui > .title { border-top: 1px solid var(--ui-border); }
 .lil-gui .controller.function button { border-radius: var(--widget-border-radius); }
+
+/* ---------- Perangkat sentuh: jangan tampilkan tooltip hover agar tidak macet ---------- */
+@media (hover: none), (pointer: coarse) {
+  #qcTip { display: none !important; }
+}
+
+/* ---------- Tata letak HP (<= 768px) ---------- */
+@media (max-width: 768px) {
+  :root {
+    --ui-gap: 8px;
+    --ui-btn: 34px;
+    --dock-w: min(280px, calc(100vw - 56px));
+  }
+
+  #list {
+    top: calc(var(--ui-gap) + env(safe-area-inset-top));
+    left: var(--ui-gap);
+    max-width: calc(100vw - 64px);
+    z-index: 4;
+  }
+  #listToggle {
+    display: inline-flex;
+    justify-content: space-between;
+    width: 100%;
+    box-sizing: border-box;
+    gap: 8px;
+  }
+  #listToggle .lbl {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #listItems {
+    display: none;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px solid var(--ui-border);
+    max-height: 60vh;
+    overflow-y: auto;
+  }
+  #list.open #listItems { display: flex; }
+
+  #dockToggle {
+    top: calc(var(--ui-gap) + env(safe-area-inset-top));
+    right: calc(var(--dock-w) + 6px);
+  }
+  #dockToggle.hidden { right: var(--ui-gap); }
+
+  html body .lil-gui.root {
+    z-index: 1001;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* Di HP panel Kontrol menimpa layar tanpa mendorong elemen tengah */
+  body.dock-open #pick,
+  body.dock-open #views,
+  body.dock-open #loading { left: 50%; }
+
+  #pick {
+    top: calc(var(--ui-gap) * 2 + var(--ui-btn) + 12px + env(safe-area-inset-top));
+    left: var(--ui-gap);
+    right: var(--ui-gap);
+    transform: none;
+    max-width: none;
+    width: auto;
+    justify-content: space-between;
+  }
+  body.dock-open #pick { left: var(--ui-gap); }
+  #pick .crumbs { flex: 1; min-width: 0; }
+
+  #views {
+    bottom: calc(var(--ui-gap) + env(safe-area-inset-bottom));
+    left: var(--ui-gap);
+    right: var(--ui-gap);
+    transform: none;
+    max-width: none;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  body.dock-open #views { left: var(--ui-gap); }
+  #views::-webkit-scrollbar { display: none; }
+  #views .help, #views .help-sep { display: none; }
+}

@@ -57,6 +57,7 @@ controls.enableDamping = true;
 controls.autoRotateSpeed = 0.6;
 
 // ---------- State ----------
+const isMobile = () => innerWidth <= 768;
 const state = {
   id: REGISTRY[0].id,
   mode: 'Satu aset',
@@ -64,7 +65,7 @@ const state = {
   speed: 1,
   phase: 0,
   autoRotate: false, // orbit otomatis mati secara default
-  dockHidden: false,
+  dockHidden: isMobile(),
   wireframe: false,
   pivots: false,
   sockets: false,
@@ -131,7 +132,7 @@ function sceneBox() {
 // ---------- Area terlihat (dikurangi panel kanan) ----------
 // Saat panel terbuka, titik tengah gambar digeser ke tengah area yang tidak tertutup panel.
 const dockWidth = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dock-w')) || 248;
-const panelPx = () => (state.dockHidden ? 0 : dockWidth());
+const panelPx = () => (state.dockHidden || isMobile() ? 0 : dockWidth());
 let viewShift = null; // pergeseran saat ini (dianimasikan mengikuti panel)
 
 function applyViewShift(px) {
@@ -266,32 +267,70 @@ function applyDisplay() {
 
 // ---------- Daftar aset ----------
 const list = document.getElementById('list');
+function syncListChevron() {
+  const chev = document.querySelector('#listToggle .chev');
+  if (chev) chev.className = `ti ti-${list.classList.contains('open') ? 'chevron-up' : 'chevron-down'} chev`;
+}
+document.addEventListener('pointerdown', (e) => {
+  if (!list.contains(e.target)) {
+    list.classList.remove('open');
+    syncListChevron();
+  }
+});
 function buildList() {
   list.innerHTML = '';
+  const activeDef = REGISTRY.find((d) => d.id === state.id);
+  const toggle = document.createElement('div');
+  toggle.id = 'listToggle';
+  toggle.className = 'ui-btn';
+  toggle.setAttribute('role', 'button');
+  toggle.tabIndex = 0;
+  const activeIcon = state.mode === 'Galeri' ? 'layout-grid' : (activeDef?.icon ?? 'cube');
+  const activeLabel = state.mode === 'Galeri' ? 'Galeri' : (activeDef?.label ?? state.id);
+  const chevIcon = list.classList.contains('open') ? 'chevron-up' : 'chevron-down';
+  toggle.innerHTML = `<span class="lbl">${ic(activeIcon)}<span>${activeLabel}</span></span><i class="ti ti-${chevIcon} chev"></i>`;
+  toggle.onclick = () => {
+    list.classList.toggle('open');
+    syncListChevron();
+  };
+  toggle.onkeydown = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      toggle.click();
+    }
+  };
+  list.appendChild(toggle);
+
+  const items = document.createElement('div');
+  items.id = 'listItems';
+  list.appendChild(items);
+
   for (const def of REGISTRY) {
     const b = document.createElement('button');
     b.innerHTML = `${ic(def.icon ?? 'cube')}<span>${def.label}</span>`;
     b.className = `ui-btn${state.mode === 'Satu aset' && state.id === def.id ? ' on' : ''}`;
     b.onclick = () => {
+      list.classList.remove('open');
       state.id = def.id;
       state.mode = 'Satu aset';
       state.phase = 0;
       buildList();
       build();
     };
-    list.appendChild(b);
+    items.appendChild(b);
   }
-  list.insertAdjacentHTML('beforeend', '<span class="ui-sep" style="height:1px;width:auto;margin:3px 4px"></span>');
+  items.insertAdjacentHTML('beforeend', '<span class="ui-sep" style="height:1px;width:auto;margin:3px 4px"></span>');
   const g = document.createElement('button');
   g.innerHTML = `${ic('layout-grid')}<span>Galeri</span>`;
   tipOn(g, 'galeri: semua aset berjajar');
   g.className = `ui-btn${state.mode === 'Galeri' ? ' on' : ''}`;
   g.onclick = () => {
+    list.classList.remove('open');
     state.mode = 'Galeri';
     buildList();
     build();
   };
-  list.appendChild(g);
+  items.appendChild(g);
 }
 
 // ---------- Panel kontrol ----------
@@ -386,6 +425,10 @@ dockBtn.className = 'ui-btn ui-panel';
 document.body.appendChild(dockBtn);
 dockBtn.onclick = () => {
   state.dockHidden = !state.dockHidden;
+  if (isMobile() && !state.dockHidden) {
+    list.classList.remove('open');
+    syncListChevron();
+  }
   applyDock();
 };
 function applyDock() {

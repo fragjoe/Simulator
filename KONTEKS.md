@@ -48,7 +48,7 @@ Simulator 3D industri maritim/pelabuhan dengan **Three.js murni prosedural**: se
 ```
 index.html                       viewer (importmap Three.js 0.160 WebGL, lil-gui, ikon Tabler, font Inter)
 serve.py                         server lokal tanpa cache + live reload (python serve.py 5173)
-src/viewer/                      viewer.js, qc.js, ui.css
+src/viewer/                      viewer.js, qc.js, ui.css (responsif HP + tooltip anti-macet)
 src/core/                        materials.js, helpers.js (BEVEL, rbox, lathe, tube, extrude terkompensasi, …), asset.js, anim.js, rng.js
 src/komponen/                    ladder.js, fasteners.js, sea.js
 src/dunia/, src/adegan/          kerangka folder (kosong, siap diisi)

@@ -29,15 +29,22 @@ export function tipOn(el, html) {
 }
 function setupTooltip() {
   const tip = document.getElementById('qcTip');
-  addEventListener('mousemove', (e) => {
+  const hideTip = () => (tip.style.display = 'none');
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return hideTip();
     const t = e.target.closest?.('[data-tip]');
-    if (!t) return (tip.style.display = 'none');
+    if (!t) return hideTip();
     tip.innerHTML = typeof t._tip === 'function' ? t._tip() : t._tip;
     tip.style.display = 'block';
     const w = tip.offsetWidth, h = tip.offsetHeight;
     tip.style.left = `${Math.min(e.clientX + 12, innerWidth - w - 8)}px`;
     tip.style.top = `${Math.min(e.clientY + 14, innerHeight - h - 8)}px`;
   });
+  addEventListener('pointerdown', hideTip);
+  addEventListener('wheel', hideTip, { passive: true });
+  addEventListener('touchstart', hideTip, { passive: true });
+  addEventListener('blur', hideTip);
+  document.documentElement.addEventListener('mouseleave', hideTip);
 }
 
 // ---------- Identifikasi ----------
@@ -293,7 +300,7 @@ function buildViews() {
     });
   }
   // Bantuan cara memakai mouse
-  el.insertAdjacentHTML('beforeend', '<span class="ui-sep"></span>');
+  el.insertAdjacentHTML('beforeend', '<span class="ui-sep help-sep"></span>');
   add(ic('help-circle'), 'seret: putar kamera\nscroll: zoom\nklik kanan + seret: geser\nklik bagian: identifikasi', () => {}, 'help');
 }
 
@@ -309,7 +316,8 @@ export function setupQc(c) {
     if (!down || down.b !== 0) return;
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
     down = null;
-    if (moved > 4) return; // itu seret kamera, bukan klik
+    const tol = e.pointerType === 'touch' ? 10 : 4;
+    if (moved > tol) return; // itu seret kamera, bukan klik
     select(pickAt(e.clientX, e.clientY));
   });
   addEventListener('keydown', (e) => {

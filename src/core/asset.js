@@ -32,10 +32,23 @@ export class Asset {
    *   Joint 'rot' otomatis punya satu pivot. Joint 'fn' yang memutar bagian wajib mengisinya;
    *   joint 'fn' tanpa titik engsel (air pasang, tegangan tali) dibiarkan kosong.
    */
-  addJoint(name, { obj = null, type = 'rot', axis = 'y', min = 0, max = 1, value = 0, unit, apply, pivots } = {}) {
+  addJoint(name, { label, obj = null, type = 'rot', axis = 'y', min = 0, max = 1, value = 0, unit, apply, pivots } = {}) {
     const base = obj ? obj.position[axis] : 0;
     const piv = pivots ?? (type === 'rot' && obj ? [{ obj, axis, sign: 1 }] : []);
-    const j = { name, obj, type, axis, min, max, value, base, apply, pivots: piv, unit: unit ?? (type === 'rot' ? '°' : type === 'pos' ? 'm' : '') };
+    const j = {
+      name,
+      label: label ?? name,
+      obj,
+      type,
+      axis,
+      min,
+      max,
+      value,
+      base,
+      apply,
+      pivots: piv,
+      unit: unit ?? (type === 'rot' ? '°' : type === 'pos' ? 'm' : ''),
+    };
     this.joints[name] = j;
     this.set(name, value);
     return j;
@@ -54,10 +67,11 @@ export class Asset {
     return this.joints[name]?.value;
   }
 
-  // Socket = Object3D kosong yang ditempel di bagian aset.
-  addSocket(name, parent, x = 0, y = 0, z = 0) {
+  // Socket = Object3D kosong yang ditempel di bagian aset (opsional: type untuk relasi domain).
+  addSocket(name, parent, x = 0, y = 0, z = 0, { type = null } = {}) {
     const s = new THREE.Object3D();
     s.name = `socket:${name}`;
+    s.userData.socketType = type;
     s.position.set(x, y, z);
     parent.add(s);
     this.sockets[name] = s;

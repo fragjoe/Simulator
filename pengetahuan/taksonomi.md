@@ -1,0 +1,73 @@
+# Taksonomi Aset: Terminal Curah Kering Biji-Bijian
+
+> Klasifikasi berjenjang **Kategori → Jenis → Tipe → Model Acuan (`📐`)**. Merek dan model pabrikan dicatat sebagai patokan proporsi, kapasitas, dan kecepatan nyata (*preset* referensi).
+
+---
+
+## 1. Daftar Kode Aset Satu Huruf
+
+| Kode | ID Aset (`src/assets/...`) | Label Indonesia | Status |
+|---|---|---|---|
+| `C` | `muatan/container` | Petikemas | Sudah ada (aset umum lama) |
+| `B` | `tambat/bollard` | Bollard + tali | Sudah ada |
+| `F` | `tambat/fender` | Fender kerucut | Sudah ada |
+| `D` | `infrastruktur/quay` | Segmen dermaga | Sudah ada |
+| `P` | `infrastruktur/breakwater` | Pemecah ombak | Sudah ada |
+| `K` | `kapal/bulk-carrier` | Kapal curah / Tongkang | Rencana Tahap C |
+| `G` | `alat/grab-crane` | Grab crane pelabuhan | Rencana Tahap C |
+| `H` | `alat/eco-hopper` | Eco-hopper anti-debu | Rencana Tahap C |
+| `U` | `alat/ship-unloader` | Ship unloader kontinu | Rencana Tahap C |
+| `L` | `alat/shiploader` | Shiploader dermaga | Rencana Tahap C |
+| `V` | `angkut/enclosed-conveyor` | Conveyor tertutup | Rencana Tahap C |
+| `E` | `angkut/bucket-elevator` | Bucket elevator | Rencana Tahap C |
+| `S` | `simpan/grain-silo` | Silo & gudang biji-bijian | Rencana Tahap C |
+| `T` | `kendaraan/bulk-truck` | Truk curah biji-bijian | Rencana Tahap C |
+| `W` | `infrastruktur/weighbridge` | Jembatan timbang truk | Rencana Tahap C |
+
+---
+
+## 2. Pohon Taksonomi & Model Acuan (`📐`)
+
+### A. Kategori `kapal` — Kapal Curah & Tongkang (`K`)
+
+| Jenis | Tipe / Kelas | Tutup Palka (*Hatch Cover*) [👤] | Ukuran & Kapasitas Acuan (`📐`) |
+|---|---|---|---|
+| **Tongkang (*Barge*)** | Tongkang sungai/pesisir | Penutup ponton / terpal geser [❓] | LOA `60–90 m`, lebar `10,7–16,5 m`, sarat `2,7–3,6 m`, *gearless* |
+| **Tongkang (*Barge*)** | Tongkang laut (*Seagoing*) | Penutup ponton baja [❓] | LOA `76–122 m`, lebar `22–30+ m`, sarat `4,5–6+ m`, *gearless* |
+| **Kapal Curah (*Bulk Carrier*)** | *Handysize* | Lipat depan-belakang (*folding*) [👤] | `10k–40k DWT`, LOA `130–180 m`, lebar `22–28 m`, sarat `8–11 m`, umumnya *geared* |
+| **Kapal Curah (*Bulk Carrier*)** | *Supramax / Ultramax* | Lipat depan-belakang (*folding*) [👤] | `50k–65k DWT`, LOA `190–200 m`, lebar `32–34 m`, sarat `12–13 m`, 4 crane (`30–40 t`) |
+| **Kapal Curah (*Bulk Carrier*)** | *Panamax / Kamsarmax* | Geser kiri-kanan (*side-rolling*) [👤] | `65k–90k DWT`, LOA `225–229 m`, lebar maks `32,32 m`, sarat `12–14,5 m`, *gearless* |
+
+### B. Kategori `alat` — Alat Bongkar & Muat Dermaga (`G`, `H`, `U`, `L`)
+
+| Kode | Jenis | Tipe | Model Acuan Pabrikan (`📐`) | Data Utama (`📐`) |
+|---|---|---|---|---|
+| `G` | **Grab Crane** | *Mobile Harbor Crane* (ban) + *clamshell grab* | **Liebherr LHM 420 / LHM 550** | Angkat maks `104–154 t`, boom `43–54 m`, curah `1.500–2.000 TPH` |
+| `H` | **Eco-Hopper** | Statis / Beroda ban / Di atas rel + *Flex-Flap* & *baghouse* | **Samson Eco Hopper (AUMUND)** | Tapak `6×6` s.d. `7,5×7,5 m`, tinggi `~18–22 m`, volume `30–100+ m³`, `300–1.500 TPH` |
+| `U` | **Ship Unloader** *(semua jenis [👤])* | **Pneumatis** (penyedot vakum udara) | **Vigan NIV / Tower** | `200–600 TPH`, jangkauan boom `17–28 m`, filter udara *jet-pulse* |
+| `U` | **Ship Unloader** *(semua jenis [👤])* | **Mekanis (*Marine Leg*)** — rantai/ember vertikal | **Bühler Portalino / Portalink** | *Portalino* s.d. `330 TPH` (tongkang/kecil); *Portalink* `300–1.300 TPH` (besar) |
+| `U` | **Ship Unloader** *(semua jenis [👤])* | **Mekanis Sekrup** (*Enclosed Screw*) | **Bruks Siwertell (Mobile / Rail)** | Mobile `100–500 TPH`; Rel `200–1.500+ TPH`, tertutup rapat nol debu |
+| `L` | **Shiploader** | Rel dermaga + boom *luffing/slewing* + *telescopic chute* | **Neuero SL500DNS / Rail Loader** | `500–3.000 TPH`, jangkauan boom `~24,5 m`, *Dust Loading Head* (DLH) |
+
+### C. Kategori `angkut` — Pemindah Horizontal & Vertikal Tertutup (`V`, `E`)
+
+| Kode | Jenis | Tipe | Spesifikasi Acuan (`📐`) |
+|---|---|---|---|
+| `V` | ***Conveyor* Tertutup** | Sabuk tertutup (*enclosed / air-cushion belt*) & rantai (*chain*) | `100–2.000+ TPH`, selubung tahan hujan & debu (`IP55/IP65`), panel pelepas ledakan |
+| `E` | ***Bucket Elevator*** | Menara angkat vertikal kecepatan rendah | Menjaga biji pecah `< 0,5%`, menghubungkan terowongan bawah ke galeri puncak silo |
+
+### D. Kategori `simpan` — Penyimpanan Biji-Bijian Tertutup (`S`)
+
+| Kode | Jenis | Tipe | Model Acuan Pabrikan (`📐`) | Data Utama (`📐`) |
+|---|---|---|---|---|
+| `S` | **Silo** | Dasar datar (*Flat-Bottom*) — baja galvanis bergelombang / beton | **GSI Commercial Silo (40-Series / EVO)** | Diameter s.d. `47,5 m`, kapasitas `10.000–50.000+ ton`, atap berusuk + kipas aerasi |
+| `S` | **Silo** | Dasar kerucut (*Hopper-Bottom*) | **GSI / CESCO Hopper Silo** | Perputaran cepat, pemisahan kualitas gandum/jagung secara gravitasi |
+| `S` | **Gudang Tertutup** | *Flat Storage Warehouse* (beratap rapat) | Umum terminal biji-bijian [❓] | Penyimpanan datar alternatif selain silo silinder |
+
+### E. Kategori `kendaraan` & `infrastruktur` — Truk Curah & Jembatan Timbang (`T`, `W`)
+
+| Kode | Jenis | Tipe | Spesifikasi Acuan (`📐`) |
+|---|---|---|---|
+| `T` | **Truk Curah** *(semua tipe [👤])* | **Truk bak curah berterpal** (*bulk tipper / dump truck*) | Pengisian terbuka dari *eco-hopper* lalu ditutup terpal saat jalan [❓] |
+| `T` | **Truk Curah** *(semua tipe [👤])* | **Truk tangki/hopper biji tertutup** (*grain hopper trailer*) | Pengisian lewat palka atas tertutup, bongkar lewat corong bawah [📐] |
+| `W` | **Jembatan Timbang** | *Above-ground / Pit-less* (dengan tanjakan *ramp*) | Panjang `18–24 m`, lebar `3,0–3,5 m`, kapasitas `80–120 t` (berat `150 t`), palang & lampu otomatis |

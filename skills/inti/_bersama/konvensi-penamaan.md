@@ -1,0 +1,39 @@
+# Konvensi Penamaan & Kode QC
+
+## 1. Bahasa di Kode vs Tampilan
+
+- **ID kode (nama mesh, parameter, joint, socket, nama fungsi):** wajib **bahasa Inggris** (`camelCase`, misalnya `rightDoor`, `lockRod`, `hingePivot`).
+  - *Catatan kondisi saat ini:* 5 aset awal (`container`, `bollard`, `fender`, `quay`, `breakwater`) masih memakai ID bahasa Indonesia dan akan dirapikan ke bahasa Inggris pada Langkah 4.
+- **Label tampilan (UI viewer & rilis):** **bahasa Indonesia sederhana**. Untuk versi rilis nanti, gunakan nama umum *part* yang dipakai di lapangan.
+- **Aturan simpan dari preview:** label tampilan dan nilai parameter boleh disimpan dari antarmuka preview; **ID kode tidak boleh diubah dari preview**.
+
+## 2. Kode Aset Satu Huruf
+
+Setiap aset yang didaftarkan di `REGISTRY` (`src/viewer/viewer.js`) memiliki kode satu huruf kapital:
+
+| Kode | Aset | Kategori folder |
+|---|---|---|
+| `C` | Container (*peti kemas*) | `muatan/container` |
+| `B` | Bollard (*tonggak tambat*) | `tambat/bollard` |
+| `F` | Fender (*bantalan dermaga*) | `tambat/fender` |
+| `D` | Quay (*dermaga*) | `infrastruktur/quay` |
+| `P` | Breakwater (*pemecah ombak*) | `infrastruktur/breakwater` |
+| `K` | Bulk Carrier / Barge (*kapal curah / tongkang*) | `kapal/bulk-carrier` |
+| `G` | Grab Crane (*derek capit*) | `alat/grab-crane` |
+| `H` | Eco-Hopper (*corong anti-debu*) | `alat/eco-hopper` |
+| `U` | Ship Unloader (*pembongkar kontinu*) | `alat/ship-unloader` |
+| `L` | Shiploader (*pemuat dermaga*) | `alat/shiploader` |
+| `V` | Enclosed Conveyor (*conveyor tertutup*) | `angkut/enclosed-conveyor` |
+| `E` | Bucket Elevator (*lift ember vertikal*) | `angkut/bucket-elevator` |
+| `S` | Grain Silo / Flat Storage (*silo & gudang*) | `simpan/grain-silo` |
+| `T` | Bulk Truck (*truk curah*) | `kendaraan/bulk-truck` |
+| `W` | Weighbridge (*jembatan timbang*) | `infrastruktur/weighbridge` |
+
+## 3. Penamaan Bagian (`mesh.name`) & Kode QC
+
+- Beri `mesh.name` yang jelas dan deskriptif pada setiap bagian penting, karena nama itulah yang disalin oleh tombol salin QC di viewer.
+- **Format kode QC dari user:**
+  - Singkat: `<KodeAset>:<namaBagian>` atau `<KodeAset>:<grup> › <namaBagian>`
+  - Dengan tingkat keparahan (T5): `<KodeAset>:<namaBagian> [Tingkat] <catatan singkat>`
+  - Contoh: `P:jalanPuncak [Minor] celah terlihat saat zoom` atau `C:pintuKanan › batangPengunci`
+- **Aturan eksekusi:** jika user mengirim kode QC, kerjakan **hanya bagian yang disebut** pada kode tersebut.

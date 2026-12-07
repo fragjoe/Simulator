@@ -1,7 +1,7 @@
 # TEMUAN: pola dari repo blender-skills
 
 > Sumber: https://github.com/arjun988/blender-skills (MIT, 94 skill Blender lewat Blender MCP). Dibaca 7 Desember 2026: README, `blender-director`, `qa-review`, `hard-surface`, `collision-proxy`, `references/reference-analysis-template.md`, `references/visual-match-checklist.md`.
-> Status: **usulan**. Belum disetujui untuk diterapkan. Diterapkan di Tahap B langkah 5 (dokumen aturan + peta skill), lihat `KONTEKS.md` §7.
+> Status: **T1–T5 disetujui & diterapkan** pada Tahap B langkah 5 (8 Desember 2026). **T6 & T7 ditunda** sampai skill stabil atau skrip QC otomatis benar-benar dibutuhkan. Diterapkan ke dokumen fondasi di `skills/inti/_bersama/`, `referensi/katalog.md`, dan `spek/TEMPLAT-SPEK.md`.
 > Yang diambil hanya **pola/format**. Kodenya tidak dipakai (Blender, bukan Three.js). Semua angka dari repo itu tidak menyebut sumber → ❓.
 > Terkait: HISTORI §45 (alur anti-slop), §49–50 (peta skill, katalog referensi), §31–32 (bevel), §22–25 (collider).
 

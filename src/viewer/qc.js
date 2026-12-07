@@ -126,6 +126,8 @@ function describe(obj) {
   };
 }
 
+const labelOf = (def, name) => def.labels?.[name] ?? name;
+
 // Detail untuk tooltip, tersusun ke bawah.
 function tipHtml(d) {
   const f = (n) => n.toFixed(2);
@@ -134,6 +136,7 @@ function tipHtml(d) {
     ? `${sw(d.colors[0])}${d.colors[0]}`
     : `${d.colors.slice(0, 8).map(sw).join('')} ${d.colors.length} warna`;
   return [
+    `<span class="dim">ID: ${d.path || d.def.id}</span>`,
     `dari (${d.idx}/${d.total})${d.parts > 1 ? ` · ${d.parts} bagian` : ''}`,
     `P ${f(d.size.x)} × L ${f(d.size.z)} × T ${f(d.size.y)} m`,
     `x ${f(d.local.x)}  y ${f(d.local.y)}  z ${f(d.local.z)}`,
@@ -165,7 +168,7 @@ function select(obj) {
     if (i) crumbs.insertAdjacentHTML('beforeend', '<span class="sep">›</span>');
     const c = document.createElement('span');
     c.className = `crumb${o === obj ? ' on' : ''}`;
-    c.textContent = i === 0 ? `${d.def.id}.js` : o.name;
+    c.textContent = i === 0 ? `${d.def.label} (${d.def.code ?? d.def.id})` : labelOf(d.def, o.name);
     c.onclick = () => select(o);
     crumbs.appendChild(c);
   });

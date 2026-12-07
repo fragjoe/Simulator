@@ -10,8 +10,9 @@ import bollard from '../assets/tambat/bollard/index.js';
 import fender from '../assets/tambat/fender/index.js';
 import quay from '../assets/infrastruktur/quay/index.js';
 import breakwater from '../assets/infrastruktur/breakwater/index.js';
+import ecoHopper from '../assets/alat/eco-hopper/index.js';
 
-const REGISTRY = [container, bollard, fender, quay, breakwater];
+const REGISTRY = [container, bollard, fender, quay, breakwater, ecoHopper];
 
 // ---------- Renderer, scene, cahaya ----------
 const app = document.getElementById('app');
@@ -97,7 +98,7 @@ function build({ reframe = true } = {}) {
     const defs = REGISTRY.filter((d) => !['quay', 'breakwater'].includes(d.id));
     for (const def of defs) {
       // Di galeri, konteks besar (kapal, laut) dimatikan supaya semua aset berdiri di lantai yang sama.
-      const extra = def.id === 'bollard' ? { tali: false } : {};
+      const extra = def.id === 'bollard' ? { showRope: false } : {};
       const asset = def.create({ ...paramsById[def.id], ...extra });
       const box = new THREE.Box3().setFromObject(asset.root);
       const w = box.max.x - box.min.x;
@@ -328,11 +329,25 @@ function buildGui() {
     const { def, asset } = actives[0];
     const p = paramsById[def.id];
     const fp = tf(gui.addFolder(''), 'settings', 'Parameter', 'parameter aset');
+    if (def.presets && Object.keys(def.presets).length) {
+      const presetNames = Object.keys(def.presets);
+      const matched = presetNames.find((name) =>
+        Object.entries(def.presets[name]).every(([pk, pv]) => p[pk] === pv)
+      );
+      const presetState = { preset: matched ?? 'Kustom' };
+      const pc = fp.add(presetState, 'preset', ['Kustom', ...presetNames]).name('Preset');
+      pc.onChange((name) => {
+        if (name === 'Kustom' || !def.presets[name]) return;
+        Object.assign(p, def.presets[name]);
+        build({ reframe: false });
+      });
+    }
     for (const [k, spec] of Object.entries(def.params)) {
       let c;
       if (spec.options) c = fp.add(p, k, spec.options);
       else if (typeof spec.value === 'number') c = fp.add(p, k, spec.min, spec.max, spec.step);
       else c = fp.add(p, k);
+      c.name(spec.label ?? k);
       c.onFinishChange(() => build({ reframe: false }));
     }
 
@@ -343,7 +358,7 @@ function buildGui() {
         const step = j.max - j.min > 10 ? 1 : 0.01;
         fj.add(j, 'value', j.min, j.max, step)
           .decimals(step < 1 ? 2 : 0)
-          .name(`${j.name}${j.unit ? ` (${j.unit})` : ''}`)
+          .name(`${j.label ?? j.name}${j.unit ? ` (${j.unit})` : ''}`)
           .listen()
           .onChange((v) => {
             state.play = false;
@@ -489,6 +504,16 @@ window.__viewer = {
     Object.assign(paramsById[id], params);
     buildList();
     build();
+  },
+  applyPreset(id, presetName) {
+    const def = REGISTRY.find((d) => d.id === id);
+    if (!def?.presets?.[presetName]) return false;
+    state.mode = 'Satu aset';
+    state.id = id;
+    Object.assign(paramsById[id], def.presets[presetName]);
+    buildList();
+    build();
+    return true;
   },
   // Pose + kamera tertentu, lalu render satu frame (tanpa menunggu loop)
   pose(phase, cam, target) {

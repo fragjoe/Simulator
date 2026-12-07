@@ -1633,6 +1633,77 @@ Rujukan lengkap dan hal-hal yang ditolak (bevel <1 cm, QC wajib screenshot, pers
 
 ---
 
+## 58. Dokumen aturan, peta skill, dan penerapan T1–T5 (Tahap B langkah 5)
+
+Atas persetujuan user, **T1–T5** dari `TEMUAN-blender-skills.md` resmi diterapkan ke dokumen fondasi proyek, sedangkan **T6** (banyak alat) dan **T7** (skrip QC otomatis) ditunda sampai dibutuhkan. Semua angka asumsi diberi label `❓` (termasuk patokan awal T4 minimal 80% kategori Match/Close dan target maks 3 putaran, yang tetap fleksibel mengikuti putusan user).
+
+Dokumen fondasi yang dibuat:
+- `profil/profil-proyek.md` — gaya, skala meter, konvensi bahasa, mesin render, keputusan tertunda.
+- `skills/inti/_bersama/` — `peta-skill.md` (Pengarah T1 + peta 0–9 + format T2 + pertanyaan kemungkinan), `label-asal.md`, `aturan-anti-slop.md` (aturan ber-ID `R-*`), `konvensi-penamaan.md`, `anggaran-performa.md`, dan `daftar-cek-qc.md` (cek teks + visual T4 + tingkat keparahan & putusan T5).
+- `referensi/katalog.md` — kartu `REF-0xx` dengan kolom T3 + label asal.
+- `spek/TEMPLAT-SPEK.md` — templat lembar spesifikasi aset berlabel sebelum coding.
+- `catatan/temuan.md` — kotak temuan untuk mencatat pelajaran baru sebelum dipromosikan menjadi aturan ber-ID.
+
+---
+
+## 59. Lingkup & riset domain curah kering biji-bijian (Tahap C langkah 6)
+
+User menetapkan arah **Tahap C** ke terminal curah kering **biji-bijian / pangan** (gandum & jagung) dengan penonton utama **umum & pemula**, mendukung **bongkar dan muat sekaligus**, mencakup semua kelas kapal (tongkang hingga Panamax), menggunakan **grab crane + eco-hopper sekaligus ship unloader**, serta menyertakan **skenario hujan** (tutup palka).
+
+Riset standar teknik (`📐` ASABE, USDA, spesifikasi alat pelabuhan) dan keputusan ruang lingkup dicatat ke:
+- `pengetahuan/lingkup.md` — tujuan video edukasi, target pemula, cakupan bongkar-muat & hujan, glosarium sederhana.
+- `pengetahuan/domain/curah-kering.md` — sifat fisik gandum/jagung (densitas curah, *angle of repose*, risiko kelembapan & ledakan debu), alur alat tertutup (*eco-hopper*, *ship unloader*, *conveyor* tertutup, truk + jembatan timbang, *bucket elevator*, silo, *shiploader*), dimensi kelas kapal, dan skenario khusus.
+
+---
+
+## 60. Perapian kode, perbaikan extrude, komponen pakai ulang, dan preset (Tahap B langkah 4)
+
+User meminta menyelesaikan Tahap B Langkah 4 dulu sebelum lanjut ke Model Domain (Langkah 7), sekaligus menyetujui **konvensi arah kapal** (`+X` haluan, `-X` buritan, `-Z` kiri/menempel dermaga, `+Z` kanan/laut, `+Y` atas — selaras dengan `quay`).
+
+Perubahan yang diterapkan:
+- **Perbaikan `extrude()` (`src/core/helpers.js`):** kompensasi bevel ke dalam dengan *polygon inset* di bidang XY (termasuk *outset* pada lubang) dan pengurangan `innerDepth` + `translate(0, 0, b)` di sumbu Z, sehingga ukuran akhir tidak lagi membesar 2 cm.
+- **Generator acak & komponen pakai ulang:** `src/core/rng.js` (`createRng` mulberry32), `src/komponen/ladder.js`, `src/komponen/fasteners.js`, dan `src/komponen/sea.js`.
+- **Viewer, QC, & Asset (`asset.js`, `viewer.js`, `qc.js`, `tools/spike/webgpu.js`):** dukungan `label` bahasa Indonesia untuk parameter, joint, dan breadcrumb QC sementara ID kode & kode QC yang disalin tetap bahasa Inggris; dukungan dropdown **Preset** per aset; persiapan `type` pada `addSocket`.
+- **5 aset lama dirapikan:** diberi Kartu Aset di kepala file, ID Inggris + peta `labels` Indonesia + `presets`, serta `container` dipecah (`doors.js`) dan `breakwater` dipecah (`armour.js`).
+
+---
+
+## 61. Model domain, socket bertipe, dan taksonomi curah kering (Tahap C langkah 7)
+
+Disusun peta tata letak terminal biji-bijian dan klasifikasi lengkap seluruh aset Tahap C berdasarkan keputusan user (`👤` semua tipe *ship unloader*, semua tipe truk curah, kedua tipe tutup palka sesuai kelas kapal, konvensi arah kapal) serta datasheet pabrikan (`📐` Liebherr LHM, Samson Eco Hopper, Vigan NIV, Bühler Portalino/Portalink, Bruks Siwertell, Neuero Shiploader, GSI Grain Silo):
+- `pengetahuan/model-domain.md` — 4 zona terminal dari laut (`+Z`) ke darat (`-Z`), tabel *socket* bertipe (0 *socket* yatim), dan peta alur serah terima untuk mode Bongkar, Muat, dan Hujan.
+- `pengetahuan/taksonomi.md` — pohon Kategori → Jenis → Tipe → Model Acuan (`📐`) serta kode aset 1 huruf baru (`K, G, H, U, L, V, E, S, T, W`) yang juga dicatat di `skills/inti/_bersama/konvensi-penamaan.md`.
+
+---
+
+## 62. Aset pertama curah kering: `H` Eco-Hopper (Tahap C langkah 8 — bangun & QC teknis)
+
+Aset **`H` Eco-Hopper anti-debu** (`src/assets/alat/eco-hopper/`) selesai melewati alur lengkap anti-slop (referensi internet `REF-001` & `REF-002` acuan SAMSON Eco Hopper EH 6 / 7.5 / 9 → spek `spek/eco-hopper.md` disetujui user → bangun modular `index.js`, `undercarriage.js`, `mechanisms.js` → QC teks otomatis `tools/qc/qc-eco-hopper.mjs`).
+
+Pelajaran penting yang langsung tertangkap oleh skrip QC teknis sebelum masuk ke QC visual user:
+1. **Anggaran *draw call* (`R-PERF-01`):** rakitan awal menghasilkan `247` mesh (melebihi batas `≤ 100` mesh kelas sedang). Dengan menambahkan `mergeStaticByMaterial()` (penggabungan geometri statis bermaterial sama di dalam grup) dan `InstancedMesh` untuk kisi benturan, tiang pagar, serta anak tangga, jumlah mesh turun ke **`68–92` mesh** (`27k–32k` segitiga / batas `50k`) tanpa mengurangi detail maupun klik QC per bagian.
+2. **Tembus 5 mm pada sirip *Flex-Flap* (`R-KIN-01`):** pengecekan koordinat pose `55°` mendeteksi ujung sirip terluar turun di bawah leher atas kerucut dan menyentuh dinding miring 5 mm. Dinaikkan `+22 cm` ke seksi tegak sehingga margin aman `+10,4 cm` (Y) dan `+9,2 cm` (Z).
+3. **Cek ruang bebas setelah *merge* (`R-COLL-01`):** setelah balok kiri-kanan portal digabung menjadi satu mesh, AABB (*bounding box*) gabungannya melintasi kolong kosong di tengah. Pengecekan koridor truk wajib menggunakan uji irisan **segitiga aktual** (`Box3.intersectsTriangle`), bukan AABB kasar.
+4. **Ergonomi tangga & kabin:** batas kotak kabin dan bordes tangga dicek otomatis (`0` tumpang tindih; bordes menempel tepat di sisi `+X` pintu kabin).
+
+Menunggu QC visual user di viewer (`http://localhost:5173`) sebelum penetapan status `LULUS` dan penulisan skill teruji.
+
+---
+
+## 63. Audit QC mendalam berbasis Playwright & Revisi 2 `H` Eco-Hopper
+
+User meminta QC ulang memakai **Playwright** untuk mencari bagian yang saling tembus dan belum sesuai referensi. Playwright (`playwright` devDependency, menggunakan Chrome lokal) dipasang dan skrip audit *pairwise* mendalam berhasil mengungkap 6 cacat nyata yang sebelumnya terlewat oleh QC ringkas:
+1. Ban karet (`36 cm`) dan roda rel (`25 cm`) menembus balok bogie padat → diganti **4 bogie ban kembar di sudut** + garpu samping terbuka dan bogie rel berlubang bawah (`undercarriageH = 1,25 m`, `0` tembus).
+2. 3 kotak filter *baghouse* menembus lantai platform & menyisakan jalan hanya `28 cm` → platform dipindah mengelilingi **di luar** 3 kotak filter (lebar jalan bersih `0,95 m`), ditambah kotak kipas hisap (*extractor fan*) & saluran udara (`REF-001`).
+3. Daun katup *clamshell* menembus pangkal belalai teleskopik (`20,7 cm`) → dipisah bertingkat bersih (`+12,5 cm` di atas pangkal belalai).
+4. Kabel winch melayang `26 cm` dari motor winch → diberi puli pengarah dan diluruskan di `x = ±0,62 m` sejajar telinga kait (`0` melayang, `0` tembus).
+5. Tangga tingkat 2 memotong lantai platform & pagar tertutup rapat → dibuat bukaan pintu pagar resmi sisi `-Z` dengan pelat pendaratan luar.
+6. Kabin operator keluar `79 cm` melewati kolom pada `EH 6` → posisi `X` dihitung relatif dari `halfSpan`, plus disempurnakan dengan **kaca depan miring ke bawah**, **balok V-terbalik *Flex-Flap*** (`extrude`), dan **rusuk vertikal tudung angin** (`REF-001`), serta `<link rel="icon" href="data:," />` di `index.html` untuk menghilangkan `404` *favicon*.
+
+Seluruh cek *pairwise* digabungkan permanen ke `tools/qc/qc-playwright.mjs` dan **lulus 100%** (exit code `0`, `0` error, 11 cek × 6 konfigurasi semuanya `true`, `67–91` mesh, `31,4k–36,2k` segitiga). Pelajaran utama: skrip QC wajib menyertakan uji tabrakan *pairwise* antar-komponen berdekatan, bukan hanya batas luar dan ruang kolong.
+
+---
+
 ## Lampiran A: daftar istilah yang muncul
 
 | Istilah | Arti singkat |

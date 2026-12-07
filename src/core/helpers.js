@@ -38,16 +38,113 @@ export function tube(curve, radius, mat, tubular = 48, radial = 8) {
   return finish(new THREE.Mesh(new THREE.TubeGeometry(curve, tubular, radius, radial, false), mat));
 }
 
-// Extrude: bentuk 2D (THREE.Shape) ditarik sejauh depth sepanjang +Z.
+function cleanLoop(rawPts) {
+  const pts = [];
+  for (const p of rawPts) {
+    const prev = pts[pts.length - 1];
+    if (!prev || prev.distanceToSquared(p) > 1e-10) pts.push(p.clone());
+  }
+  if (pts.length > 1 && pts[0].distanceToSquared(pts[pts.length - 1]) < 1e-10) pts.pop();
+  return pts;
+}
+
+function signedArea(pts) {
+  let a = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    const q = pts[(i + 1) % pts.length];
+    a += p.x * q.y - q.x * p.y;
+  }
+  return a * 0.5;
+}
+
+// Geser poligon 2D ke dalam sejauh dist (>0 menyusutkan kontur luar, <0 memperbesar lubang).
+function offsetPolygon(rawPts, dist) {
+  const pts = cleanLoop(rawPts);
+  const n = pts.length;
+  if (n < 3) return null;
+  const origArea = signedArea(pts);
+  if (Math.abs(origArea) < 1e-8) return null;
+  const sign = origArea > 0 ? 1 : -1;
+
+  const normals = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % n];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    // Normal ke arah dalam poligon
+    normals.push(new THREE.Vector2((-sign * dy) / len, (sign * dx) / len));
+  }
+
+  const out = [];
+  const maxMiter = Math.abs(dist) * 3;
+  for (let i = 0; i < n; i++) {
+    const n1 = normals[(i - 1 + n) % n];
+    const n2 = normals[i];
+    const denom = 1 + n1.dot(n2);
+    const bx = n1.x + n2.x;
+    const by = n1.y + n2.y;
+    const blen = Math.hypot(bx, by);
+    let ox, oy;
+    if (denom > 1e-4 && blen > 1e-6) {
+      const k = dist / denom;
+      ox = bx * k;
+      oy = by * k;
+      const mag = Math.hypot(ox, oy);
+      if (mag > maxMiter) {
+        ox *= maxMiter / mag;
+        oy *= maxMiter / mag;
+      }
+    } else {
+      ox = n2.x * dist;
+      oy = n2.y * dist;
+    }
+    out.push(new THREE.Vector2(pts[i].x + ox, pts[i].y + oy));
+  }
+
+  const newArea = signedArea(out);
+  if (Math.sign(newArea) !== Math.sign(origArea) || Math.abs(newArea) < 1e-6) return null;
+  return out;
+}
+
+// Extrude: bentuk 2D (THREE.Shape) ditarik sejauh depth sepanjang +Z (rentang [0, depth]).
+// Bevel dikompensasi ke dalam (inset XY + kurangi innerDepth) agar dimensi akhir tidak membesar.
 export function extrude(shape, depth, mat, { bevel = BEVEL, curveSegments = 8 } = {}) {
-  const g = new THREE.ExtrudeGeometry(shape, {
-    depth,
+  let b = bevel > 0 ? Math.min(bevel, depth / 2 - 1e-4) : 0;
+  let targetShape = shape;
+
+  if (b > 0) {
+    const outer = offsetPolygon(shape.getPoints(curveSegments), b);
+    if (outer) {
+      const s = new THREE.Shape(outer);
+      let holesOk = true;
+      for (const h of shape.holes || []) {
+        const holePts = offsetPolygon(h.getPoints(curveSegments), -b);
+        if (!holePts) {
+          holesOk = false;
+          break;
+        }
+        s.holes.push(new THREE.Path(holePts));
+      }
+      if (holesOk) targetShape = s;
+      else b = 0;
+    } else {
+      b = 0;
+    }
+  }
+
+  const innerDepth = Math.max(1e-4, depth - 2 * b);
+  const g = new THREE.ExtrudeGeometry(targetShape, {
+    depth: innerDepth,
     curveSegments,
-    bevelEnabled: bevel > 0,
-    bevelThickness: bevel,
-    bevelSize: bevel,
+    bevelEnabled: b > 0,
+    bevelThickness: b,
+    bevelSize: b,
     bevelSegments: 2,
   });
+  if (b > 0) g.translate(0, 0, b);
   return finish(new THREE.Mesh(g, mat));
 }
 
@@ -103,19 +200,7 @@ export function decal(w, h, texture, { transparent = true } = {}) {
   return mesh;
 }
 
-// Tangga monyet (rung ladder) vertikal. Lebar w, tinggi h, menghadap +Z.
-export function ladder(w, h, mat, spacing = 0.3) {
-  const g = new THREE.Group();
-  for (const sx of [-1, 1]) g.add(at(cyl(0.018, 0.018, h, mat, 10), (sx * w) / 2, h / 2, 0));
-  for (let y = spacing; y < h - 0.05; y += spacing) {
-    const r = cyl(0.014, 0.014, w, mat, 8);
-    r.rotation.z = Math.PI / 2;
-    g.add(at(r, 0, y, 0));
-  }
-  return g;
-}
-
-// Beri nama bagian (muncul di viewer saat bagian diklik). nm('rusukAtap', mesh) → mesh
+// Beri nama bagian (muncul di viewer saat bagian diklik). nm('roofRib', mesh) → mesh
 export function nm(name, obj) {
   obj.name = name;
   return obj;

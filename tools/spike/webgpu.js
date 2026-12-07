@@ -297,7 +297,7 @@ function build({ reframe = true } = {}) {
     let x = 0;
     const defs = REGISTRY.filter((d) => !['quay', 'breakwater'].includes(d.id));
     for (const def of defs) {
-      const extra = def.id === 'bollard' ? { tali: false } : {};
+      const extra = def.id === 'bollard' ? { showRope: false } : {};
       const asset = def.create({ ...paramsById[def.id], ...extra });
       const box = new THREE.Box3().setFromObject(asset.root);
       const w = box.max.x - box.min.x;

@@ -2,7 +2,7 @@
 
 > Baca file ini di awal setiap sesi, bersama `AGENTS.md`.
 > `catatan`/arsip lengkap ada di `catatan/HISTORI.md` (±1.800 baris). **Jangan dibaca penuh**: buka bagian yang dirujuk saja (nomor bagian ditulis "§N").
-> Perbarui file ini setiap selesai satu langkah kerja. Terakhir diperbarui: 7 Desember 2026.
+> Perbarui file ini setiap selesai satu langkah kerja. Terakhir diperbarui: 8 Desember 2026.
 
 ---
 
@@ -12,7 +12,7 @@ Simulator 3D industri maritim/pelabuhan dengan **Three.js murni prosedural**: se
 
 - **Gaya:** "toy tapi detail realistis". Skala **1 unit = 1 meter**. Bevel standar **1 cm** (`BEVEL = 0.01`) sebagai batas bawah agar tepi terlihat.
 - **Aset rig-ready:** setiap aset punya joint (bagian bergerak dengan batas min/max), socket (titik sambung), dan `demo(t)` (gerak looping, t = 0..1) untuk preview.
-- **Flow pertama yang disimulasikan:** **bongkar muat curah kering**. Pelabuhan **custom** (tidak meniru pelabuhan tertentu).
+- **Flow pertama yang disimulasikan:** **bongkar muat curah kering biji-bijian (gandum & jagung)**, mencakup arah bongkar dan muat untuk semua kelas kapal (tongkang, Handysize, Supramax, hingga Panamax) serta skenario hujan. Pelabuhan **custom** (tidak meniru pelabuhan tertentu).
 - **Jangka panjang:** keahlian ini akan dijadikan **skill lintas industri** (militer, pabrik, gudang, sejarah) dan **lintas alat**; fokus sekarang tetap maritim. (§48)
 
 ## 2. Tentang user
@@ -29,17 +29,17 @@ Simulator 3D industri maritim/pelabuhan dengan **Three.js murni prosedural**: se
 | Bevel 1 cm, gaya toy-realistis, skala meter | §5–6 |
 | Fokus aset dulu, skenario belakangan; aset harus rig-ready | §3–4 |
 | ID di kode **bahasa Inggris** + label tampilan **bahasa Indonesia**; rilis memakai nama umum part di lapangan | §51, §53 |
-| Git + GitHub (repo privat) | §53 |
+| Git + GitHub (repo publik + GitHub Pages untuk preview online `https://fragjoe.github.io/Simulator/`) | §53, §63 |
 | Merek/model asli boleh disebut sebagai referensi simulasi | §52 |
 | Preset = patokan referensi asli; generator variasi boleh, dalam batas yang pernah teramati (pakai seed) | §52 |
 | Label tampilan dan parameter boleh disimpan dari preview; ID kode tidak | §51 |
 | Label asal setiap fakta/bentuk/ukuran: 📷 gambar, 📐 standar/datasheet, 👤 pengalaman user, ❓ asumsi | §45, §50 |
 | Gaya low-poly **tidak** dipakai (hanya uji coba user di LLM lain) | §46 |
+| Konvensi arah kapal: `+X` haluan, `-X` buritan, `-Z` kiri (dermaga), `+Z` kanan (laut), `+Y` atas | §60 |
 
 ## 4. Keputusan yang belum diambil / menunggu langkah
 
 - **Mesin render:** arah realistis **WebGPU + TSL** (partikel curah butuh compute shader, dunia besar, shader lingkungan). **Status sementara (uji coba Windows + RTX menyusul):** spike awal di Mac (Apple M3, Three.js 0.187 `WebGPURenderer`) **lulus fungsional** (5 aset + Galeri, headless PNG, fallback WebGL2 jalan 0 error/warning), tetapi **tabel performa tidak valid** (`gl.finish()` vs `onSubmittedWorkDone()` tidak sebanding, draw call tidak di-reset, angka "tanpa jeda" tidak ada di `out/spike/report.json`, 20 frame terlalu sedikit) dan demo 10k partikel hanya gerak sederhana/sinus, bukan simulasi curah. Uji ulang performa di **PC Windows + RTX** dengan skrip ukur yang diperbaiki dicatat sebagai **uji coba menyusul** (dilewati dulu agar proyek bisa lanjut ke Tahap B). **Viewer utama belum dimigrasikan.** Jangan menulis GLSL sendiri. (§49–50, §56)
-- Konvensi arah kapal (bow/stern/port/starboard terhadap sumbu) sebelum kapal pertama. (§46)
 - Standar bevel per material + pengecualian pelat tipis. (§31–32)
 - Default `dindingPuncak` pemecah ombak (kemungkinan mati, sesuai pengalaman user). (§43)
 
@@ -49,17 +49,24 @@ Simulator 3D industri maritim/pelabuhan dengan **Three.js murni prosedural**: se
 index.html                       viewer (importmap Three.js 0.160 WebGL, lil-gui, ikon Tabler, font Inter)
 serve.py                         server lokal tanpa cache + live reload (python serve.py 5173)
 src/viewer/                      viewer.js, qc.js, ui.css
-src/core/                        materials.js, helpers.js (BEVEL, rbox, lathe, tube, extrude, …), asset.js, anim.js
-src/komponen/, src/dunia/, src/adegan/   kerangka folder (kosong, siap diisi)
-src/assets/muatan/container/     index.js (C)
+src/core/                        materials.js, helpers.js (BEVEL, rbox, lathe, tube, extrude terkompensasi, …), asset.js, anim.js, rng.js
+src/komponen/                    ladder.js, fasteners.js, sea.js
+src/dunia/, src/adegan/          kerangka folder (kosong, siap diisi)
+src/assets/muatan/container/     index.js, doors.js (C)
 src/assets/tambat/bollard/       index.js (B)
 src/assets/tambat/fender/        index.js (F)
 src/assets/infrastruktur/quay/   index.js (D)
-src/assets/infrastruktur/breakwater/  index.js (P)
+src/assets/infrastruktur/breakwater/  index.js, armour.js (P)
+src/assets/alat/eco-hopper/      index.js, undercarriage.js, mechanisms.js (H)
 tools/spike/                     webgpu.html, webgpu.js, run-spike.mjs (spike sementara)
-tools/qc/, tools/render/         kerangka folder (kosong)
-profil/, skills/, pengetahuan/, referensi/, spek/  kerangka folder (kosong)
-catatan/                         HISTORI.md, TEMUAN-blender-skills.md
+tools/qc/                        qc-playwright.mjs (QC penuh + pairwise via Playwright), qc-eco-hopper.mjs
+tools/render/                    kerangka folder (kosong)
+profil/                          profil-proyek.md
+skills/inti/_bersama/            peta-skill.md, label-asal.md, aturan-anti-slop.md, konvensi-penamaan.md, anggaran-performa.md, daftar-cek-qc.md
+pengetahuan/                     lingkup.md, model-domain.md, taksonomi.md, domain/curah-kering.md
+referensi/                       katalog.md
+spek/                            TEMPLAT-SPEK.md
+catatan/                         HISTORI.md, TEMUAN-blender-skills.md, temuan.md
 ```
 
 **Kode QC:** user mengirim kode singkat hasil tombol salin, misalnya `C:pintuKanan › batangPengunci` atau `P:jalanPuncak`. Huruf depan = kode aset; sisanya = nama bagian (ID di kode). Kerjakan **hanya** yang disebut.
@@ -72,7 +79,6 @@ catatan/                         HISTORI.md, TEMUAN-blender-skills.md
 | Bollard: tali | `taliTambat` tidak tersambung ke `mataTali` (titik awal tali angka tetap); panjang tali tidak dijaga (Bezier) | §21, §28 |
 | Fender: rantai | `sag` tetap, belum catenary | §21 |
 | Pemecah ombak | Celah `jalanPuncak` ↔ `jalanKepala` (bevel beda, silinder setengah terbuka); asumsi jalan/dinding/kepala belum ditandai di kode | §43–44 |
-| `helpers.js` `extrude` | Bevel membesarkan bentuk 2 cm (bevel Three.js menambah ke luar). Belum dipakai aset, wajib diperbaiki sebelum dipakai | §31 |
 | Container: dinding | Dinding corrugated tanpa bevel (pengecualian belum tertulis) | §31 |
 | Viewer | Pose/fase/kamera belum diingat setelah reload; parameter dari preview belum bisa disimpan ke file | §51 |
 
@@ -95,13 +101,14 @@ catatan/                         HISTORI.md, TEMUAN-blender-skills.md
    out/qc, out/render, out/web (hasil, bisa dibuat ulang)
    catatan/                    HISTORI.md, keputusan.md, temuan.md
    ```
-4. Rapikan kode: ID ke bahasa Inggris + label Indonesia; pecah file per aset (±300 baris, kartu aset di kepala file); komponen pakai ulang; preset; perbaiki `extrude`.
-5. Dokumen aturan: peta skill, aturan anti-slop ber-ID, katalog referensi, kotak temuan. Pola skill dan QC: lihat `catatan/TEMUAN-blender-skills.md` (T1–T7, status usulan). (§57)
+4. ✅ Rapikan kode: perbaiki `extrude` (kompensasi bevel XY+Z), pisahkan `rng.js`, ekstrak komponen pakai ulang (`sea.js`, `ladder.js`, `fasteners.js`), tambah dukungan label Indonesia + Preset di viewer/QC, konversi 5 aset lama ke ID Inggris + label Indonesia + Kartu Aset + Preset, pecah `container/doors.js` dan `breakwater/armour.js`. (§60)
+5. ✅ Dokumen aturan: profil proyek, peta skill (`T1–T2`), aturan anti-slop ber-ID, label asal, penamaan, anggaran performa, daftar cek QC (`T4–T5`), katalog referensi (`T3`), templat spek, dan kotak temuan selesai dibuat. (`T6–T7` ditunda sampai dibutuhkan.) (§57–58)
 
 **Tahap C: curah kering**
-6. Riset domain curah kering (sumber berlabel) → `pengetahuan/domain/`.
-7. Model domain: zona dermaga curah, relasi, socket bertipe.
-8. Aset pertama lewat alur lengkap (referensi → spesifikasi → bangun → QC). Kandidat: hopper atau grab crane. Aset flow ini: kapal curah, grab crane / ship unloader, hopper, conveyor, truk curah, stockpile, jembatan timbang.
+6. ✅ Lingkup & riset domain curah kering biji-bijian (sumber berlabel) → `pengetahuan/lingkup.md`, `pengetahuan/domain/curah-kering.md`. (§59)
+7. ✅ Model domain & taksonomi: 4 zona dermaga biji-bijian, daftar *socket* bertipe, alur bongkar/muat/hujan, dan pohon taksonomi + model acuan pabrikan (`📐`) → `pengetahuan/model-domain.md`, `pengetahuan/taksonomi.md`. (§61)
+8. 🔄 Aset pertama lewat alur lengkap (**`H` Eco-Hopper**, acuan SAMSON EH 7.5): revisi 2 selesai — 6 cacat tembus/melayang dibereskan, 4 detail referensi SAMSON ditambahkan (balok V-terbalik *Flex-Flap*, rusuk tudung + kipas *baghouse*, 4 bogie ban kembar, kaca kabin miring), dan **QC Playwright mendalam (`tools/qc/qc-playwright.mjs`) lulus 100% di 6 konfigurasi** (`0` error/404, `31,4k–36,2k` segitiga, `67–91` mesh, `0` tembus *pairwise*). **Menunggu QC visual akhir user di viewer.** (§62–63)
+   Aset *flow* selanjutnya: kapal curah/tongkang (`K`), *grab crane* (`G`), *ship unloader* (`U`), *shiploader* (`L`), *conveyor* tertutup (`V`), *bucket elevator* (`E`), silo/gudang tertutup (`S`), truk curah (`T`), jembatan timbang (`W`).
 
 **Skill** ditulis setelah satu aset curah kering melewati alur lengkap (aturan teruji, bukan teori).
 

@@ -1868,6 +1868,22 @@ User meminta membereskan seluruh utang revisi aset awal dan fitur simpan paramet
 6. **Viewer — Simpan Preset ke File (`serve.py`, `src/viewer/viewer.js`, `src/assets/custom-presets.json`, §51):** ditambahkan endpoint `POST /__save-presets` (tulis atomik) + tombol `simpan preset` / `hapus preset` di panel `Parameter` yang otomatis dimuat ulang bersama preset bawaan (fallback unduh JSON bila berjalan statis tanpa `serve.py`; ID kode tetap terkunci).
 7. **Verifikasi QC Playwright:** `tools/qc/qc-batch-awal.mjs` lulus **100%** untuk `C` (4 preset), `B` (4 kapasitas), `F` (3 skala), `D`, `P` (3 kasus), dan siklus simpan→reload→terapkan→hapus preset Viewer (`0` error); regresi `tools/qc/qc-playwright.mjs` (Eco-Hopper + Viewer + Galeri) juga lulus **100%** (`0` error).
 
+### §82. Aset Ketiga Curah Kering: `G` Grab Crane Pelabuhan / Mobile Harbor Crane (Adaptasi Portacaba + Liebherr LHM 550/420, 8 Desember 2026)
+
+User menyetujui adaptasi rancangan Mobile Harbor Crane dari `/Volumes/Extremez/Portacaba` (`mobile-harbor-crane.js` & `mhc-attachments.js`) yang ditingkatkan ke standar **realistis industri bersih** `SIMULATOR` serta diselaraskan dengan datasheet resmi **Liebherr LHM 550 & LHM 420** (`REF-013` 📐/👤, `spek/grab-crane.md`):
+1. **Arsitektur modular 4 file (`src/assets/alat/grab-crane/`):** `undercarriage.js` (sasis I-beam, tangga kisi kiri-kanan, 14–16 bogie ban ganda profil `lathe` dalam 4 `InstancedMesh` ber-kemudi normal/crab/carousel, 4 *outrigger* X berdongkrak hidrolik), `boom.js` (rumah mesin, *counterweight*, kabin bawah & atas panoramik berkaca lantai bawah, menara 4 sisi meruncing + tangga bersangkar & 5 bordes, boom kisi `54 / 48 m`, 2 silinder hidrolik *luffing* eksak, puli beralur berputar & kabel 2/4-tali singgung eksak), `attachments.js` (4 alat ujung cepat-ganti: *Clamshell Grab* 4-tali *slider-crank* + muatan biji curah & aliran tuang `R-BULK-01`, *Ramshorn Hook 144 t*, *Telescopic Spreader 20/40/45 ft*, *Orange Peel 6 cakar*), dan `index.js` (`Asset` kode `G`, 4 preset, 10 *joint* terkelompok, 4 *socket* bertipe, `getGrabDropState()`, `demo(t)` siklus bongkar halus 18 dtk).
+2. **Pelajaran teknis baru:**
+   - **Fisika dongkrak *outrigger* 2 fase (`0..0,85` turun ke `y = 0`, `0,85..1,0` angkat sasis `+10 cm` sambil alas tetap menapak `y = 0,000 m`)** — mencegah pelat alas ikut melayang saat sasis terangkat.
+   - **Audit celah *outrigger* terlipat (*stowed*)** langsung menangkap selisih 10 cm antara pinggir dalam pad dan cincin kemudi bogie di putaran pertama; diselesaikan dengan memundurkan engsel `hingeZ` (`+10 cm`) & merampingkan `padWidZ` (`1,84 m`) → `stowedCollisionCount: 0` di LHM 550 & LHM 420.
+3. **Audit forensik 3D & revisi 5 temuan nyata (sebagian warisan kode Portacaba):**
+   - **Drum & kabel *winch* bebas menara/tangga (`winchRopeClearOk: true`):** `hoistWinchDrum` dipindah ke belakang tangga menara (`x = -4,65 / -4,40 m`) dengan puli deflektor belakang (`rearApexSheave` di `x = -2,80 m`, `z = ±0,90 m` di luar lebar tangga `±0,66 m`) + kabel lintasan atas puncak menara sehingga 100% bebas tembus dinding menara & tangga.
+   - **Kemudi bogie ekstrem bebas sasis (`steerClearOk: true`, `steerSpineHits: 0`):** `chassisSpine` dirampingkan ke `2,60 m` (`±1,30 m`) dari `spec.trackW` sehingga seluruh 14–16 bogie bebas berbelok `±45°` & `carousel` (`0` tembus, sebelumnya tembus `16–32 cm`).
+   - **Tiang pemandu teleskopik *clamshell* (`grabGuideNestedOk: true`):** diubah menjadi selongsong atas (`grabGuideSleeve`) + tiang geser naik dari balok bawah (`grabGuidePost`) yang selalu bersarang `0,53–1,46 m` di seluruh bukaan `0..1` (`0` lepas, `0` masuk ruang biji curah).
+   - **Keselarasan 1 sumber kebenaran tali & puli (`sheaveRopeAlignedOk: true`):** jumlah & posisi `z` puli puncak, puli ujung boom, dan puli *headblock* diturunkan langsung dari `hoistRig.ropeZs` (`[-0,90, -0,32, +0,32, +0,90]` utk 4-tali & `[-0,72, +0,72]` utk 2-tali, `0 mm` offset).
+   - **Pembersihan komponen hiasan menganggur (`noIdleRollerOk: true`):** `boomGuideRoller` (warisan Portacaba yang menganggur `7–10 m` di bawah kabel) dihapus.
+4. **Promosi pembelajaran (`catatan/temuan.md` & `skills/inti/_bersama/aturan-anti-slop.md`):** temuan MHC dipromosikan menjadi aturan tetap **`R-KIN-02`** (pemandu geser dari batas *joint*, dongkrak 2 fase, lantai aman `demo(t)`) dan **`R-COLL-03`** (uji pose lipat & belok ekstrem, kabel bebas tembus bodi padat, tali-puli 1 sumber kebenaran, tanpa komponen hiasan menganggur), plus pola `InstancedMesh` 4-draw-call untuk kendaraan banyak roda (`R-PERF-01`).
+5. **Verifikasi QC Playwright (`tools/qc/qc-grab-crane.mjs` — 16 cek):** lulus **100%** di 5 konfigurasi (`LHM 550 Clamshell`, `LHM 420 Clamshell`, `LHM 550 Hook`, `LHM 550 Spreader 45 ft`, `LHM 550 Orange Peel`) — `62.698–66.702` segitiga (batas `120k`), `115–136` mesh (batas `150`), `0` error/404/NaN, seluruh 16 cek `true`, dan klik UI Viewer terverifikasi. Menunggu QC visual user di viewer.
+
 ---
 
 ## Lampiran A: daftar istilah yang muncul
@@ -2033,6 +2049,14 @@ User meminta membereskan seluruh utang revisi aset awal dan fitur simpan paramet
 | Blast radius | Apa saja yang terdampak oleh satu perubahan |
 | ISO 6346 | Format kode container (4 huruf + 7 angka + digit cek) |
 | Bundel (bundle) | Menggabung dan mengecilkan kode untuk rilis web |
+| Mobile Harbor Crane (MHC) | Crane pelabuhan beroda ban banyak yang bisa berpindah di sepanjang dermaga dan berganti alat ujung (capit, kait, spreader) |
+| Outrigger / jack | 4 kaki penopang yang mengayun keluar dan menurunkan dongkrak ke lantai dermaga untuk menstabilkan crane saat mengangkat beban |
+| Bogie (crab / carousel steering) | Unit pasang roda berputar yang bisa berbelok serentak miring (*crab*) atau memutar di tempat (*carousel*) |
+| Slewing ring | Bantalan cincin gigi besar tempat rumah mesin dan menara crane berputar 360° di atas sasis |
+| Lattice boom & luffing | Lengan crane berangka kisi pipa ringan-kuat (*lattice*) dan gerak naik-turun sudut lengan (*luffing*) |
+| Headblock & quick-coupling | Blok puli gantung dan pelat sambung cepat untuk mengganti *clamshell grab*, *hook*, atau *spreader* |
+| Tail swing | Radius ayun bagian belakang rumah mesin & *counterweight* saat crane berputar (zona bahaya keselamatan dermaga) |
+| Ramshorn hook | Kait angkat ganda berbentuk tanduk domba untuk beban berat (*heavy lift*) |
 
 ---
 

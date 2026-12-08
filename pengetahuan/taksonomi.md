@@ -14,7 +14,7 @@
 | `D` | `infrastruktur/quay` | Segmen dermaga | Sudah ada |
 | `P` | `infrastruktur/breakwater` | Pemecah ombak | Sudah ada |
 | `K` | `kapal/bulk-carrier` | Kapal curah / Tongkang | Menunggu QC visual (Panamax/Supramax/Handysize selesai; Tongkang menyusul) |
-| `G` | `alat/grab-crane` | Grab crane pelabuhan | Rencana Tahap C |
+| `G` | `alat/grab-crane` | Grab crane pelabuhan (MHC) | Selesai teknis — menunggu QC visual (LHM 550 & LHM 420) |
 | `H` | `alat/eco-hopper` | Eco-hopper anti-debu | Selesai (Tahap C) |
 | `U` | `alat/ship-unloader` | Ship unloader kontinu | Rencana Tahap C |
 | `L` | `alat/shiploader` | Shiploader dermaga | Rencana Tahap C |

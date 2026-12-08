@@ -15,9 +15,10 @@ import fender from '../assets/tambat/fender/index.js';
 import quay from '../assets/infrastruktur/quay/index.js';
 import breakwater from '../assets/infrastruktur/breakwater/index.js';
 import ecoHopper from '../assets/alat/eco-hopper/index.js';
+import grabCrane from '../assets/alat/grab-crane/index.js';
 import bulkCarrier from '../assets/kapal/bulk-carrier/index.js';
 
-const REGISTRY = [container, bollard, fender, quay, breakwater, ecoHopper, bulkCarrier];
+const REGISTRY = [container, bollard, fender, quay, breakwater, ecoHopper, grabCrane, bulkCarrier];
 
 // ---------- Renderer, scene, cahaya ----------
 const app = document.getElementById('app');

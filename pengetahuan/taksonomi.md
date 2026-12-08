@@ -21,7 +21,7 @@
 | `V` | `angkut/enclosed-conveyor` | Conveyor tertutup | Rencana Tahap C |
 | `E` | `angkut/bucket-elevator` | Bucket elevator | Rencana Tahap C |
 | `S` | `simpan/grain-silo` | Silo & gudang biji-bijian | Rencana Tahap C |
-| `T` | `kendaraan/bulk-truck` | Truk curah biji-bijian | Rencana Tahap C |
+| `T` | `kendaraan/bulk-truck` | Truk curah biji-bijian | Selesai teknis — menunggu QC visual (Tipper 6×4 & Hopper Trailer 40 ft) |
 | `W` | `infrastruktur/weighbridge` | Jembatan timbang truk | Rencana Tahap C |
 
 ---

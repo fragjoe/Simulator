@@ -16,9 +16,10 @@ import quay from '../assets/infrastruktur/quay/index.js';
 import breakwater from '../assets/infrastruktur/breakwater/index.js';
 import ecoHopper from '../assets/alat/eco-hopper/index.js';
 import grabCrane from '../assets/alat/grab-crane/index.js';
+import bulkTruck from '../assets/kendaraan/bulk-truck/index.js';
 import bulkCarrier from '../assets/kapal/bulk-carrier/index.js';
 
-const REGISTRY = [container, bollard, fender, quay, breakwater, ecoHopper, grabCrane, bulkCarrier];
+const REGISTRY = [container, bollard, fender, quay, breakwater, ecoHopper, grabCrane, bulkTruck, bulkCarrier];
 
 // ---------- Renderer, scene, cahaya ----------
 const app = document.getElementById('app');

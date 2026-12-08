@@ -1884,6 +1884,13 @@ User menyetujui adaptasi rancangan Mobile Harbor Crane dari `/Volumes/Extremez/P
 4. **Promosi pembelajaran (`catatan/temuan.md` & `skills/inti/_bersama/aturan-anti-slop.md`):** temuan MHC dipromosikan menjadi aturan tetap **`R-KIN-02`** (pemandu geser dari batas *joint*, dongkrak 2 fase, lantai aman `demo(t)`) dan **`R-COLL-03`** (uji pose lipat & belok ekstrem, kabel bebas tembus bodi padat, tali-puli 1 sumber kebenaran, tanpa komponen hiasan menganggur), plus pola `InstancedMesh` 4-draw-call untuk kendaraan banyak roda (`R-PERF-01`).
 5. **Verifikasi QC Playwright (`tools/qc/qc-grab-crane.mjs` — 16 cek):** lulus **100%** di 5 konfigurasi (`LHM 550 Clamshell`, `LHM 420 Clamshell`, `LHM 550 Hook`, `LHM 550 Spreader 45 ft`, `LHM 550 Orange Peel`) — `62.698–66.702` segitiga (batas `120k`), `115–136` mesh (batas `150`), `0` error/404/NaN, seluruh 16 cek `true`, dan klik UI Viewer terverifikasi. Menunggu QC visual user di viewer.
 
+### §83. Aset Keempat Curah Kering: `T` Truk Curah Biji-Bijian — Tipper 6×4 & Hopper Trailer 40 ft (8 Desember 2026)
+
+User menyetujui spesifikasi `spek/bulk-truck.md` (`REF-014` 📐/👤) dengan 2 varian truk curah biji-bijian dalam satu aset `T` (`src/assets/kendaraan/bulk-truck/`), langsung menerapkan pelajaran baru `R-KIN-02`, `R-COLL-03`, dan pola `InstancedMesh` roda dari `G` MHC:
+1. **Arsitektur modular 4 file:** `cab.js` (kabin *cab-over* ber-lengkung roda `extrude`, gril 5 bilah, kaca berkusen + wiper, *sun visor*, spion ganda, tangga pintu, sasis I-beam, tangki BBM/aki/udara, komponen `createWheelSet` ban `lathe` `InstancedMesh`, serta komponen `buildRollTarp` terpal gulung anti-hujan), `tipper.js` (Varian 1: bak berongga 4 rusuk + kanopi kabin, pintu belakang menggantung tegak, silinder hidrolik 4 tingkat miring bersarang `0,58–1,25 m`, `bulk-cargo.js` + aliran tuang belakang), `hopper-trailer.js` (Varian 2: trailer aluminium 40 ft ber-sendi *fifth wheel* `±35°`, 2 corong bongkar bawah `clearance 0,68 m` + pintu geser + engkol + 2 aliran tuang bawah, *landing gear* 2 fase, tangga belakang & platform intip, 8 roda tandem trailer, 2 kompartemen biji `bulk-cargo.js`), dan `index.js` (`Asset` kode `T`, 4 preset, *socket* `cargoBedIn`/`cargoDischargeOut`/`wheelCenter`, `demo(t)`).
+2. **Pelajaran teknis baru:** `THREE.Box3().setFromObject` tetap menghitung mesh `visible = false`, sehingga mesh aliran tuang `tipperCargoPour` saat nonaktif wajib diparkir di dalam bodi (`scale = 0.01`) agar tidak menarik `minY` ke `-1,0 m` (dicatat di `catatan/temuan.md`).
+3. **Verifikasi QC Playwright (`tools/qc/qc-bulk-truck.mjs`):** lulus **100%** di 4 preset (`Tipper 6×4`: `18.682` tris / `44` mesh, `9,11 × 3,38 × 3,16 m`; `Hopper Trailer 40 ft`: `30.078` tris / `53` mesh, `16,99 × 3,52 × 3,16 m`, `0` error/404/NaN, `ecoHopperFitOk`, `tyreGroundOk`, `steerClearOk` di `±35°`, `hoistNestedOk` 4 tingkat di `0°/24°/48°`, `tailgatePlumbOk`, `artClearOk` di `±35°`, `landingGearOk`, `pourLogicOk`, `demoGroundOk`, dan klik UI Viewer terverifikasi). Menunggu QC visual user di viewer.
+
 ---
 
 ## Lampiran A: daftar istilah yang muncul
@@ -2057,6 +2064,11 @@ User menyetujui adaptasi rancangan Mobile Harbor Crane dari `/Volumes/Extremez/P
 | Headblock & quick-coupling | Blok puli gantung dan pelat sambung cepat untuk mengganti *clamshell grab*, *hook*, atau *spreader* |
 | Tail swing | Radius ayun bagian belakang rumah mesin & *counterweight* saat crane berputar (zona bahaya keselamatan dermaga) |
 | Ramshorn hook | Kait angkat ganda berbentuk tanduk domba untuk beban berat (*heavy lift*) |
+| Tipper / dump truck 6×4 | Truk 10 roda dengan bak jungkit hidrolik belakang dan terpal gulung anti-hujan untuk angkut curah kering |
+| Grain hopper trailer | Trailer curah biji tertutup dengan 2 corong miring di bawah (*twin bottom hoppers*) dan pintu geser bongkar gravitasi |
+| Fifth wheel & kingpin | Sendi kopling putar di atas sasis traktor tempat leher semi-trailer menumpu dan berbelok |
+| Roll-over tarp | Sistem terpal gulung berbusur melengkung di atas bak/trailer untuk melindungi biji-bijian dari hujan |
+| Landing gear (trailer) | Sepasang kaki penyangga teleskopik di bawah depan trailer saat dilepas dari kepala traktor |
 
 ---
 

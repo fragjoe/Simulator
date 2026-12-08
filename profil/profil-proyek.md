@@ -11,10 +11,10 @@
 
 ## 2. Gaya, Skala & Aturan Teknis Inti
 
-- **Gaya visual:** *"toy tapi detail realistis"* — bentuk jelas, proporsi nyata, detail fungsional terlihat, tetap rapi dan enak dilihat.
-- **Prosedural murni:** Three.js murni dari kode, **tanpa file model `.glb` dan tanpa tekstur dari luar**.
+- **Gaya visual:** **"realistis industri bersih"** — bentuk struktural asli (bukan balok pejal), proporsi nyata, detail mekanis & sambungan terlihat jujur, warna industri natural, permukaan bertekstur prosedural halus (tanpa karat/kotor berat), didukung pencahayaan pelabuhan & bayangan sudut GTAO. *(Menggantikan gaya awal toy-realistis sejak §66).*
+- **Prosedural murni:** Three.js murni dari kode, **tanpa file model `.glb` dan tanpa tekstur dari luar** (tekstur permukaan dibuat prosedural deterministik via `CanvasTexture` di `src/core/materials.js`).
 - **Skala:** `1 unit = 1 meter`.
-- **Bevel minimum:** `BEVEL = 0.01` (1 cm) sebagai batas bawah agar tepi terlihat memantulkan cahaya, hanya di tepi yang terlihat.
+- **Standar bevel per material (`BEVEL_PRESET`):** memakai preset bevel sesuai jenis bahan di `src/core/helpers.js` (`plate` 0,8 cm, `steel` 1,5 cm, `structural` 2 cm, `castIron` 2,5 cm, `rubber` 3,2 cm, `concrete` 2,5 cm; `BEVEL = 0.01` tetap menjadi batas bawah umum; pelat tipis/corrugated boleh dikecualikan bila dicatat).
 - **Deterministik:** semua variasi acak wajib memakai *seed* (`mulberry32`). Dilarang memakai `Math.random()` atau `Date.now()` pada geometri maupun animasi agar render frame demi frame selalu sama.
 - **Aset *rig-ready*:** setiap aset memiliki `params` (varian/ukuran), `joints` (bagian bergerak beserta batas min/max), `sockets` (titik sambung bernama), dan `demo(t)` (gerak berulang `t = 0..1`).
 - **Konvensi arah dermaga & kapal (`👤`):** `y = 0` muka air rata-rata, `+Z` sisi laut, `-Z` sisi darat, panjang dermaga di sumbu `X`; kapal: `+X` haluan (*bow*), `-X` buritan (*stern*), `-Z` kiri (*port*, menempel dermaga), `+Z` kanan (*starboard*, sisi laut), `+Y` atas.
@@ -36,5 +36,5 @@
 
 | Hal | Status | Catatan |
 |---|---|---|
-| Standar bevel per material | ❓ belum diputuskan | Arah sementara: baja kecil, besi cor sedang, karet besar, ditambah pengecualian untuk pelat tipis (misal dinding bergelombang/*corrugated*). |
+| Standar bevel per material | ✅ diterapkan (`BEVEL_PRESET`) | Ditetapkan di `src/core/helpers.js` (§66); pengecualian pelat tipis/corrugated dicatat di spek masing-masing aset. |
 | Default `dindingPuncak` pemecah ombak | ❓ belum diputuskan | Kemungkinan mati secara default sesuai pengalaman user (👤). |

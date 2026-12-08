@@ -11,7 +11,7 @@ Jalankan pengecekan koordinat, *bounding box*, dan struktur kode sebelum menyera
 1. **Ukuran & proporsi (`R-SCALE-01`):** panjang × lebar × tinggi total sesuai `spek/<aset>.md`.
 2. **Tidak melayang & uji keterhubungan ujung (`R-MATE-01`, `R-MATE-02`):** setiap bagian menempel pada penopangnya, serta ujung konsol/tangga/bordes/pagar lolos *endpoint support check* (jarak ≤ 8 cm ke struktur/tiang).
 3. **Tidak tembus, *pairwise* & segitiga aktual (`R-KIN-01`, `R-COLL-01`, `R-COLL-02`):** uji pose joint pada `min`, `tengah`, dan `maks`, uji tabrakan berpasangan (*pairwise*) antar-komponen berdekatan, dan pakai irisan segitiga aktual (bukan AABB kasar) untuk ruang bebas pada mesh gabungan.
-4. **Artikulasi & bevel (`R-BEVEL-01`, `R-ART-01`):** tepi terlihat berbevel ≥ 1 cm (kecuali pengecualian yang tercatat); bukaan berlapis; marka tetap datar.
+4. **Bentuk asli, bevel, artikulasi & material (`R-BEVEL-01`, `R-FORM-01`, `R-ART-01`, `R-MAT-01`):** gunakan `BEVEL_PRESET` per material; rangka baja memakai `ibeam`/`gussetPlate`, pagar pakai `pipeBetween`, roda/bagian lengkung pakai `lathe`/`extrude` (bukan `rbox` polos); bukaan berlapis; marka tetap datar; permukaan memakai material bertekstur prosedural (`materials.js`) dengan UV seragam.
 5. **Deterministik & performa (`R-DET-01`, `R-PERF-01`):** tanpa `Math.random()` / `Date.now()`; bagian statis digabung (`mergeStaticByMaterial` di `src/core/helpers.js`); jumlah segitiga dan mesh masuk anggaran.
 6. **Label asal (`R-SRC-01`):** semua asumsi `❓` tertulis jelas di spek dan komentar kode.
 
@@ -25,8 +25,8 @@ User membandingkan hasil 3D di viewer dengan kartu referensi `REF-0xx`, lalu men
 |---|---|
 | **1. Sudut & komposisi** | Arah depan aset benar, tampak wajar dari sudut ¾ dan samping. |
 | **2. Siluet & proporsi** | Bentuk garis luar dan perbandingan antar-massa utama mirip referensi. |
-| **3. Detail permukaan** | Panel, rusuk, bukaan berlapis, dan bevel terlihat pas (gaya *toy-realistis*). |
-| **4. Material & warna** | Kontras warna per peran sesuai palet; tidak terlalu plastik atau terlalu gelap. |
+| **3. Detail permukaan & bentuk** | Profil baja (H/I-beam, pipa, *gusset*), lengkung asli, panel, rusuk, bukaan berlapis, dan bevel per material terlihat realistis bersih (bukan balok kaku). |
+| **4. Material & warna** | Kontras warna industri natural; tekstur permukaan halus (pelat, baja, kisi *grating*, karet) terbaca alami tanpa kesan plastik polos. |
 | **5. Penopang (*tectonics*)** | Kaki, *bracket*, pelat dasar, dan baut sambungan terlihat masuk akal. |
 | **6. Gerak (*joint*)** | Saat slider / `demo(t)` dijalankan, gerak terasa natural dan tidak menabrak bodi. |
 

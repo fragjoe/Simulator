@@ -1,11 +1,23 @@
-// Submodul palka muatan (Revisi Besar):
-// - Hatch coaming + stiffener + bibir rel + kunci pengaman (cleat) & hidrolik ujung folding
+// Submodul palka muatan (Revisi Detail Tersier R-DETAIL-01 & Pemisahan Part R-PART-01):
+// - Hatch coaming 4 sisi + stiffener gusset + bibir rel + baut/klem tepi keliling 4 sisi (InstancedMesh) + hidrolik folding
 // - Rel trackway + kaki penyangga vertikal menancap kokoh ke mainDeck (Panamax side-rolling)
-// - Tutup palka bergerak (side-rolling & folding 2+2 berengsel ganda)
+// - Tutup palka bergerak terpisah per palka & per panel (side-rolling Port/Stbd & folding 2+2 berengsel ganda):
+//   dilengkapi lug klem tepi, klem sambungan tengah, seal karet, engsel silinder, padeye angkat, & rumah roda
 // - Tumpukan biji curah (angle of repose 27°) dengan isi dinamis di atas holdFloorY
 import * as THREE from 'three';
 import { M } from '../../../core/materials.js';
 import { rbox, cyl, ibeam, gussetPlate, applyBoxUV, BEVEL_PRESET, at, nm, mergeStaticByMaterial } from '../../../core/helpers.js';
+
+function makeInstanced(geo, mat, matrices, name) {
+  const im = new THREE.InstancedMesh(geo, mat, matrices.length);
+  for (let i = 0; i < matrices.length; i++) im.setMatrixAt(i, matrices[i]);
+  im.instanceMatrix.needsUpdate = true;
+  im.computeBoundingBox();
+  im.computeBoundingSphere();
+  im.castShadow = true;
+  im.receiveShadow = true;
+  return nm(name, im);
+}
 
 // Gundukan biji piramida tumpul sudut lereng ~27° (angle of repose gandum/jagung 📐 curah-kering.md).
 function buildGrainPileGeometry(len, wid, ridgeH) {
@@ -57,27 +69,55 @@ export function buildHatchesAndCargo(spec, holds, holdFloorY, mats) {
   const staticTracks = new THREE.Group();
   staticTracks.name = 'hatchTrackwayGroup';
 
-  const sideRollControllers = [];
-  const foldingControllers = [];
+  // Kolektor InstancedMesh untuk baut/klem quick-acting keliling 4 sisi coaming (R-DETAIL-01, hemat draw call!)
+  const cleatBracketMats = [];
+  const cleatBoltMats = [];
+  const dummy = new THREE.Object3D();
+  const pushPerimeterCleat = (x, y, z, rotY = 0) => {
+    dummy.position.set(x, y - 0.14, z);
+    dummy.rotation.set(0, rotY, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    cleatBracketMats.push(dummy.matrix.clone());
+
+    dummy.position.set(x, y + 0.04, z);
+    dummy.rotation.set(0, rotY, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    cleatBoltMats.push(dummy.matrix.clone());
+  };
+
+  const holdControllers = [];
   const grainPiles = [];
   const pivotsForQc = [];
+  const panelNames = [];
 
   for (const h of holds) {
-    // --- 1. Hatch Coaming (4 sisi + bibir rel + stiffener + braket hidrolik folding) ---
+    // --- 1. Hatch Coaming (4 sisi + bibir rel + stiffener + baut/klem keliling 4 sisi + engsel/hidrolik) ---
     const cg = new THREE.Group();
     cg.name = `hatchCoaming_${h.index}`;
     const outerL = h.len + wallT * 2;
     const outerW = h.wid + wallT * 2;
 
-    for (const sx of [-1, 1]) {
-      const endWall = rbox(wallT, coamingH, outerW, mats.coaming, { bevel: 0.045, seg: 1 });
-      cg.add(nm('hatchCoaming', at(endWall, h.x + sx * (h.len / 2 + wallT / 2), yDeck + coamingH / 2, 0)));
-      // Bibir penguat ujung depan/belakang
-      const endCap = rbox(wallT + 0.18, 0.14, outerW + 0.12, M.darkSteel, { bevel: 0.025, seg: 1 });
-      cg.add(nm('coamingTopRail', at(endCap, h.x + sx * (h.len / 2 + wallT / 2), yCoamingTop - 0.06, 0)));
+    // Jumlah baut/klem per sisi mengikuti panjang & lebar palka (~setiap 2,2–2,5 m, 📐 REF-004 MacGregor)
+    const nSideCleats = Math.max(6, Math.round(h.len / 2.4));
+    const nEndCleats = Math.max(5, Math.round(h.wid / 2.6));
 
-      // Untuk tipe folding: tambahkan pasangan rumah engsel & silinder hidrolik ujung (MacGregor 📐 REF-004)
+    for (const sx of [-1, 1]) {
+      const endX = h.x + sx * (h.len / 2 + wallT / 2);
+      const endWall = rbox(wallT, coamingH, outerW, mats.coaming, { bevel: 0.045, seg: 1 });
+      cg.add(nm('hatchCoaming', at(endWall, endX, yDeck + coamingH / 2, 0)));
+      const endCap = rbox(wallT + 0.18, 0.14, outerW + 0.12, M.darkSteel, { bevel: 0.025, seg: 1 });
+      cg.add(nm('coamingTopRail', at(endCap, endX, yCoamingTop - 0.06, 0)));
+
+      // Baut/klem quick-acting tepi depan & belakang (ujung ±X)
+      for (let k = 0; k < nEndCleats; k++) {
+        const cz = -h.wid * 0.40 + (k / (nEndCleats - 1)) * (h.wid * 0.80);
+        pushPerimeterCleat(h.x + sx * (h.len / 2 + wallT + 0.15), yCoamingTop - 0.04, cz, Math.PI / 2);
+      }
+
       if (hatchType === 'folding') {
+        // Rumah engsel & silinder hidrolik ujung + engsel silinder di bibir coaming (MacGregor 📐 REF-004)
         for (const sz of [-1, 1]) {
           const zCyl = sz * (h.wid / 2 + wallT + 0.22);
           const hydBase = rbox(0.55, coamingH * 0.72, 0.34, M.darkSteel, { bevel: 0.03, seg: 1 });
@@ -87,24 +127,35 @@ export function buildHatchesAndCargo(spec, holds, holdFloorY, mats) {
           hydCyl.rotation.z = sx * -0.35;
           cg.add(nm('foldingHydraulicCylinder', hydCyl));
         }
+        for (const hzFrac of [-0.36, 0, 0.36]) {
+          const hinge = cyl(0.11, 0.11, 0.52, M.darkSteel, 8);
+          hinge.rotation.x = Math.PI / 2;
+          cg.add(nm('hatchHinge', at(hinge, h.x + sx * (h.len / 2 + 0.06), yCoamingTop + 0.03, hzFrac * h.wid)));
+        }
+      } else {
+        // Motor/kotak penggerak rantai side-rolling di sudut ujung coaming
+        const drv = rbox(0.46, 0.42, 0.56, M.darkSteel, BEVEL_PRESET.steel);
+        cg.add(nm('hatchDriveBox', at(drv, h.x + sx * (h.len / 2 + wallT + 0.22), yCoamingTop - 0.32, 0)));
       }
     }
+
     for (const sz of [-1, 1]) {
       const sideWall = rbox(h.len, coamingH, wallT, mats.coaming, { bevel: 0.045, seg: 1 });
       cg.add(nm('hatchCoaming', at(sideWall, h.x, yDeck + coamingH / 2, sz * (h.wid / 2 + wallT / 2))));
       const topBar = rbox(outerL + 0.16, 0.14, wallT + 0.24, M.darkSteel, { bevel: 0.025, seg: 1 });
       cg.add(nm('coamingTopRail', at(topBar, h.x, yCoamingTop - 0.06, sz * (h.wid / 2 + wallT / 2))));
 
-      // Stiffener luar berbentuk pelat siku miring (gusset bracket, 📐 REF-004) menancap ke dek utama
+      // Stiffener gusset luar + baut/klem quick-acting tepi kiri & kanan (±Z)
       const nStiff = 6;
       for (let k = 0; k < nStiff; k++) {
         const sx = h.x - h.len * 0.43 + (k / (nStiff - 1)) * (h.len * 0.86);
         const st = gussetPlate(0.52, coamingH - 0.14, 0.14, mats.coaming, { bevel: 0.012, tip: 0.08 });
         st.rotation.y = sz > 0 ? -Math.PI / 2 : Math.PI / 2;
         cg.add(nm('coamingStiffener', at(st, sx, yDeck, sz * (h.wid / 2 + wallT))));
-        // Quick-acting cleat pengunci tutup palka di samping rel atas
-        const cleat = rbox(0.14, 0.26, 0.18, M.steel, BEVEL_PRESET.plate);
-        cg.add(nm('coamingCleat', at(cleat, sx, yCoamingTop - 0.16, sz * (h.wid / 2 + wallT + 0.16))));
+      }
+      for (let k = 0; k < nSideCleats; k++) {
+        const sx = h.x - h.len * 0.44 + (k / (nSideCleats - 1)) * (h.len * 0.88);
+        pushPerimeterCleat(sx, yCoamingTop - 0.04, sz * (h.wid / 2 + wallT + 0.17), 0);
       }
     }
     staticCoamings.add(cg);
@@ -129,7 +180,7 @@ export function buildHatchesAndCargo(spec, holds, holdFloorY, mats) {
     root.add(pileGroup);
     grainPiles.push({ group: pileGroup, fillBody, yMin: yMinPile, yMax: yMaxPile });
 
-    // --- 3. Mekanisme Tutup Palka ---
+    // --- 3. Mekanisme Tutup Palka (Terpisah per palka & per panel, R-PART-01 & R-DETAIL-01) ---
     if (hatchType === 'side-rolling') {
       const panelW = h.wid / 2 + wallT * 0.6;
       const panelL = h.len + wallT * 1.4;
@@ -160,24 +211,59 @@ export function buildHatchesAndCargo(spec, holds, holdFloorY, mats) {
       const makeSidePanel = (side) => {
         const pg = new THREE.Group();
         pg.name = side < 0 ? `hatchCoverPort_${h.index}` : `hatchCoverStbd_${h.index}`;
-        const baseZ = side * (panelW / 2 + 0.02);
+        panelNames.push(pg.name);
+        const baseZ = side * (panelW / 2 + 0.03);
         pg.position.set(h.x, yCoamingTop + 0.02, baseZ);
 
-        const slab = rbox(panelL, panelT, panelW - 0.04, mats.hatchCover, { bevel: 0.07, seg: 2 });
+        const slabW = panelW - 0.06;
+        const slab = rbox(panelL, panelT, slabW, mats.hatchCover, { bevel: 0.065, seg: 2 });
         pg.add(nm('hatchCoverPanel', at(slab, 0, panelT / 2, 0)));
-        // Garis sambungan baja tengah & rusuk pengaku atas
+
+        // Rusuk pengaku melintang atas panel
         for (const ox of [-0.36, -0.12, 0.12, 0.36]) {
-          const rib = rbox(0.22, 0.12, panelW - 0.32, mats.hatchCover, BEVEL_PRESET.steel);
+          const rib = rbox(0.22, 0.12, slabW - 0.34, mats.hatchCover, BEVEL_PRESET.steel);
           pg.add(nm('hatchCoverRib', at(rib, ox * panelL, panelT + 0.05, 0)));
         }
-        // Roda geser baja silinder di bawah tepi depan & belakang panel
+
+        // Lug klem tepi luar (outer edge cleat lugs, R-DETAIL-01) di sisi luar panel & kedua ujung ±X
+        const zOuterEdge = side * (slabW / 2 + 0.05);
+        for (let k = 0; k < nSideCleats; k++) {
+          const cx = -h.len * 0.44 + (k / (nSideCleats - 1)) * (h.len * 0.88);
+          pg.add(nm('hatchEdgeCleat', at(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.20, 0.16), mats.hatchCover), cx, 0.12, zOuterEdge)));
+        }
         for (const sx of [-1, 1]) {
-          for (const sz of [-0.36, 0.36]) {
-            const wh = cyl(0.14, 0.14, 0.20, M.castIron, 10);
-            wh.rotation.z = Math.PI / 2;
-            pg.add(nm('hatchCoverWheel', at(wh, sx * (h.len / 2 + wallT * 0.55), 0.10, sz * panelW)));
+          for (const czFrac of [-0.28, 0.28]) {
+            pg.add(nm('hatchEdgeCleat', at(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.20, 0.18), mats.hatchCover), sx * (panelL / 2 + 0.05), 0.12, czFrac * slabW)));
           }
         }
+
+        // Strip karet seal gelap & 5 klem sambungan tengah (cross-joint wedges) di tepi pertemuan Port ↔ Stbd!
+        const zInnerEdge = -side * (slabW / 2 + 0.01);
+        pg.add(nm('hatchRubberSeal', at(new THREE.Mesh(new THREE.BoxGeometry(panelL - 0.08, panelT * 0.62, 0.04), M.darkSteel), 0, panelT * 0.46, zInnerEdge)));
+        for (let k = 0; k < 5; k++) {
+          const cx = -panelL * 0.40 + (k / 4) * (panelL * 0.80);
+          pg.add(nm('hatchCrossJointClamp', at(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.22), M.darkSteel), cx, panelT + 0.04, -side * (slabW / 2 - 0.10))));
+        }
+
+        // 4 padeye angkat di sudut atas panel
+        for (const sx of [-1, 1]) {
+          for (const sz of [-1, 1]) {
+            pg.add(nm('hatchLiftingPadeye', at(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.08), M.darkSteel), sx * (panelL * 0.44), panelT + 0.07, sz * (slabW * 0.42))));
+          }
+        }
+
+        // Rumah roda jack-up & roda geser baja silinder di bawah tepi depan & belakang panel
+        for (const sx of [-1, 1]) {
+          for (const sz of [-0.36, 0.36]) {
+            const wx = sx * (h.len / 2 + wallT * 0.55);
+            const wz = sz * panelW;
+            pg.add(nm('hatchWheelHousing', at(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.36), M.darkSteel), wx, 0.14, wz)));
+            const wh = cyl(0.14, 0.14, 0.20, M.darkSteel, 10);
+            wh.rotation.z = Math.PI / 2;
+            pg.add(nm('hatchCoverWheel', at(wh, wx, 0.08, wz)));
+          }
+        }
+
         mergeStaticByMaterial(pg, pg.name);
         root.add(pg);
         return { group: pg, baseZ, side };
@@ -185,9 +271,25 @@ export function buildHatchesAndCargo(spec, holds, holdFloorY, mats) {
 
       const portP = makeSidePanel(-1);
       const stbdP = makeSidePanel(+1);
-      sideRollControllers.push({ portP, stbdP, baseY: yCoamingTop + 0.02, slideDist });
+      holdControllers.push({
+        index: h.index,
+        type: 'side-rolling',
+        portP,
+        stbdP,
+        baseY: yCoamingTop + 0.02,
+        slideDist,
+        apply(u) {
+          const t = THREE.MathUtils.clamp(u, 0, 1);
+          const lift = Math.min(1, t / 0.12) * 0.09;
+          const slide = t <= 0.12 ? 0 : (t - 0.12) / 0.88;
+          this.portP.group.position.y = this.baseY + lift;
+          this.stbdP.group.position.y = this.baseY + lift;
+          this.portP.group.position.z = this.portP.baseZ - slide * this.slideDist;
+          this.stbdP.group.position.z = this.stbdP.baseZ + slide * this.slideDist;
+        },
+      });
     } else {
-      // Folding 2+2 panel (Supramax & Handysize)
+      // Folding 2+2 panel (Supramax & Handysize): 4 panel berengsel terpisah per palka!
       const pL = h.len / 4;
       const pW = h.wid + wallT * 1.2;
       const yHinge = yCoamingTop + 0.03;
@@ -196,31 +298,59 @@ export function buildHatchesAndCargo(spec, holds, holdFloorY, mats) {
         const xEnd = h.x + dir * (h.len / 2);
         const h1 = new THREE.Group();
         h1.name = dir < 0 ? `foldHingeAft_${h.index}` : `foldHingeFwd_${h.index}`;
+        panelNames.push(h1.name);
         h1.position.set(xEnd, yHinge, 0);
 
         const p1SpanDir = -dir;
-        const panel1 = rbox(pL - 0.05, panelT, pW, mats.hatchCover, { bevel: 0.065, seg: 1 });
+        const panel1 = rbox(pL - 0.07, panelT, pW, mats.hatchCover, { bevel: 0.06, seg: 1 });
         h1.add(nm('hatchCoverPanel', at(panel1, p1SpanDir * (pL / 2), panelT / 2, 0)));
         for (const rz of [-0.30, 0, 0.30]) {
           const rib1 = rbox(pL - 0.42, 0.10, 0.22, mats.hatchCover, BEVEL_PRESET.steel);
           h1.add(nm('hatchCoverRib', at(rib1, p1SpanDir * (pL / 2), panelT + 0.04, rz * pW)));
         }
+        // Lug klem tepi luar panel 1 (kiri-kanan & ujung)
+        for (const sz of [-1, 1]) {
+          for (const fx of [0.25, 0.72]) {
+            h1.add(nm('hatchEdgeCleat', at(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.20, 0.16), mats.hatchCover), p1SpanDir * (pL * fx), 0.12, sz * (pW / 2 + 0.05))));
+          }
+        }
 
         const h2 = new THREE.Group();
         h2.name = dir < 0 ? `foldInnerAft_${h.index}` : `foldInnerFwd_${h.index}`;
+        panelNames.push(h2.name);
         h2.position.set(p1SpanDir * pL, 0, 0);
 
-        const panel2 = rbox(pL - 0.06, panelT, pW, mats.hatchCover, { bevel: 0.065, seg: 1 });
+        const panel2 = rbox(pL - 0.08, panelT, pW, mats.hatchCover, { bevel: 0.06, seg: 1 });
         h2.add(nm('hatchCoverPanel', at(panel2, p1SpanDir * (pL / 2), panelT / 2, 0)));
         for (const rz of [-0.30, 0, 0.30]) {
           const rib2 = rbox(pL - 0.42, 0.10, 0.22, mats.hatchCover, BEVEL_PRESET.steel);
           h2.add(nm('hatchCoverRib', at(rib2, p1SpanDir * (pL / 2), panelT + 0.04, rz * pW)));
         }
-        // Roda penuntun baja silinder di ujung panel dalam yang meluncur di atas rel coaming
         for (const sz of [-1, 1]) {
-          const wh = cyl(0.14, 0.14, 0.20, M.castIron, 10);
+          for (const fx of [0.28, 0.75]) {
+            h2.add(nm('hatchEdgeCleat', at(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.20, 0.16), mats.hatchCover), p1SpanDir * (pL * fx), 0.12, sz * (pW / 2 + 0.05))));
+          }
+        }
+
+        // Engsel silinder lipat di sambungan panel 1 ↔ panel 2 + seal karet + klem tengah + padeye + roda penuntun!
+        for (const hzFrac of [-0.36, 0, 0.36]) {
+          const hinge = cyl(0.10, 0.10, 0.48, M.darkSteel, 8);
+          hinge.rotation.x = Math.PI / 2;
+          h2.add(nm('hatchHinge', at(hinge, 0, panelT + 0.02, hzFrac * pW)));
+        }
+        h2.add(nm('hatchRubberSeal', at(new THREE.Mesh(new THREE.BoxGeometry(0.05, panelT * 0.60, pW - 0.08), M.darkSteel), 0, panelT * 0.46, 0)));
+        h2.add(nm('hatchRubberSeal', at(new THREE.Mesh(new THREE.BoxGeometry(0.05, panelT * 0.60, pW - 0.08), M.darkSteel), p1SpanDir * (pL - 0.03), panelT * 0.46, 0)));
+        for (const czFrac of [-0.34, -0.11, 0.11, 0.34]) {
+          h2.add(nm('hatchCrossJointClamp', at(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.24), M.darkSteel), p1SpanDir * (pL - 0.12), panelT + 0.04, czFrac * pW)));
+        }
+        for (const sz of [-1, 1]) {
+          const wx = p1SpanDir * (pL - 0.22);
+          const wz = sz * (pW / 2 - 0.18);
+          h2.add(nm('hatchWheelHousing', at(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.26), M.darkSteel), wx, 0.14, wz)));
+          const wh = cyl(0.14, 0.14, 0.20, M.darkSteel, 10);
           wh.rotation.x = Math.PI / 2;
-          h2.add(nm('hatchCoverWheel', at(wh, p1SpanDir * (pL - 0.22), 0.10, sz * (pW / 2 - 0.18))));
+          h2.add(nm('hatchCoverWheel', at(wh, wx, 0.08, wz)));
+          h2.add(nm('hatchLiftingPadeye', at(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, 0.08), M.darkSteel), p1SpanDir * (pL * 0.5), panelT + 0.07, sz * (pW * 0.44))));
         }
 
         mergeStaticByMaterial(h1, h1.name);
@@ -232,7 +362,20 @@ export function buildHatchesAndCargo(spec, holds, holdFloorY, mats) {
 
       const aftPair = buildFoldPair(-1);
       const fwdPair = buildFoldPair(+1);
-      foldingControllers.push({ aftPair, fwdPair });
+      holdControllers.push({
+        index: h.index,
+        type: 'folding',
+        aftPair,
+        fwdPair,
+        apply(u) {
+          const t = THREE.MathUtils.clamp(u, 0, 1);
+          const theta = t * ((83 * Math.PI) / 180);
+          this.aftPair.h1.rotation.z = +theta;
+          this.aftPair.h2.rotation.z = -2 * theta;
+          this.fwdPair.h1.rotation.z = -theta;
+          this.fwdPair.h2.rotation.z = +2 * theta;
+        },
+      });
       if (h.index === 1) {
         pivotsForQc.push({ obj: aftPair.h1, axis: 'z', sign: 1 });
         pivotsForQc.push({ obj: fwdPair.h1, axis: 'z', sign: -1 });
@@ -247,26 +390,19 @@ export function buildHatchesAndCargo(spec, holds, holdFloorY, mats) {
     root.add(staticTracks);
   }
 
+  // InstancedMesh baut & klem pengaman keliling 4 sisi seluruh palka (2 draw call untuk ratusan baut/klem!)
+  if (cleatBracketMats.length > 0) {
+    root.add(makeInstanced(new THREE.BoxGeometry(0.14, 0.18, 0.16), M.darkSteel, cleatBracketMats, 'coamingCleatBracket'));
+    root.add(makeInstanced(new THREE.CylinderGeometry(0.042, 0.048, 0.34, 6), M.steel, cleatBoltMats, 'coamingCleat'));
+  }
+
+  const applyHoldOpen = (holdIndex, u) => {
+    const ctrl = holdControllers.find((c) => c.index === holdIndex);
+    if (ctrl) ctrl.apply(u);
+  };
+
   const applyHatchOpen = (u) => {
-    const t = THREE.MathUtils.clamp(u, 0, 1);
-    if (hatchType === 'side-rolling') {
-      const lift = Math.min(1, t / 0.12) * 0.09;
-      const slide = t <= 0.12 ? 0 : (t - 0.12) / 0.88;
-      for (const c of sideRollControllers) {
-        c.portP.group.position.y = c.baseY + lift;
-        c.stbdP.group.position.y = c.baseY + lift;
-        c.portP.group.position.z = c.portP.baseZ - slide * c.slideDist;
-        c.stbdP.group.position.z = c.stbdP.baseZ + slide * c.slideDist;
-      }
-    } else {
-      const theta = t * ((83 * Math.PI) / 180);
-      for (const c of foldingControllers) {
-        c.aftPair.h1.rotation.z = +theta;
-        c.aftPair.h2.rotation.z = -2 * theta;
-        c.fwdPair.h1.rotation.z = -theta;
-        c.fwdPair.h2.rotation.z = +2 * theta;
-      }
-    }
+    for (const c of holdControllers) c.apply(u);
   };
 
   const applyCargoLevel = (lvl) => {
@@ -283,5 +419,12 @@ export function buildHatchesAndCargo(spec, holds, holdFloorY, mats) {
     }
   };
 
-  return { group: root, applyHatchOpen, applyCargoLevel, pivotsForQc };
+  root.userData.qcMeta = {
+    hatchType,
+    holdCount: holds.length,
+    cleatCount: cleatBoltMats.length,
+    panelNames,
+  };
+
+  return { group: root, applyHatchOpen, applyHoldOpen, applyCargoLevel, pivotsForQc };
 }

@@ -18,6 +18,8 @@
    - **Gerak & batas (`R-KIN-01`, `R-COLL-01`):** uji pose joint pada `min`, `tengah`, `maks` serta `demo(t)` (`t = 0..1`).
    - **Audit *pairwise* & irisan segitiga aktual (`R-COLL-02`):** cek tabrakan berpasangan antar-bagian berdekatan, dan gunakan irisan segitiga aktual (bukan AABB kasar) untuk ruang bebas (*clearance*) pada mesh hasil `mergeStaticByMaterial`.
    - **Uji keterhubungan ujung / anti-melayang (`R-MATE-02`):** pastikan ujung konsol, tangga, bordes, dan pagar berjarak ≤ 8 cm ke permukaan struktur/tiang penopang.
+   - **Kelengkapan detail & pemisahan part (`R-DETAIL-01`, `R-PART-01`):** setiap fitur wajib REF punya bagian bernama; bagian ber-joint/terpisah tidak tergabung ke bodi statis.
+   - **Air tidak tembus (`R-WATER-01`, aset berair):** 0 permukaan air terlihat di ruang tertutup pada sarat min & maks.
    - **Deterministik & label (`R-DET-01`, `R-SRC-01`):** 0 `Math.random()` / `Date.now()`, asumsi `❓` bertanda.
 3. Jika ada `Blocker` atau `Major`, perbaiki langsung lalu ulangi langkah 2 hingga lulus 100%.
 4. Laporkan ringkasan hasil QC dalam format teks singkat (`daftar-cek-qc.md`), lalu serahkan ke user untuk **QC visual**.

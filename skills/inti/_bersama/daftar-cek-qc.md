@@ -4,6 +4,21 @@
 
 ---
 
+## Kosakata Kedetailan (dipakai di spek & laporan QC)
+
+| Istilah | Arti | Contoh kapal curah |
+|---|---|---|
+| **Primer** (siluet) | Bentuk besar yang terbaca dari jauh. | Lambung, bangunan akomodasi, deretan palka. |
+| **Sekunder** | Bagian besar yang menempel pada bentuk primer. | Tutup palka, crane, dek bertingkat, pagar. |
+| **Tersier** | Detail kecil penanda "asli". | Baut/klem tepi palka, engsel, lampu, bingkai jendela. |
+| **Hero / latar** | Tingkat detail mengikuti jarak kamera di video. | Tutup palka yang disorot = *hero* (wajib sampai tersier); ruang tak terlihat = latar (cukup primer). ❓ penentuan hero/latar per adegan oleh user. |
+| **Pemisahan part** (*part breakdown*) | Bagian yang di dunia nyata terpisah/bergerak dibuat sebagai objek bernama sendiri. | Panel tutup palka terpisah per panel, bukan satu blok. |
+| **Clipping / tembus** | Dua benda saling menembus. | Bidang air laut terlihat di dalam lambung/palka. |
+
+Urutan kerja: **primer → sekunder → tersier**. Jangan menambah detail tersier bila siluet primer masih `Miss`.
+
+---
+
 ## Bagian A — Cek Teknis / Teks (Oleh Agen)
 
 Jalankan pengecekan koordinat, *bounding box*, dan struktur kode sebelum menyerahkan aset ke user:
@@ -14,6 +29,9 @@ Jalankan pengecekan koordinat, *bounding box*, dan struktur kode sebelum menyera
 4. **Bentuk asli, bevel, artikulasi & material (`R-BEVEL-01`, `R-FORM-01`, `R-ART-01`, `R-MAT-01`):** gunakan `BEVEL_PRESET` per material; rangka baja memakai `ibeam`/`gussetPlate`, pagar pakai `pipeBetween`, roda/bagian lengkung pakai `lathe`/`extrude` (bukan `rbox` polos); bukaan berlapis; marka tetap datar; permukaan memakai material bertekstur prosedural (`materials.js`) dengan UV seragam.
 5. **Deterministik & performa (`R-DET-01`, `R-PERF-01`):** tanpa `Math.random()` / `Date.now()`; bagian statis digabung (`mergeStaticByMaterial` di `src/core/helpers.js`); jumlah segitiga dan mesh masuk anggaran.
 6. **Label asal (`R-SRC-01`):** semua asumsi `❓` tertulis jelas di spek dan komentar kode.
+7. **Kelengkapan fitur wajib (`R-DETAIL-01`):** setiap butir "fitur wajib" di kartu `REF-0xx` punya bagian bernama (`mesh.name`) di aset; laporkan yang belum ada beserta tingkatnya (primer/sekunder/tersier).
+8. **Pemisahan part (`R-PART-01`):** bagian yang punya joint atau yang di dunia nyata terpisah tidak ikut tergabung (`mergeStaticByMaterial`) dengan bodi statis.
+9. **Air tidak tembus (`R-WATER-01`):** untuk aset terapung/berair, tidak ada permukaan air yang terlihat di dalam lambung/palka/ruang tertutup pada sarat (draft) minimum dan maksimum.
 
 ---
 
@@ -29,6 +47,8 @@ User membandingkan hasil 3D di viewer dengan kartu referensi `REF-0xx`, lalu men
 | **4. Material & warna** | Kontras warna industri natural; tekstur permukaan halus (pelat, baja, kisi *grating*, karet) terbaca alami tanpa kesan plastik polos. |
 | **5. Penopang (*tectonics*)** | Kaki, *bracket*, pelat dasar, dan baut sambungan terlihat masuk akal. |
 | **6. Gerak (*joint*)** | Saat slider / `demo(t)` dijalankan, gerak terasa natural dan tidak menabrak bodi. |
+| **7. Kelengkapan detail** | Primer, sekunder, dan tersier sesuai status *hero*/latar; ciri khas (mis. baut/klem palka) ada. Bila terasa "gak nyata", cocokkan dengan `penanda-nyata.md`. |
+| **8. Pemisahan part & tembus** | Bagian yang seharusnya terpisah bisa dipilih sendiri; tidak ada air atau benda lain yang tembus. |
 
 *(Kategori pencahayaan & gradasi warna video akan ditambahkan saat skill 9 Render dibuat.)*
 
@@ -42,9 +62,9 @@ User membandingkan hasil 3D di viewer dengan kartu referensi `REF-0xx`, lalu men
 | Tingkat | Arti | Contoh nyata dari proyek ini |
 |---|---|---|
 | **`Blocker`** | Menghalangi fungsi/akurasi dasar; wajib diperbaiki dulu. | Skala salah jauh, *face* terbalik, anggaran segitiga jauh terlewati. |
-| **`Major`** | Kesalahan bentuk/gerak utama yang langsung terlihat. | Pivot engsel di dalam tiang sudut; tali tidak tersambung ke mata tali. |
-| **`Minor`** | Celah kecil atau ketidakrapian lokal. | Celah 3 cm `jalanPuncak ↔ jalanKepala`; `camKeeper` melayang 6 cm. |
-| **`Note`** | Catatan polesan atau pengecualian yang perlu didiskusikan. | Bevel dinding *corrugated* kontainer. |
+| **`Major`** | Kesalahan bentuk/gerak utama yang langsung terlihat. | Pivot engsel di dalam tiang sudut; tali tidak tersambung ke mata tali; air laut tembus ke dalam palka; panel tutup palka masih tergabung sehingga tidak bisa dibuka. |
+| **`Minor`** | Celah kecil atau ketidakrapian lokal. | Celah 3 cm `jalanPuncak ↔ jalanKepala`; `camKeeper` melayang 6 cm; detail tersier (baut/klem palka) hilang di aset *hero*. |
+| **`Note`** | Catatan polesan atau pengecualian yang perlu didiskusikan. | Bevel dinding *corrugated* kontainer; detail tersier hilang di aset latar. |
 
 ### Putusan Akhir Aset
 
@@ -57,6 +77,7 @@ User membandingkan hasil 3D di viewer dengan kartu referensi `REF-0xx`, lalu men
 ```text
 QC <Kode> (<nama aset>)  seed <N>  <X>k segitiga / anggaran <Y>k  <Z> mesh
 [<Tingkat>] <bagian> <temuan + posisi/ukuran>
+            contoh: [Minor] K:hatchCover tersier: baut/klem tepi tidak ada
 [OK]        <cek yang lolos, misal: 0 tembus pada pose min/tengah/maks>
 Putusan sementara: LULUS DENGAN CATATAN (menunggu QC visual user)
 ```

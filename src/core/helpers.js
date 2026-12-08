@@ -328,6 +328,8 @@ export function nm(name, obj) {
 }
 
 // Gabungkan mesh statis bermaterial sama di dalam sebuah Group agar hemat draw call (R-PERF-01).
+// Identitas tiap bagian asli (rentang segitiga, jalur nama, kotak batas lokal) disimpan di
+// mesh.userData.mergedParts agar klik QC & hover di viewer tetap menunjuk bagian aslinya.
 // Catatan: mesh gabungan berjauhan punya AABB melintasi ruang kosong; cek clearance wajib pakai
 // irisan segitiga aktual (bukan AABB kasar).
 export function mergeStaticByMaterial(group, fallbackName, { recursive = false } = {}) {
@@ -336,7 +338,7 @@ export function mergeStaticByMaterial(group, fallbackName, { recursive = false }
   const buckets = new Map();
   const toRemove = [];
 
-  const collect = (node) => {
+  const collect = (node, relPath = []) => {
     for (const child of [...node.children]) {
       if (child.isMesh) {
         if (child.isInstancedMesh) continue;
@@ -355,11 +357,37 @@ export function mergeStaticByMaterial(group, fallbackName, { recursive = false }
         for (const k of Object.keys(g.attributes)) {
           if (k !== 'position' && k !== 'normal' && !(keepUv && k === 'uv')) g.deleteAttribute(k);
         }
-        if (!buckets.has(mat)) buckets.set(mat, { mat, geos: [], name: child.name || fallbackName });
-        buckets.get(mat).geos.push(g);
+        if (!buckets.has(mat)) buckets.set(mat, { mat, geos: [], parts: [], faceCursor: 0, name: child.name || fallbackName });
+        const bucket = buckets.get(mat);
+        const faceCount = Math.floor(g.attributes.position.count / 3);
+        const prevParts = child.userData?.mergedParts;
+        if (prevParts?.length) {
+          for (const p of prevParts) {
+            bucket.parts.push({
+              startFace: bucket.faceCursor + p.startFace,
+              endFace: bucket.faceCursor + p.endFace,
+              name: p.name,
+              subPath: [...relPath, ...p.subPath],
+              box: p.box.clone().applyMatrix4(m),
+            });
+          }
+        } else {
+          g.computeBoundingBox();
+          const partName = child.name || fallbackName;
+          bucket.parts.push({
+            startFace: bucket.faceCursor,
+            endFace: bucket.faceCursor + faceCount,
+            name: partName,
+            subPath: [...relPath, partName],
+            box: g.boundingBox ? g.boundingBox.clone() : new THREE.Box3(),
+          });
+        }
+        bucket.faceCursor += faceCount;
+        bucket.geos.push(g);
         toRemove.push(child);
       } else if (recursive && child.isGroup) {
-        collect(child);
+        const nextPath = child.name && !child.name.startsWith('socket:') ? [...relPath, child.name] : relPath;
+        collect(child, nextPath);
       }
     }
   };
@@ -369,12 +397,13 @@ export function mergeStaticByMaterial(group, fallbackName, { recursive = false }
     ch.parent.remove(ch);
     ch.geometry.dispose();
   }
-  for (const { mat, geos, name } of buckets.values()) {
+  for (const { mat, geos, parts, name } of buckets.values()) {
     const merged = mergeGeometries(geos, false);
     for (const g of geos) g.dispose();
     const mesh = new THREE.Mesh(merged, mat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+    mesh.userData.mergedParts = parts;
     group.add(nm(name, mesh));
   }
   return group;

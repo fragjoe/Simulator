@@ -28,7 +28,7 @@ import { paint, paintedPlate } from '../../../core/materials.js';
 import { shadowAll } from '../../../core/helpers.js';
 import { hold } from '../../../core/anim.js';
 import { addSea } from '../../../komponen/sea.js';
-import { buildHullAssembly } from './hull.js';
+import { buildHullAssembly, buildWaterlineCutout } from './hull.js';
 import { buildHatchesAndCargo } from './hatches.js';
 import { buildSuperstructure } from './superstructure.js';
 import { buildDeckCranes } from './deck-crane.js';
@@ -256,7 +256,9 @@ export default {
     hatchCoaming: 'Dinding coaming palka',
     coamingTopRail: 'Bibir rel atas coaming',
     coamingStiffener: 'Rusuk pengaku coaming',
-    coamingCleat: 'Kunci pengaman tutup palka',
+    coamingCleat: 'Baut klem pengaman tepi coaming',
+    coamingCleatBracket: 'Dudukan klem tepi coaming',
+    hatchDriveBox: 'Motor penggerak tutup palka',
     foldingHydraulicBox: 'Rumah engsel hidrolik folding',
     foldingHydraulicCylinder: 'Silinder hidrolik folding',
     hatchTrackwayGroup: 'Rel geser tutup palka',
@@ -264,6 +266,12 @@ export default {
     trackwayLeg: 'Kaki penyangga rel geser',
     hatchCoverPanel: 'Panel tutup palka',
     hatchCoverRib: 'Rusuk pengaku tutup palka',
+    hatchEdgeCleat: 'Lug klem tepi panel palka',
+    hatchCrossJointClamp: 'Klem sambungan tengah panel palka',
+    hatchRubberSeal: 'Seal karet kedap air tutup palka',
+    hatchHinge: 'Engsel lipat panel tutup palka',
+    hatchLiftingPadeye: 'Kupingan angkat tutup palka',
+    hatchWheelHousing: 'Rumah roda tutup palka',
     hatchCoverWheel: 'Roda geser tutup palka',
     grainCargoPile: 'Tumpukan biji curah',
     grainCargoBody: 'Isi biji dalam palka',
@@ -288,6 +296,8 @@ export default {
     exteriorStair: 'Balok tangga luar antar-tingkat',
     exteriorStairRail: 'Pegangan pipa tangga luar',
     exteriorStairTread: 'Anak tangga kisi luar',
+    exteriorStairLanding: 'Bordes pendaratan tangga luar',
+    funnelAccessLadder: 'Tangga akses platform cerobong',
     liferaftCradle: 'Rangka dudukan rakit penolong',
     liferaftCanister: 'Tabung rakit penolong (liferaft)',
     lifebuoyRing: 'Pelampung cincin oranye (lifebuoy)',
@@ -303,6 +313,15 @@ export default {
     bridgeCatwalkBracket: 'Konsol catwalk kaca anjungan',
     bridgeFrontSignboard: 'Papan keselamatan depan anjungan',
     deckFloodlight: 'Lampu sorot dek anjungan',
+    deckFloodlightBracket: 'Braket lampu sorot dek',
+    deckFloodlightLens: 'Lensa nyala lampu sorot',
+    deckWorkLightHousing: 'Rumah lampu dinding teras',
+    deckWorkLight: 'Lampu kerja dinding teras',
+    mastheadLightHousing: 'Rumah lampu navigasi tiang',
+    mastheadLight: 'Lampu navigasi tiang (masthead)',
+    sternLightHousing: 'Rumah lampu navigasi buritan',
+    sternLight: 'Lampu navigasi buritan (stern)',
+    navLightHousing: 'Rumah layar lampu navigasi sisi',
     bridgeWingFloor: 'Lantai sayap anjungan',
     bridgeWingWall: 'Dinding sayap anjungan',
     bridgeWingFloorWindow: 'Jendela pandang bawah sayap anjungan',
@@ -410,6 +429,8 @@ export default {
       grain: paint(GRAIN_COLORS[p.grainType] ?? GRAIN_COLORS.Gandum, 0.92),
       bronze: new THREE.MeshStandardMaterial({ color: 0xb88a3e, roughness: 0.30, metalness: 0.86 }),
       glass: new THREE.MeshStandardMaterial({ color: 0x162b3d, roughness: 0.08, metalness: 0.38, envMapIntensity: 1.5 }),
+      lightWarm: new THREE.MeshStandardMaterial({ color: 0xfff5db, emissive: 0xffdf99, emissiveIntensity: 1.15, roughness: 0.18 }),
+      lightWhite: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff6dc, emissiveIntensity: 1.25, roughness: 0.16 }),
     };
 
     const { holds, craneXs } = computeHoldLayout(spec);
@@ -435,23 +456,48 @@ export default {
     const cranes = buildDeckCranes(spec, craneXs, mats);
     if (cranes.group.children.length > 0) shipBody.add(cranes.group);
 
-    // 5. Permukaan air laut opsional di y = 0 (pakai ulang komponen sea.js!)
+    // 5. Permukaan air laut opsional di y = 0 dengan lubang kontur lambung (R-WATER-01: 0 air tembus ke palka!)
     if (p.showSea) {
-      addSea(a, { seabed: -22, radius: 500, waveSpeed: 0.9, waveAmp: 0.05 });
+      addSea(a, {
+        seabed: -22,
+        radius: 500,
+        waveSpeed: 0.9,
+        waveAmp: 0.05,
+        cutoutHole: buildWaterlineCutout(spec),
+      });
     }
     a.hideGround = true;
 
-    // --- Joint (R-KIN-01) ---
+    // --- Joint (R-KIN-01 & R-PART-01) ---
     a.addJoint('hatchOpen', {
-      label: 'Buka tutup palka',
+      label: 'Buka semua tutup palka',
       type: 'fn',
       min: 0,
       max: 1,
       value: 0.4,
       unit: '',
       pivots: hatches.pivotsForQc,
-      apply: (v) => hatches.applyHatchOpen(v),
+      apply: (v) => {
+        hatches.applyHatchOpen(v);
+        for (const h of holds) {
+          const hj = a.joints[`hatchHold${h.index}`];
+          if (hj) hj.value = v;
+        }
+      },
     });
+
+    // Joint per palka agar tiap tutup palka dapat dibuka/ditutup terpisah (R-PART-01)!
+    for (const h of holds) {
+      a.addJoint(`hatchHold${h.index}`, {
+        label: `Tutup palka #${h.index}`,
+        type: 'fn',
+        min: 0,
+        max: 1,
+        value: 0.4,
+        unit: '',
+        apply: (v) => hatches.applyHoldOpen(h.index, v),
+      });
+    }
 
     a.addJoint('cargoLevel', {
       label: 'Isi biji & sarat kapal',

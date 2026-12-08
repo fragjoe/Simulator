@@ -6,7 +6,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import GUI from 'lil-gui';
-import { setupQc, onBuild, updateQc, pickInfoAt, pickPanelText, tipOn, ic } from './qc.js';
+import { setupQc, onBuild, updateQc, pickInfoAt, pickStackInfoAt, pickPanelText, tipOn, ic } from './qc.js';
 import { createRng } from '../core/rng.js';
 
 import container from '../assets/muatan/container/index.js';
@@ -691,7 +691,7 @@ document.getElementById('loading')?.classList.add('hide');
 
 // Akses debug dari konsol browser: __viewer.state, __viewer.camera, dll.
 window.__viewer = {
-  state, camera, controls, scene, renderer, paramsById, frame, pickInfoAt, pickPanelText,
+  state, camera, controls, scene, renderer, paramsById, frame, pickInfoAt, pickStackInfoAt, pickPanelText,
   get actives() { return actives; },
   // Bangun ulang aset tertentu (dipakai untuk pemeriksaan otomatis)
   show(id, params = {}) {

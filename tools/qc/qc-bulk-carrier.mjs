@@ -314,7 +314,7 @@ try {
         maxSupportGap = Math.max(maxSupportGap, gap);
       }
 
-      // 8. Cek batas superstructure + uji ruang bukaan pintu (doorClearanceOk) & ruang belakang (rearClearanceOk)
+      // 8. Cek batas superstructure + uji ruang bukaan pintu, belakang, deck cap anjungan, tangga bebas tembus cap, akses tiap dek & lampu
       const supObj = a.root.getObjectByName('superstructure');
       const supBox = boxOf(supObj, a.root);
       const superBoundsOk = supBox.max.x < -cfg.expectLoa * 0.30 && supBox.min.x > -cfg.expectLoa * 0.52;
@@ -327,13 +327,13 @@ try {
       const qcMeta = supObj?.userData?.qcMeta;
       const doorBlocked = [];
       const rearBlocked = [];
+      const stairClips = [];
       if (qcMeta) {
         for (const d of qcMeta.doorChecks) {
           for (const ob of qcMeta.obstacleBoxes) {
             if (boxOverlap(d, ob)) doorBlocked.push(`${d.tag} vs ${ob.tag}`);
           }
         }
-        // Cek tangga servis belakang tidak menabrak saluran ventilasi casing
         const rearSt = qcMeta.obstacleBoxes.find((o) => o.tag === 'rearServiceStair');
         if (rearSt) {
           for (const ob of qcMeta.obstacleBoxes) {
@@ -342,17 +342,100 @@ try {
             }
           }
         }
-        // Cek ramp sekoci free-fall bersih di belakang tepi aftDeckBack (gap >= 0,35 m)
         if (qcMeta.freefallFrontX !== null) {
           const ffGap = qcMeta.aftDeckBack - qcMeta.freefallFrontX;
           if (ffGap < 0.35) rearBlocked.push(`freefallGap=${ffGap.toFixed(2)}m`);
         }
+        // Cek setiap tangga luar bebas menembus seluruh accommodationDeckCap
+        for (const st of qcMeta.stairChecks || []) {
+          for (const cap of qcMeta.deckCapBoxes || []) {
+            if (boxOverlap(st, cap)) stairClips.push(`${st.tag} vs ${cap.name}`);
+          }
+        }
       }
       const doorClearanceOk = Boolean(qcMeta) && doorBlocked.length === 0;
       const rearClearanceOk = Boolean(qcMeta) && rearBlocked.length === 0;
+      const stairClearanceOk = Boolean(qcMeta) && stairClips.length === 0;
+      const expectedDecks = (qcMeta ? qcMeta.tierCount - 1 : 0) + 3; // cap_1..cap_N + funnelBridgeDeck + funnelServiceDeck + compassDeck
+      const deckAccessOk = Boolean(qcMeta) && (qcMeta.deckAccessList?.length || 0) >= expectedDecks;
+      const bridgeCapCleanOk = Boolean(qcMeta) &&
+        qcMeta.bridgeBaseY >= qcMeta.topCapMaxY - 0.005 &&
+        qcMeta.bridgeFrontX <= qcMeta.topCapFrontX - 0.30;
       // Cek khusus batas lebar Terusan Panama pada Panamax (suprastruktur + bridge wing + crane <= beam + 0,10 m)
       const supWidth = +(supBox.max.z - supBox.min.z).toFixed(2);
       const panamaxWidthOk = cfg.params.shipClass !== 'Panamax' || supWidth <= cfg.expectBeam + 0.12;
+
+      // 8b. Cek kelengkapan lampu (R-DETAIL-01) & klem/baut palka + pemisahan part panel palka (R-PART-01)
+      const foundLeaves = new Set();
+      a.root.traverse((o) => {
+        if (o.name) foundLeaves.add(o.name);
+        if (o.userData?.mergedParts) {
+          for (const p of o.userData.mergedParts) foundLeaves.add(p.subPath[p.subPath.length - 1]);
+        }
+      });
+      const requiredLights = [
+        'deckFloodlight', 'deckFloodlightBracket', 'deckFloodlightLens',
+        'navSideLight', 'navLightHousing', 'navLightVisor',
+        'deckWorkLight', 'mastheadLight', 'sternLight',
+      ];
+      const missingLights = requiredLights.filter((k) => !foundLeaves.has(k));
+      const lightsOk = missingLights.length === 0;
+
+      const hatchMeta = a.root.getObjectByName('hatchSystem')?.userData?.qcMeta;
+      const requiredHatchDetails = ['coamingCleat', 'coamingCleatBracket', 'hatchEdgeCleat', 'hatchCrossJointClamp', 'hatchRubberSeal', 'hatchLiftingPadeye'];
+      const missingHatchDetails = requiredHatchDetails.filter((k) => !foundLeaves.has(k));
+      const hatchCleatOk = Boolean(hatchMeta) && hatchMeta.cleatCount >= cfg.expectHolds * 20 && missingHatchDetails.length === 0;
+
+      // Cek pemisahan part tutup palka (R-PART-01): buka hanya Palka #1, pastikan Palka #2 & coaming diam!
+      a.set('hatchOpen', 0);
+      a.root.updateMatrixWorld(true);
+      const h1Obj = a.root.getObjectByName(cfg.expectCranes === 0 ? 'hatchCoverPort_1' : 'foldHingeAft_1');
+      const h2Obj = a.root.getObjectByName(cfg.expectCranes === 0 ? 'hatchCoverPort_2' : 'foldHingeAft_2');
+      const coamObj = a.root.getObjectByName('hatchCoamingGroup');
+      const h1Box0 = boxOf(h1Obj, a.root);
+      const h2Box0 = boxOf(h2Obj, a.root);
+      const coamBox0 = boxOf(coamObj, a.root);
+      a.set('hatchHold1', 1);
+      a.root.updateMatrixWorld(true);
+      const h1Box1 = boxOf(h1Obj, a.root);
+      const h2Box1 = boxOf(h2Obj, a.root);
+      const coamBox1 = boxOf(coamObj, a.root);
+      const h1Moved = h1Box0.min.distanceTo(h1Box1.min) + h1Box0.max.distanceTo(h1Box1.max);
+      const h2Moved = h2Box0.min.distanceTo(h2Box1.min) + h2Box0.max.distanceTo(h2Box1.max);
+      const coamMoved = coamBox0.min.distanceTo(coamBox1.min) + coamBox0.max.distanceTo(coamBox1.max);
+      const hatchBreakdownOk = h1Moved > 1.0 && h2Moved < 0.001 && coamMoved < 0.001;
+      a.set('hatchOpen', 0.4);
+
+      // 8c. Cek air laut tidak tembus ke dalam palka (R-WATER-01) pada ballast & loaded + pasang surut!
+      const seaAsset = def.create({ ...cfg.params, showSea: true });
+      const seaMesh = seaAsset.root.getObjectByName('seaWater');
+      const ray = new THREE.Raycaster();
+      const down = new THREE.Vector3(0, -1, 0);
+      let waterInsideHits = 0;
+      let waterOutsideMisses = 0;
+      for (const lvl of [0, 1]) {
+        seaAsset.set('cargoLevel', lvl);
+        for (const tide of [-1.2, 0, 1.2]) {
+          seaAsset.set('tide', tide);
+          seaAsset.root.updateMatrixWorld(true);
+          for (let i = 1; i <= cfg.expectHolds; i++) {
+            const sock = seaAsset.sockets[`hold_${i}`];
+            const wp = new THREE.Vector3();
+            sock.getWorldPosition(wp);
+            for (const [ox, oz] of [[0, 0], [-4.5, -4.5], [4.5, 4.5], [-4.5, 4.5], [4.5, -4.5]]) {
+              ray.set(new THREE.Vector3(wp.x + ox, 30, wp.z + oz), down);
+              if (ray.intersectObject(seaMesh, false).length > 0) waterInsideHits++;
+            }
+          }
+          // Pastikan di luar lambung tetap ada permukaan air (0 celah antara air & kulit lambung!)
+          for (const side of [-1, 1]) {
+            ray.set(new THREE.Vector3(0, 30, side * (cfg.expectBeam / 2 + 0.15)), down);
+            if (ray.intersectObject(seaMesh, false).length === 0) waterOutsideMisses++;
+          }
+        }
+      }
+      seaAsset.dispose();
+      const waterClipOk = waterInsideHits === 0 && waterOutsideMisses === 0;
 
       // 9. Cek proporsi bulbous bow (menonjol 1,5..6,0 m di depan linggi, bukan kerucut panjang!)
       const fcBox = boxOf(a.root.getObjectByName('forecastleDeck'), a.root);
@@ -393,10 +476,23 @@ try {
         superBoundsOk,
         doorClearanceOk,
         rearClearanceOk,
+        stairClearanceOk,
+        deckAccessOk,
+        bridgeCapCleanOk,
         panamaxWidthOk,
+        lightsOk,
+        hatchCleatOk,
+        hatchBreakdownOk,
+        waterClipOk,
         supWidth,
+        cleatCount: hatchMeta?.cleatCount ?? 0,
         doorBlocked,
         rearBlocked,
+        stairClips,
+        missingLights,
+        missingHatchDetails,
+        waterInsideHits,
+        waterOutsideMisses,
         superProfile: qcMeta ? `${qcMeta.tierCount}T · ${qcMeta.frontStyle} · ${qcMeta.provisionCraneCount}PC` : 'none',
         bulbOk,
         socketsOk: socketCount === expectedSockets,
@@ -431,7 +527,14 @@ try {
         r.superBoundsOk &&
         r.doorClearanceOk &&
         r.rearClearanceOk &&
+        r.stairClearanceOk &&
+        r.deckAccessOk &&
+        r.bridgeCapCleanOk &&
         r.panamaxWidthOk &&
+        r.lightsOk &&
+        r.hatchCleatOk &&
+        r.hatchBreakdownOk &&
+        r.waterClipOk &&
         r.bulbOk &&
         r.socketsOk &&
         r.demoOk

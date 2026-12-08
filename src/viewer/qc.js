@@ -1,17 +1,29 @@
 // Alat QC di viewer:
 //  1. Klik bagian objek → breadcrumb (bisa diklik untuk naik ke induknya), tooltip detail, salin kode ringkas.
+//     Mendukung peta bagian asli (mergedParts), klik ulang tembus lapis, dan intip nama saat hover (mouse).
 //  2. Tombol sudut kamera tetap (umum + khusus per aset lewat asset.views).
 import * as THREE from 'three';
 
 let ctx; // { renderer, camera, controls, scene, state, getActives }
-let selected = null; // Object3D terpilih (mesh, group, atau root aset)
+let selected = null; // { obj: Object3D, part: MergedPart | null }
+let selectedLocalMat = null; // matriks kotak lokal untuk boxHelper bagian mergedParts
 let boxHelper = null;
 const ray = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
+const indexCache = new WeakMap(); // cache indeks jalur & jumlah bagian per asset.root
+const lastPick = {
+  x: -999,
+  y: -999,
+  cam: new THREE.Vector3(),
+  tgt: new THREE.Vector3(),
+  stack: [],
+  idx: 0,
+};
 
 // ---------- UI ----------
-// Gaya ada di src/ui.css. Ikon: Tabler Icons (kelas "ti ti-<nama>").
+// Gaya ada di src/viewer/ui.css. Ikon: Tabler Icons (kelas "ti ti-<nama>").
 export const ic = (name) => `<i class="ti ti-${name}"></i>`;
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
 function injectUi() {
   for (const [id, cls] of [['pick', 'ui-panel'], ['views', 'ui-panel'], ['qcTip', '']]) {
@@ -22,23 +34,87 @@ function injectUi() {
   }
 }
 
-// Tooltip kustom (tanpa jeda). Dipakai di panel pick, tombol kamera, dan UI viewer.
+// Tooltip kustom (tanpa jeda). Dipakai di panel pick, tombol kamera, UI viewer, dan hover 3D.
 export function tipOn(el, html) {
   el.dataset.tip = '1';
   el._tip = html;
 }
+
+function positionTip(tip, clientX, clientY) {
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = `${Math.min(clientX + 12, innerWidth - w - 8)}px`;
+  tip.style.top = `${Math.min(clientY + 14, innerHeight - h - 8)}px`;
+}
+
 function setupTooltip() {
   const tip = document.getElementById('qcTip');
-  const hideTip = () => (tip.style.display = 'none');
-  addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse') return hideTip();
-    const t = e.target.closest?.('[data-tip]');
-    if (!t) return hideTip();
-    tip.innerHTML = typeof t._tip === 'function' ? t._tip() : t._tip;
+  let hoverTimer = null;
+  let lastHoverAt = 0;
+  let hoverPt = null;
+  let tipSource = null; // 'ui' | '3d' | null
+
+  const cancelHover = () => {
+    if (hoverTimer) {
+      clearTimeout(hoverTimer);
+      hoverTimer = null;
+    }
+    hoverPt = null;
+  };
+  const hideTip = () => {
+    cancelHover();
+    tipSource = null;
+    tip.style.display = 'none';
+  };
+  const runHover3D = () => {
+    hoverTimer = null;
+    if (!hoverPt || !ctx) return;
+    lastHoverAt = performance.now();
+    const { x, y } = hoverPt;
+    const stack = pickStackAt(x, y);
+    if (!stack.length) {
+      if (tipSource === '3d') {
+        tipSource = null;
+        tip.style.display = 'none';
+      }
+      return;
+    }
+    const d = describe(stack[0]);
+    if (!d) return;
+    const label = d.leafName ? labelOf(d.def, d.leafName) : `${d.def.label} (${d.def.code ?? d.def.id})`;
+    const extra = stack.length > 1 ? ` <span class="dim">· ${stack.length}</span>` : '';
+    tip.classList.add('mini');
+    tip.innerHTML = `${esc(label)}${extra}`;
     tip.style.display = 'block';
-    const w = tip.offsetWidth, h = tip.offsetHeight;
-    tip.style.left = `${Math.min(e.clientX + 12, innerWidth - w - 8)}px`;
-    tip.style.top = `${Math.min(e.clientY + 14, innerHeight - h - 8)}px`;
+    tipSource = '3d';
+    positionTip(tip, x, y);
+  };
+
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || e.buttons !== 0) return hideTip();
+    const t = e.target.closest?.('[data-tip]');
+    if (t) {
+      cancelHover();
+      tip.classList.remove('mini');
+      tip.innerHTML = typeof t._tip === 'function' ? t._tip() : t._tip;
+      tip.style.display = 'block';
+      tipSource = 'ui';
+      positionTip(tip, e.clientX, e.clientY);
+      return;
+    }
+    if (ctx && e.target === ctx.renderer.domElement) {
+      hoverPt = { x: e.clientX, y: e.clientY };
+      if (tipSource === 'ui') {
+        tipSource = null;
+        tip.style.display = 'none';
+      } else if (tipSource === '3d' && tip.style.display === 'block') {
+        positionTip(tip, e.clientX, e.clientY);
+      }
+      const elapsed = performance.now() - lastHoverAt;
+      if (elapsed >= 55 && !hoverTimer) runHover3D();
+      else if (!hoverTimer) hoverTimer = setTimeout(runHover3D, Math.max(16, 55 - elapsed));
+      return;
+    }
+    hideTip();
   });
   addEventListener('pointerdown', hideTip);
   addEventListener('wheel', hideTip, { passive: true });
@@ -70,25 +146,76 @@ function chainOf(obj, root) {
   return chain;
 }
 const pathOf = (obj, root) => chainOf(obj, root).map((o) => o.name).join(' › ');
+const normalizeTarget = (t) => (!t ? null : 'obj' in t ? t : { obj: t, part: null });
+const targetKey = (t) => (t.part ? `${t.obj.uuid}:${t.part.startFace}` : t.obj.uuid);
+
+function findMergedPart(parts, faceIndex) {
+  if (!parts?.length || faceIndex == null) return null;
+  let lo = 0, hi = parts.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const p = parts[mid];
+    if (faceIndex < p.startFace) hi = mid - 1;
+    else if (faceIndex >= p.endFace) lo = mid + 1;
+    else return p;
+  }
+  return null;
+}
+
+// Indeks semua bagian bernama per aset (termasuk sub-bagian mergedParts) agar shortCode & hover O(1).
+function getAssetIndex(root) {
+  let idx = indexCache.get(root);
+  if (idx) return idx;
+  const allPaths = new Set();
+  const sameMap = new Map();
+  const addSame = (key, item) => {
+    let arr = sameMap.get(key);
+    if (!arr) sameMap.set(key, (arr = []));
+    arr.push(item);
+  };
+  root.traverse((o) => {
+    if (o === root) return;
+    if (o.isMesh && o.userData?.mergedParts?.length) {
+      const parentNames = chainOf(o.parent, root).map((x) => x.name);
+      for (const p of o.userData.mergedParts) {
+        const pp = [...parentNames, ...p.subPath].join(' › ');
+        allPaths.add(pp);
+        addSame(`M:${pp}`, p);
+      }
+      return;
+    }
+    if (o.isMesh || o.name) {
+      const pp = pathOf(o, root);
+      if (!pp) return;
+      allPaths.add(pp);
+      addSame(`${o.isMesh ? 'M' : 'G'}:${pp}`, o);
+    }
+  });
+  const leafCount = new Map();
+  const topLastCount = new Map();
+  for (const pp of allPaths) {
+    const q = pp.split(' › ');
+    const leaf = q[q.length - 1];
+    const tl = q.length > 1 ? `${q[0]}/${leaf}` : q[0];
+    leafCount.set(leaf, (leafCount.get(leaf) ?? 0) + 1);
+    topLastCount.set(tl, (topLastCount.get(tl) ?? 0) + 1);
+  }
+  idx = { leafCount, topLastCount, sameMap };
+  indexCache.set(root, idx);
+  return idx;
+}
 
 // Kode unik ringkas, mis. "C:pintuKanan/batang#1@0.34". Jalur dipendekkan selama tetap unik.
-function shortCode(def, asset, obj, path, idx, total) {
+function shortCode(def, asset, target, path, idx, total) {
   const prefix = def.code ?? def.id;
-  if (obj === asset.root) return prefix;
+  if (!target.part && target.obj === asset.root) return prefix;
+  const { leafCount, topLastCount } = getAssetIndex(asset.root);
   const parts = path.split(' › ');
-  const all = new Set();
-  asset.root.traverse((o) => {
-    if (o !== asset.root && (o.isMesh || o.name)) all.add(pathOf(o, asset.root));
-  });
-  const last = (pp) => pp.split(' › ').slice(-1)[0];
-  const topLast = (pp) => {
-    const q = pp.split(' › ');
-    return q.length > 1 ? `${q[0]}/${q[q.length - 1]}` : q[0];
-  };
   const leaf = parts[parts.length - 1];
+  const topLast = parts.length > 1 ? `${parts[0]}/${leaf}` : parts[0];
   let name;
-  if ([...all].filter((pp) => last(pp) === leaf).length === 1) name = leaf;
-  else if ([...all].filter((pp) => topLast(pp) === topLast(path)).length === 1) name = topLast(path);
+  if (leafCount.get(leaf) === 1) name = leaf;
+  else if (topLastCount.get(topLast) === 1) name = topLast;
   else name = parts.join('/');
   let code = `${prefix}:${name}`;
   if (total > 1) code += `#${idx}`;
@@ -97,102 +224,179 @@ function shortCode(def, asset, obj, path, idx, total) {
   return code;
 }
 
-function describe(obj) {
+function describe(rawTarget) {
+  const target = normalizeTarget(rawTarget);
+  if (!target) return null;
+  const { obj, part } = target;
   const owner = ownerOf(obj);
   if (!owner) return null;
   const { def, asset } = owner;
-  const path = pathOf(obj, asset.root);
-  const isGroup = !obj.isMesh;
+  const assetIdx = getAssetIndex(asset.root);
 
-  // nomor urut di antara objek sejenis (mesh/kelompok) dengan jalur yang sama
-  const same = [];
-  if (obj !== asset.root)
-    asset.root.traverse((o) => {
-      if (o !== asset.root && !o.isMesh === isGroup && pathOf(o, asset.root) === path) same.push(o);
-    });
-  const idx = Math.max(1, same.indexOf(obj) + 1);
+  const parentChain = part ? chainOf(obj.parent, asset.root) : chainOf(obj, asset.root);
+  const pathNames = part ? [...parentChain.map((o) => o.name), ...part.subPath] : parentChain.map((o) => o.name);
+  const path = pathNames.join(' › ');
+  const isGroup = !part && !obj.isMesh;
+
+  const same = (!part && obj === asset.root) ? [] : (assetIdx.sameMap.get(`${isGroup ? 'G' : 'M'}:${path}`) ?? []);
+  const item = part ?? obj;
+  const idx = Math.max(1, same.indexOf(item) + 1);
   const total = Math.max(1, same.length);
 
-  const box = new THREE.Box3().setFromObject(obj);
+  let box;
+  if (part && part.box && !part.box.isEmpty()) {
+    obj.updateWorldMatrix(true, false);
+    box = part.box.clone().applyMatrix4(obj.matrixWorld);
+  } else {
+    box = new THREE.Box3().setFromObject(obj);
+  }
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
   const local = asset.root.worldToLocal(center.clone());
   const colors = new Set();
-  let parts = 0;
-  obj.traverse((o) => {
-    if (!o.isMesh) return;
-    parts++;
-    if (o.material?.color) colors.add(`#${o.material.color.getHexString()}`);
-  });
+  let partsCount = 0;
+  if (part) {
+    partsCount = 1;
+    if (obj.material?.color) colors.add(`#${obj.material.color.getHexString()}`);
+  } else {
+    obj.traverse((o) => {
+      if (!o.isMesh) return;
+      partsCount += o.userData?.mergedParts?.length || 1;
+      if (o.material?.color) colors.add(`#${o.material.color.getHexString()}`);
+    });
+  }
 
   return {
-    def, asset, obj, path, idx, total, size, local, center,
-    colors: [...colors], parts,
-    code: shortCode(def, asset, obj, path, idx, total),
+    def, asset, obj, part, parentChain, path, leafName: pathNames[pathNames.length - 1] ?? null,
+    idx, total, size, local, center,
+    colors: [...colors], parts: partsCount,
+    code: shortCode(def, asset, target, path, idx, total),
     radius: Math.max(size.x, size.y, size.z),
   };
 }
 
 const labelOf = (def, name) => def.labels?.[name] ?? name;
 
-// Detail untuk tooltip, tersusun ke bawah.
+// Detail untuk tooltip breadcrumb, ringkas 3 baris.
 function tipHtml(d) {
   const f = (n) => n.toFixed(2);
   const sw = (c) => `<span class="sw" style="background:${c}"></span>`;
   const col = d.colors.length === 1
     ? `${sw(d.colors[0])}${d.colors[0]}`
-    : `${d.colors.slice(0, 8).map(sw).join('')} ${d.colors.length} warna`;
+    : `${d.colors.slice(0, 5).map(sw).join('')}${d.colors.length}w`;
+  const cnt = d.total > 1 ? ` (${d.idx}/${d.total})` : '';
+  const grp = d.parts > 1 ? ` · ${d.parts} bgn` : '';
   return [
-    `<span class="dim">ID: ${d.path || d.def.id}</span>`,
-    `dari (${d.idx}/${d.total})${d.parts > 1 ? ` · ${d.parts} bagian` : ''}`,
-    `P ${f(d.size.x)} × L ${f(d.size.z)} × T ${f(d.size.y)} m`,
-    `x ${f(d.local.x)}  y ${f(d.local.y)}  z ${f(d.local.z)}`,
-    col,
-    `<span class="dim">salin → ${d.code}</span>`,
+    `${esc(d.code)}<span class="dim">${cnt}${grp}</span>`,
+    `${f(d.size.x)}×${f(d.size.z)}×${f(d.size.y)} m · ${col}`,
+    `<span class="dim">x ${f(d.local.x)} y ${f(d.local.y)} z ${f(d.local.z)}</span>`,
   ].join('\n');
 }
 
-function select(obj) {
+function layerTipHtml() {
+  const lines = [`<span class="dim">lapisan ${lastPick.idx + 1}/${lastPick.stack.length} · klik untuk ganti</span>`];
+  const maxShow = 4;
+  for (let i = 0; i < Math.min(lastPick.stack.length, maxShow); i++) {
+    const d = describe(lastPick.stack[i]);
+    if (!d) continue;
+    const lbl = d.leafName ? labelOf(d.def, d.leafName) : d.def.label;
+    const mark = i === lastPick.idx ? '▸' : ' ';
+    lines.push(`${mark}${i + 1}. ${esc(lbl)}`);
+  }
+  if (lastPick.stack.length > maxShow) lines.push(`<span class="dim">  +${lastPick.stack.length - maxShow} lagi</span>`);
+  return lines.join('\n');
+}
+
+function syncBoxHelper() {
+  if (!boxHelper || !selected) return;
+  if (selected.part && selectedLocalMat) {
+    selected.obj.updateWorldMatrix(true, false);
+    boxHelper.matrix.copy(selected.obj.matrixWorld).multiply(selectedLocalMat);
+  } else {
+    boxHelper.update();
+  }
+}
+
+function select(rawTarget, { keepStack = false } = {}) {
   const el = document.getElementById('pick');
   clearSelection();
-  if (!obj) {
+  if (!keepStack) lastPick.stack = [];
+  const target = normalizeTarget(rawTarget);
+  if (!target) {
     el.style.display = 'none';
     return;
   }
-  const d = describe(obj);
+  const d = describe(target);
   if (!d) return;
-  selected = obj;
-  boxHelper = new THREE.BoxHelper(obj, 0xff2bd6);
-  boxHelper.material.depthTest = false;
-  boxHelper.renderOrder = 20;
+  selected = target;
+
+  if (target.part && target.part.box && !target.part.box.isEmpty()) {
+    const sz = target.part.box.getSize(new THREE.Vector3());
+    sz.set(Math.max(sz.x, 0.002), Math.max(sz.y, 0.002), Math.max(sz.z, 0.002));
+    const ct = target.part.box.getCenter(new THREE.Vector3());
+    selectedLocalMat = new THREE.Matrix4().compose(ct, new THREE.Quaternion(), sz);
+    boxHelper = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)),
+      new THREE.LineBasicMaterial({ color: 0xff2bd6, depthTest: false })
+    );
+    boxHelper.matrixAutoUpdate = false;
+    boxHelper.renderOrder = 20;
+    syncBoxHelper();
+  } else {
+    boxHelper = new THREE.BoxHelper(target.obj, 0xff2bd6);
+    boxHelper.material.depthTest = false;
+    boxHelper.renderOrder = 20;
+  }
   ctx.scene.add(boxHelper);
 
-  // Breadcrumb: file › induk › ... › bagian. Setiap potongan bisa diklik.
-  const levels = [d.asset.root, ...chainOf(obj, d.asset.root)];
+  // Breadcrumb: aset › induk › ... › bagian. Induk nyata bisa diklik untuk naik level.
   const crumbs = document.createElement('span');
   crumbs.className = 'crumbs';
-  levels.forEach((o, i) => {
-    if (i) crumbs.insertAdjacentHTML('beforeend', '<span class="sep">›</span>');
+  const addCrumb = (text, onClick, isActive = false) => {
+    if (crumbs.childNodes.length) crumbs.insertAdjacentHTML('beforeend', '<span class="sep">›</span>');
     const c = document.createElement('span');
-    c.className = `crumb${o === obj ? ' on' : ''}`;
-    c.textContent = i === 0 ? `${d.def.label} (${d.def.code ?? d.def.id})` : labelOf(d.def, o.name);
-    c.onclick = () => select(o);
+    c.className = `crumb${isActive ? ' on' : ''}${onClick ? '' : ' ctx'}`;
+    c.textContent = text;
+    if (onClick) c.onclick = onClick;
     crumbs.appendChild(c);
+  };
+  const rootActive = !target.part && target.obj === d.asset.root;
+  addCrumb(`${d.def.label} (${d.def.code ?? d.def.id})`, () => select(d.asset.root), rootActive);
+  d.parentChain.forEach((o) => {
+    const isAct = !target.part && o === target.obj;
+    addCrumb(labelOf(d.def, o.name), () => select(o), isAct);
   });
+  if (target.part) {
+    target.part.subPath.forEach((seg, i) => {
+      const isLast = i === target.part.subPath.length - 1;
+      addCrumb(labelOf(d.def, seg), null, isLast);
+    });
+  }
   tipOn(crumbs, () => tipHtml(d));
 
   el.innerHTML = '';
   el.appendChild(crumbs);
-  const btn = (icon, tip, fn) => {
+  const btn = (html, tip, fn, cls = '') => {
     const b = document.createElement('button');
-    b.className = 'ui-btn';
-    b.innerHTML = ic(icon);
+    b.className = `ui-btn ${cls}`.trim();
+    b.innerHTML = html;
     tipOn(b, tip);
     b.onclick = fn;
     el.appendChild(b);
     return b;
   };
-  btn('copy', `salin kode\n${d.code}`, async (e) => {
+  if (lastPick.stack.length > 1) {
+    btn(
+      `${ic('stack-2')}<span class="txt">${lastPick.idx + 1}/${lastPick.stack.length}</span>`,
+      () => layerTipHtml(),
+      () => {
+        lastPick.idx = (lastPick.idx + 1) % lastPick.stack.length;
+        select(lastPick.stack[lastPick.idx], { keepStack: true });
+      },
+      'layer-btn'
+    );
+  }
+  btn(ic('copy'), `salin kode\n${d.code}`, async (e) => {
     const b = e.currentTarget;
     try {
       await navigator.clipboard.writeText(d.code);
@@ -201,7 +405,7 @@ function select(obj) {
       prompt('Salin teks ini:', d.code);
     }
   });
-  btn('focus-2', 'fokus ke bagian ini', () => {
+  btn(ic('focus-2'), 'fokus ke bagian ini', () => {
     ctx.state.autoRotate = false;
     const dir = ctx.camera.position.clone().sub(ctx.controls.target).normalize();
     const dist = Math.max(ctx.fitDist(d.radius * 0.6, 1.3), 0.6);
@@ -210,7 +414,7 @@ function select(obj) {
     ctx.camera.near = Math.min(ctx.camera.near, dist / 50);
     ctx.camera.updateProjectionMatrix();
   });
-  btn('x', 'tutup (Esc)', () => select(null));
+  btn(ic('x'), 'tutup (Esc)', () => select(null));
   el.style.display = 'flex';
 }
 
@@ -218,20 +422,38 @@ function clearSelection() {
   if (boxHelper) {
     ctx.scene.remove(boxHelper);
     boxHelper.geometry.dispose();
+    boxHelper.material.dispose();
     boxHelper = null;
   }
   selected = null;
+  selectedLocalMat = null;
 }
 
-function pickAt(clientX, clientY) {
+// Daftar target unik yang tertembus sinar di titik (clientX, clientY), urut terdekat → terjauh.
+// Bagian padat didahulukan agar air/decal transparan tidak menghalangi klik pertama, tapi tetap bisa dijangkau lewat klik ulang.
+function pickStackAt(clientX, clientY) {
   const rect = ctx.renderer.domElement.getBoundingClientRect();
   ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
   ray.setFromCamera(ndc, ctx.camera);
   const roots = ctx.getActives().map((a) => a.asset.root);
   const hits = ray.intersectObjects(roots, true).filter((h) => h.object.isMesh && h.object.visible);
-  // permukaan transparan (air, tempelan) dilewati bila ada bagian padat di belakangnya
-  const solid = hits.find((h) => !h.object.material.transparent);
-  return (solid ?? hits[0])?.object ?? null;
+  const solid = [];
+  const trans = [];
+  const seen = new Set();
+  for (const h of hits) {
+    const part = findMergedPart(h.object.userData?.mergedParts, h.faceIndex);
+    const t = { obj: h.object, part };
+    const k = targetKey(t);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    (h.object.material?.transparent ? trans : solid).push(t);
+    if (solid.length + trans.length >= 12) break;
+  }
+  return [...solid, ...trans];
+}
+
+function pickAt(clientX, clientY) {
+  return pickStackAt(clientX, clientY)[0] ?? null;
 }
 
 // ---------- Sudut kamera ----------
@@ -301,7 +523,12 @@ function buildViews() {
   }
   // Bantuan cara memakai mouse
   el.insertAdjacentHTML('beforeend', '<span class="ui-sep help-sep"></span>');
-  add(ic('help-circle'), 'seret: putar kamera\nscroll: zoom\nklik kanan + seret: geser\nklik bagian: identifikasi', () => {}, 'help');
+  add(
+    ic('help-circle'),
+    'seret: putar · scroll: zoom\nklik kanan: geser\narahkan: intip · klik: pilih\nklik ulang: lapis belakang',
+    () => {},
+    'help'
+  );
 }
 
 // ---------- API ----------
@@ -318,7 +545,28 @@ export function setupQc(c) {
     down = null;
     const tol = e.pointerType === 'touch' ? 10 : 4;
     if (moved > tol) return; // itu seret kamera, bukan klik
-    select(pickAt(e.clientX, e.clientY));
+    const sameSpot =
+      lastPick.stack.length > 1 &&
+      Math.hypot(e.clientX - lastPick.x, e.clientY - lastPick.y) <= (e.pointerType === 'touch' ? 14 : 6) &&
+      ctx.camera.position.distanceTo(lastPick.cam) < 1e-3 &&
+      ctx.controls.target.distanceTo(lastPick.tgt) < 1e-3;
+    if (sameSpot) {
+      lastPick.idx = (lastPick.idx + 1) % lastPick.stack.length;
+      select(lastPick.stack[lastPick.idx], { keepStack: true });
+      return;
+    }
+    const stack = pickStackAt(e.clientX, e.clientY);
+    if (!stack.length) {
+      select(null);
+      return;
+    }
+    lastPick.x = e.clientX;
+    lastPick.y = e.clientY;
+    lastPick.cam.copy(ctx.camera.position);
+    lastPick.tgt.copy(ctx.controls.target);
+    lastPick.stack = stack;
+    lastPick.idx = 0;
+    select(stack[0], { keepStack: true });
   });
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape') select(null);
@@ -331,24 +579,33 @@ export function onBuild() {
 }
 
 export function updateQc() {
-  if (boxHelper && selected) boxHelper.update();
+  syncBoxHelper();
 }
 
 // Untuk pengecekan tanpa gambar: identifikasi bagian di titik layar (x, y piksel).
 export function pickInfoAt(x, y) {
-  const m = pickAt(x, y);
-  if (!m) return null;
-  const d = describe(m);
+  const t = pickAt(x, y);
+  if (!t) return null;
+  const d = describe(t);
   return `${d.code}  ←  ${d.def.id}.js › ${d.path}`;
+}
+
+// Untuk pengecekan tanpa gambar: daftar semua lapisan yang tertembus di titik layar (x, y piksel).
+export function pickStackInfoAt(x, y) {
+  return pickStackAt(x, y).map((t) => {
+    const d = describe(t);
+    return `${d.code}  ←  ${d.def.id}.js › ${d.path}`;
+  });
 }
 
 // Untuk pengecekan tanpa gambar: isi panel & tooltip saat ini.
 export function pickPanelText() {
   const el = document.getElementById('pick');
   const crumbs = el.querySelector('.crumbs');
+  const copyBtn = [...el.querySelectorAll('.ui-btn')].find((b) => b.querySelector('.ti-copy, .ti-check'));
   return {
     panel: el.innerText.replace(/\n/g, ' '),
     tip: crumbs ? crumbs._tip().replace(/<[^>]+>/g, '') : null,
-    copy: el.querySelector('.ui-btn')?._tip,
+    copy: copyBtn?._tip,
   };
 }

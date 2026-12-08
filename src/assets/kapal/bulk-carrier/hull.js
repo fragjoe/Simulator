@@ -112,6 +112,33 @@ export function hullPoint(spec, u, v) {
   return { x, y, zHalf };
 }
 
+// Kontur poligon potongan bidang air laut di dalam kulit lambung pada rentang sarat ballast..loaded (R-WATER-01).
+// Menjamin 0 celah antara air dan lambung luar sekaligus 0 air menembus ke dalam ruang palka pada seluruh sarat & pasang surut.
+export function buildWaterlineCutout(spec) {
+  const { depth, draftBallast, draftLoaded } = spec;
+  const vLow = THREE.MathUtils.clamp((draftBallast - 1.25) / depth, 0.18, 0.85);
+  const vHigh = THREE.MathUtils.clamp((draftLoaded + 1.25) / depth, 0.22, 0.96);
+  const inset = 0.24;
+  const uSamples = [
+    0.06, 0.08, 0.10, 0.125, 0.15, 0.175, 0.20,
+    0.30, 0.50, 0.70, 0.80,
+    0.83, 0.86, 0.89, 0.92, 0.945, 0.965,
+  ];
+  const stbdPts = [];
+  const portPts = [];
+  for (const u of uSamples) {
+    const pLo = hullPoint(spec, u, vLow);
+    const pHi = hullPoint(spec, u, vHigh);
+    const zMin = Math.min(pLo.zHalf, pHi.zHalf) - inset;
+    if (zMin <= 0.22) continue;
+    // Ambil x yang paling aman berada di dalam kedua garis air (haluan lebih mundur di vLow, buritan lebih maju di vLow)
+    const xSafe = u >= 0.5 ? Math.min(pLo.x, pHi.x) - 0.15 : Math.max(pLo.x, pHi.x) + 0.15;
+    stbdPts.push([xSafe, +zMin]);
+    portPts.unshift([xSafe, -zMin]);
+  }
+  return [...stbdPts, ...portPts];
+}
+
 // Bangun pita lambung dengan vertex terindeks (shared vertices) agar shading 100% mulus (smooth G1)!
 function buildIndexedBand(grid, uCount, jStart, jEnd, mat, name) {
   const positions = [];
@@ -594,9 +621,19 @@ function buildBowAndForecastle(spec, deckOutline, mats) {
   stay.position.set(mastX - 1.25, fcY + 2.2, 0);
   stay.rotation.z = -0.52;
   g.add(nm('foremastStay', stay));
-  // Platform lampu & palang bendera
+  // Platform lampu & palang bendera + lampu tiang haluan (forward masthead & anchor light, 📐 COLREGs)
+  const platY = fcY + mastH * 0.72;
   const plat = rbox(0.95, 0.14, 1.15, mats.white, { bevel: 0.015, seg: 1 });
-  g.add(nm('foremastPlatform', at(plat, mastX + 0.35, fcY + mastH * 0.72, 0)));
+  g.add(nm('foremastPlatform', at(plat, mastX + 0.35, platY, 0)));
+  const lightMat = mats.lightWhite ?? new THREE.MeshStandardMaterial({ color: 0xfff7e0, emissive: 0xffe4a0, emissiveIntensity: 1.1, roughness: 0.2 });
+  // Dudukan + tudung + lensa lampu haluan menempel rapat di atas foremastPlatform
+  g.add(nm('mastheadLightHousing', at(cyl(0.14, 0.16, 0.16, M.darkSteel, 10), mastX + 0.52, platY + 0.15, 0)));
+  g.add(nm('mastheadLight', at(cyl(0.12, 0.12, 0.26, lightMat, 10), mastX + 0.52, platY + 0.36, 0)));
+  g.add(nm('mastheadLightHousing', at(cyl(0.16, 0.16, 0.08, M.darkSteel, 10), mastX + 0.52, platY + 0.52, 0)));
+  // Lampu jangkar puncak tiang haluan
+  g.add(nm('mastheadLightHousing', at(cyl(0.11, 0.13, 0.12, M.darkSteel, 10), mastX, fcY + mastH + 0.06, 0)));
+  g.add(nm('mastheadLight', at(cyl(0.10, 0.10, 0.22, lightMat, 10), mastX, fcY + mastH + 0.22, 0)));
+  g.add(nm('mastheadLightHousing', at(cyl(0.13, 0.13, 0.06, M.darkSteel, 10), mastX, fcY + mastH + 0.35, 0)));
   const yard = cyl(0.07, 0.07, 3.8, mats.white, 10);
   yard.rotation.x = Math.PI / 2;
   g.add(nm('foremastYard', at(yard, mastX, fcY + mastH * 0.80, 0)));

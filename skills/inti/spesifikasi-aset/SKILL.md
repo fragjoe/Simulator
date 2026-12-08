@@ -20,6 +20,7 @@
    - *Kinematic first* (`R-KIN-01`): daftar *joint* (sumbu, pivot, min/maks, kecepatan nyata, gerak `demo(t)`).
    - Daftar *socket* bertipe & pasangannya.
    - Target anggaran segitiga & mesh (`R-PERF-01`).
+   - Daftar detail usulan per part dari `skills/inti/_bersama/penanda-nyata.md` (tabel A & B), berlabel `📐`/`❓`, untuk dicoret/disetujui user (`R-DETAIL-01`).
    - Daftar semua asumsi `❓` yang perlu dicek user.
 3. Sajikan ringkasan spek (maks 8–10 poin) ke user dan **berhenti menunggu persetujuan** ("ya / lanjut / kerjakan").
 
@@ -29,6 +30,7 @@
 ## 5. HARUS (*MUST DO*)
 - Merancang gerak (*joint*, pivot, batas aman) sebelum detail bodi (`R-KIN-01`).
 - Menuliskan penopang fisik setiap bagian (`R-MATE-01`) dan daftar cek tabrakan *pairwise* (`R-COLL-02`).
+- Menuliskan fitur wajib per tingkat primer/sekunder/tersier + status *hero*/latar (`R-DETAIL-01`), bagian yang harus terpisah (`R-PART-01`), dan untuk aset berair: cek air tidak tembus (`R-WATER-01`).
 - Menunggu persetujuan user sebelum masuk ke `bangun-aset`.
 
 ## 6. DILARANG (*MUST NOT DO*)

@@ -350,6 +350,9 @@ try {
       }
       const doorClearanceOk = Boolean(qcMeta) && doorBlocked.length === 0;
       const rearClearanceOk = Boolean(qcMeta) && rearBlocked.length === 0;
+      // Cek khusus batas lebar Terusan Panama pada Panamax (suprastruktur + bridge wing + crane <= beam + 0,10 m)
+      const supWidth = +(supBox.max.z - supBox.min.z).toFixed(2);
+      const panamaxWidthOk = cfg.params.shipClass !== 'Panamax' || supWidth <= cfg.expectBeam + 0.12;
 
       // 9. Cek proporsi bulbous bow (menonjol 1,5..6,0 m di depan linggi, bukan kerucut panjang!)
       const fcBox = boxOf(a.root.getObjectByName('forecastleDeck'), a.root);
@@ -390,6 +393,8 @@ try {
         superBoundsOk,
         doorClearanceOk,
         rearClearanceOk,
+        panamaxWidthOk,
+        supWidth,
         doorBlocked,
         rearBlocked,
         superProfile: qcMeta ? `${qcMeta.tierCount}T · ${qcMeta.frontStyle} · ${qcMeta.provisionCraneCount}PC` : 'none',
@@ -426,6 +431,7 @@ try {
         r.superBoundsOk &&
         r.doorClearanceOk &&
         r.rearClearanceOk &&
+        r.panamaxWidthOk &&
         r.bulbOk &&
         r.socketsOk &&
         r.demoOk

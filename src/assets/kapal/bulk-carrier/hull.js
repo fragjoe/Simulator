@@ -336,7 +336,9 @@ function buildMainDeckAndHolds(spec, holds, deckOutline, mats) {
     }
   }
 
-  // Interior palka berongga nyata + sekat melintang bergelombang (corrugated bulkheads) + hopper slope
+  // Interior palka OKTAGONAL (segi delapan) nyata (📷 Midship Section of a Bulk Carrier):
+  // Lubang dek h.wid melebar ke luar di bawah Topside Wing Tanks (Upper Wing Tanks) → dinding samping ber-frame →
+  // menyempit kembali lewat Hopper Tanks bawah → alas datar Inner Bottom + Lower Bulkhead Stool di pangkal sekat!
   const holdsGroup = new THREE.Group();
   holdsGroup.name = 'cargoHoldInterior';
   const holdFloorY = 2.4;
@@ -348,31 +350,71 @@ function buildMainDeckAndHolds(spec, holds, deckOutline, mats) {
     const hg = new THREE.Group();
     hg.name = `cargoHold_${h.index}`;
 
-    const floor = rbox(h.len + wallT * 2, 0.35, h.wid + wallT * 2, mats.holdInterior, { bevel: 0, seg: 1 });
+    // Lebar ruang dalam palka di bagian tengah (lebih lebar dari lubang palka h.wid untuk membentuk profil oktagonal!)
+    const wingOut = Math.min(2.3, (spec.beam - h.wid) * 0.28);
+    const holdInnerW = h.wid + wingOut * 2;
+    const slopeBotH = 2.55;
+    const slopeTopH = 2.45;
+    const sideVertH = Math.max(2.0, holdH - slopeBotH - slopeTopH);
+
+    // Alas datar (Inner Bottom Plating)
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(h.len + wallT * 2, 0.35, holdInnerW + wallT * 2), mats.holdInterior);
     hg.add(nm('holdFloor', at(floor, h.x, holdFloorY - 0.175, 0)));
 
-    // Sekat melintang depan & belakang + rusuk corrugated vertikal (detail khas palka kapal curah!)
+    // Sekat melintang depan & belakang + rusuk corrugated vertikal + dudukan miring bawah (Lower Bulkhead Stool 📷!)
     for (const sx of [-1, 1]) {
       const bhX = h.x + sx * (h.len / 2 + wallT / 2);
-      const bh = rbox(wallT, holdH, h.wid + wallT * 2, mats.holdInterior, { bevel: 0, seg: 1 });
+      const bh = new THREE.Mesh(new THREE.BoxGeometry(wallT, holdH, holdInnerW + wallT * 2), mats.holdInterior);
       hg.add(nm('holdBulkhead', at(bh, bhX, holdFloorY + holdH / 2, 0)));
+
+      // Lower bulkhead stool miring di pangkal bawah sekat (memudahkan sapuan grab)
+      const stoolH = 1.65;
+      const stoolRun = 1.15;
+      const stoolLen = Math.hypot(stoolH, stoolRun);
+      const stool = new THREE.Mesh(new THREE.BoxGeometry(0.26, stoolLen, h.wid + 0.4), mats.holdSlope);
+      stool.position.set(h.x + sx * (h.len / 2 - stoolRun * 0.48), holdFloorY + stoolH * 0.48, 0);
+      stool.rotation.z = sx * Math.atan2(stoolRun, stoolH);
+      hg.add(nm('bulkheadLowerStool', stool));
+
+      // Rusuk corrugated vertikal di atas lower stool (BoxGeometry hemat segitiga, tegas di dalam palka!)
       const nCorr = 5;
       for (let k = 0; k < nCorr; k++) {
         const cz = -h.wid * 0.38 + (k / (nCorr - 1)) * (h.wid * 0.76);
-        const rib = rbox(0.28, holdH - 0.6, 0.55, mats.holdSlope, { bevel: 0.01, seg: 1 });
-        hg.add(nm('bulkheadCorrugation', at(rib, h.x + sx * (h.len / 2 - 0.08), holdFloorY + holdH / 2, cz)));
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.32, holdH - stoolH - 0.25, 0.56), mats.holdSlope);
+        hg.add(nm('bulkheadCorrugation', at(rib, h.x + sx * (h.len / 2 - 0.10), holdFloorY + stoolH + (holdH - stoolH) / 2, cz)));
       }
     }
-    // Dinding samping + lereng hopper tank 45°
-    const slopeH = 2.6;
-    for (const sz of [-1, 1]) {
-      const sw = rbox(h.len, holdH, wallT, mats.holdInterior, { bevel: 0, seg: 1 });
-      hg.add(nm('holdSideWall', at(sw, h.x, holdFloorY + holdH / 2, sz * (h.wid / 2 + wallT / 2))));
 
-      const hopperSlope = rbox(h.len - 0.04, slopeH * 1.42, 0.32, mats.holdSlope, { bevel: 0.01, seg: 1 });
-      hopperSlope.position.set(h.x, holdFloorY + slopeH * 0.45, sz * (h.wid / 2 - slopeH * 0.45));
-      hopperSlope.rotation.x = sz * (Math.PI / 4);
+    // Dinding samping luar (Side Shell) + Tulang Rangka Samping (Side Frames 📷) + Hopper Tank Bawah + Topside Wing Tank Atas!
+    const diagBotLen = Math.hypot(slopeBotH, wingOut);
+    const diagBotAng = Math.atan2(wingOut, slopeBotH);
+    const diagTopLen = Math.hypot(slopeTopH, wingOut);
+    const diagTopAng = Math.atan2(wingOut, slopeTopH);
+
+    for (const sz of [-1, 1]) {
+      // Dinding samping vertikal (bagian luar oktagon)
+      const sw = new THREE.Mesh(new THREE.BoxGeometry(h.len, holdH, wallT), mats.holdInterior);
+      hg.add(nm('holdSideWall', at(sw, h.x, holdFloorY + holdH / 2, sz * (holdInnerW / 2 + wallT / 2))));
+
+      // 5 tulang vertikal samping (side shell frames) antara hopper tank & topside wing tank
+      const nFrames = 5;
+      for (let f = 0; f < nFrames; f++) {
+        const fx = h.x - h.len * 0.40 + (f / (nFrames - 1)) * (h.len * 0.80);
+        const fr = new THREE.Mesh(new THREE.BoxGeometry(0.24, sideVertH, 0.34), mats.holdSlope);
+        hg.add(nm('holdSideFrame', at(fr, fx, holdFloorY + slopeBotH + sideVertH / 2, sz * (holdInnerW / 2 - 0.16))));
+      }
+
+      // Lereng bawah: Hopper Ballast Tank (miring masuk ke lantai datar palka)
+      const hopperSlope = new THREE.Mesh(new THREE.BoxGeometry(h.len - 0.04, diagBotLen, 0.28), mats.holdSlope);
+      hopperSlope.position.set(h.x, holdFloorY + slopeBotH * 0.5, sz * (h.wid / 2 + wingOut * 0.5));
+      hopperSlope.rotation.x = sz * diagBotAng;
       hg.add(nm('holdHopperSlope', hopperSlope));
+
+      // Lereng atas: Topside / Upper Wing Ballast Tank (miring keluar dari bibir lubang palka ke dinding samping 📷!)
+      const topTankSlope = new THREE.Mesh(new THREE.BoxGeometry(h.len - 0.04, diagTopLen, 0.28), mats.holdSlope);
+      topTankSlope.position.set(h.x, holdTopY - slopeTopH * 0.5, sz * (h.wid / 2 + wingOut * 0.5));
+      topTankSlope.rotation.x = -sz * diagTopAng;
+      hg.add(nm('holdTopsideTank', topTankSlope));
     }
 
     holdsGroup.add(hg);
@@ -703,6 +745,12 @@ function buildMooringGear(spec) {
     drum.rotation.x = Math.PI / 2;
     g.add(nm('aftMooringDrum', at(drum, aftWinchX, depth + 1.02, side * 5.6)));
   }
+
+  // Tiang bendera buritan miring ke belakang (stern flagstaff 📐) di tepi transom buritan
+  const flagStaff = cyl(0.045, 0.075, 4.4, M.steel, 8);
+  flagStaff.position.set(-loa / 2 + 0.85, depth + 2.1, 0);
+  flagStaff.rotation.z = 0.24;
+  g.add(nm('sternFlagstaff', flagStaff));
 
   mergeStaticByMaterial(g, 'mooringGear');
   return { group: g, socketCoords };

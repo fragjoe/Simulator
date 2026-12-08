@@ -159,11 +159,23 @@ REF-005  bulk-carrier-superstructure-by-class-and-bulkheads
   ukuran      :
     - Handysize (38k DWT, geared): 4 tingkat (3 akomodasi + anjungan), dinding depan flush vertical, engine casing ramping menyatu, 1 provision crane [📐]
     - Supramax (63k DWT, geared): 5 tingkat kompak, dinding depan minimal-step (lantai 1 maju, lantai 2–4 flush), engine casing kompak menyatu, 1 provision crane [📐]
-    - Panamax / Kamsarmax (82k DWT, gearless): 5 tingkat berundak sedang (moderately stepped), lebar sayap anjungan dalam batas kunci 32,31 m, engine casing 2 tingkat + boks scrubber/silencer + 2 provision crane [📐]
-    - Post-Panamax / Capesize (85k–400k DWT, gearless, catatan pembanding): 5–8 tingkat berundak aerodinamis, separated engine casing, enclosed bridge wings 45–50+ m [📐]
+    - Panamax / Kamsarmax (82k DWT, gearless): 6 tingkat ramping (5 akomodasi + anjungan), sudut muka depan terpotong miring (chamfered corners), lebar sayap anjungan tepat sejajar batas kunci <= 32,26 m + jendela pandang ke bawah (floor-level windows), engine casing 2 tingkat + boks scrubber/silencer + 2 provision crane terlipat dalam batas lebar [📐]
+    - Post-Panamax / Capesize (85k–400k DWT, gearless, catatan pembanding): 6–8 tingkat berundak aerodinamis, separated engine casing, enclosed bridge wings 45–50+ m. (Catatan: desain Split/Dual Island hanya untuk kapal kontainer ultra besar, BUKAN kapal curah kering!) [📐]
   fitur wajib :
-    - [ ] Dinding samping kabin memakai flat stiffened bulkhead; dinding belakang casing memakai swedged ribs vertikal [📐]
+    - [ ] Dinding samping kabin memakai flat stiffened bulkhead; dinding belakang casing memakai swedged ribs vertikal; lantai 1 Handysize/Supramax punya penegar ombak depan lebih masif & badan inset [📐]
     - [ ] Pintu kedap cuaca (membuka ke luar, ambang ~12 cm) wajib memiliki ruang bebas >= 1,0–1,2 m dari jalur tangga luar & saluran ventilasi [📐]
-    - [ ] Ramp sekoci free-fall bebas celah dari tepi belakang dek casing di semua kelas kapal [📐]
+    - [ ] Ramp sekoci free-fall bebas celah dari tepi belakang dek casing & lebar total Panamax <= beam [📐]
   dipakai di  : src/assets/kapal/bulk-carrier/superstructure.js, tools/qc/qc-bulk-carrier.mjs
+```
+
+```text
+REF-006  bulk-carrier-midship-octagonal-cargo-hold-section
+  jenis       : gambar referensi visual dari user (Marine Insight — Midship Section of a Bulk Carrier, Ship Ballast Tank Arrangement, & Bulk Carrier Design Variants) | tanggal: 2026-12-08
+  menunjukkan : penampang melintang ruang palka kapal curah kering berbentuk oktagonal (segi delapan) nyata beserta struktur internal saat palka kosong
+  fitur wajib :
+    - [ ] Topside / Upper Wing Ballast Tanks miring di sudut atas kiri & kanan di bawah main deck (membuat ruang dalam palka melebar dari bibir hatch opening) [📷]
+    - [ ] Hopper Ballast Tanks miring di sudut bawah kiri & kanan menuju alas datar Inner Bottom Plating [📷]
+    - [ ] Side Shell Frames (tulang vertikal di dinding samping palka) & Lower Bulkhead Stool miring di pangkal bawah sekat bergelombang [📷]
+    - [ ] Bulwark / sheer strake di tepi atas main deck + hatch coaming merah bata ber-stiffener miring [📷]
+  dipakai di  : src/assets/kapal/bulk-carrier/hull.js
 ```

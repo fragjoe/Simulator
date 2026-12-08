@@ -34,16 +34,27 @@ export function buildTipperBody(parent, cfg, mats, { showCargo = true } = {}) {
     hoistTopX0,   // +0.55 m (titik pasang atas di bawah bak saat tip = 0°)
   } = cfg;
 
-  // Dudukan engsel belakang bak di atas balok sasis (R-MATE-01)
+  // Dudukan engsel belakang bak di atas balok sasis + dudukan trunnion clevis ber-pin nyata untuk silinder jungkit!
   const bracketG = new THREE.Group();
   for (const sz of [-railZ, +railZ]) {
     bracketG.add(nm('tipperHingeBracket', at(rbox(0.46, 0.36, 0.18, M.darkSteel, BEVEL_PRESET.steel), hingeX, hingeY - 0.16, sz)));
+    // Pin engsel pendek terpisah per sisi (bukan 1 batang panjang melintang!)
+    const hPin = cyl(0.052, 0.052, 0.30, M.steel, 12);
+    hPin.rotation.x = PI / 2;
+    bracketG.add(nm('tipperHingePin', at(hPin, hingeX, hingeY, sz)));
   }
-  const hingePin = cyl(0.055, 0.055, railZ * 2 + 0.34, M.steel, 12);
-  hingePin.rotation.x = PI / 2;
-  bracketG.add(nm('tipperHingePin', at(hingePin, hingeX, hingeY, 0)));
-  // Dudukan bawah silinder hidrolik di palang sasis
-  bracketG.add(nm('hoistBaseCradle', at(rbox(0.42, 0.24, railZ * 2 - 0.06, M.darkSteel, BEVEL_PRESET.steel), hoistBaseX, hoistBaseY, 0)));
+  // Dudukan bawah silinder hidrolik (trunnion cradle): balok silang + 2 kuping clevis tegak + pin putar horizontal!
+  bracketG.add(nm('hoistBaseCradle', at(rbox(0.44, 0.16, railZ * 2 + 0.04, M.darkSteel, BEVEL_PRESET.steel), hoistBaseX, hoistBaseY - 0.14, 0)));
+  for (const sz of [-0.20, +0.20]) {
+    bracketG.add(nm('hoistLowerClevisEar', at(rbox(0.32, 0.30, 0.08, M.darkSteel, BEVEL_PRESET.plate), hoistBaseX, hoistBaseY + 0.02, sz)));
+  }
+  const lowerPin = cyl(0.048, 0.048, 0.56, M.steel, 12);
+  lowerPin.rotation.x = PI / 2;
+  bracketG.add(nm('hoistLowerTrunnionPin', at(lowerPin, hoistBaseX, hoistBaseY, 0)));
+
+  // Tangki oli hidrolik di samping sasis belakang kabin (di bawah depan bak)
+  bracketG.add(nm('hydraulicOilTank', at(rbox(0.46, 0.44, 0.36, M.darkSteel, BEVEL_PRESET.steel), bedXMax - 0.36, 1.02, -railZ - 0.24)));
+  bracketG.add(nm('hydraulicTankBracket', at(rbox(0.38, 0.22, 0.24, M.darkSteel, BEVEL_PRESET.plate), bedXMax - 0.36, 0.96, -railZ - 0.06)));
   mergeStaticByMaterial(bracketG, 'tipperHingeAssembly');
   parent.add(bracketG);
 
@@ -92,9 +103,23 @@ export function buildTipperBody(parent, cfg, mats, { showCargo = true } = {}) {
   bedStatic.add(nm('bedFrontWall', at(rbox(wallT + 0.03, frontWallH, bedW, mats.bed, BEVEL_PRESET.steel), lxMax - wallT * 0.5, frontWallH * 0.5 + 0.04, 0)));
   // Kanopi pelindung atap kabin (y_world = 1.34 + 1.88 .. 1.34 + 2.00 = 3.22 .. 3.34 m, +17 cm di atas atap kabin 3.05 m!)
   bedStatic.add(nm('bedCabCanopy', at(rbox(0.82, 0.12, bedW - 0.08, mats.bed, BEVEL_PRESET.steel), lxMax + 0.34, bedH + 0.36, 0)));
-  // Braket atas dudukan silinder hidrolik di bawah lantai bak
-  const hoistTopLocalX = hoistTopX0 - hingeX; // +4.77 m
-  bedStatic.add(nm('hoistUpperCradle', at(rbox(0.42, 0.22, 0.52, M.darkSteel, BEVEL_PRESET.steel), hoistTopLocalX, -0.02, 0)));
+  // Braket clevis atas + pin putar dudukan ujung silinder hidrolik di bawah lantai bak (jelas mekanik putarnya!)
+  const hoistTopLocalX = hoistTopX0 - hingeX; // +5.14 m
+  bedStatic.add(nm('hoistUpperCradle', at(rbox(0.46, 0.12, 0.56, M.darkSteel, BEVEL_PRESET.steel), hoistTopLocalX, 0.04, 0)));
+  for (const sz of [-0.16, +0.16]) {
+    bedStatic.add(nm('hoistUpperClevisEar', at(rbox(0.28, 0.24, 0.07, M.darkSteel, BEVEL_PRESET.plate), hoistTopLocalX, -0.06, sz)));
+  }
+  const upperPin = cyl(0.042, 0.042, 0.44, M.steel, 12);
+  upperPin.rotation.x = PI / 2;
+  bedStatic.add(nm('hoistUpperTrunnionPin', at(upperPin, hoistTopLocalX, -0.08, 0)));
+
+  // 2 dudukan engsel sudut atas kiri & kanan di ujung belakang dinding bak (terpisah, bukan 1 batang melintang!)
+  for (const sz of [-1, +1]) {
+    const hz = sz * (hw - wallT * 0.45);
+    bedStatic.add(nm('tailgateUpperLug', at(rbox(0.20, 0.20, 0.14, M.darkSteel, BEVEL_PRESET.plate), lxMin - 0.02, bedH - 0.02, hz)));
+    // Pengunci kait mekanis bawah pintu belakang di kedua sudut bawah bak
+    bedStatic.add(nm('tailgateLowerLatch', at(rbox(0.18, 0.16, 0.10, M.darkSteel, BEVEL_PRESET.plate), lxMin - 0.02, 0.22, sz * (hw - 0.04))));
+  }
 
   mergeStaticByMaterial(bedStatic, 'tipperBed');
   bedPivot.add(bedStatic);
@@ -108,18 +133,23 @@ export function buildTipperBody(parent, cfg, mats, { showCargo = true } = {}) {
     bedPivot.add(nm('bedReflectorStrip', strip));
   }
 
-  // --- 2. Pintu Belakang Berengsel Atas (`tipperTailgate`, otomatis menggantung vertikal saat jungkit!) ---
-  const gatePivot = pivot('tipperTailgate', lxMin + 0.02, bedH - 0.02, 0);
+  // --- 2. Pintu Belakang Berengsel 2 Sudut Atas (`tipperTailgate`, 2 pin engsel pendek terpisah — 0 batang tembus!) ---
+  const gatePivot = pivot('tipperTailgate', lxMin - 0.02, bedH - 0.02, 0);
   bedPivot.add(gatePivot);
   const gateH = bedH - floorT - 0.06;
   const gateG = new THREE.Group();
-  gateG.add(nm('tailgatePanel', at(rbox(0.09, gateH, bedW - 0.12, mats.bed, BEVEL_PRESET.steel), -0.04, -gateH * 0.5, 0)));
+  gateG.add(nm('tailgatePanel', at(rbox(0.09, gateH, bedW - 0.12, mats.bed, BEVEL_PRESET.steel), -0.02, -gateH * 0.5, 0)));
   for (const gz of [-0.72, 0, +0.72]) {
-    gateG.add(nm('tailgateRib', at(rbox(0.06, gateH - 0.16, 0.09, M.darkSteel, BEVEL_PRESET.plate), -0.10, -gateH * 0.5, gz)));
+    gateG.add(nm('tailgateRib', at(rbox(0.06, gateH - 0.16, 0.09, M.darkSteel, BEVEL_PRESET.plate), -0.08, -gateH * 0.5, gz)));
   }
-  const gatePin = cyl(0.045, 0.045, bedW + 0.08, M.steel, 10);
-  gatePin.rotation.x = PI / 2;
-  gateG.add(nm('tailgateHingePin', at(gatePin, 0, 0, 0)));
+  // 2 kupingan engsel & 2 pin pendek terpisah di sudut kiri & kanan atas (tidak melintang melintasi bak!)
+  for (const sz of [-1, +1]) {
+    const hz = sz * (hw - wallT * 0.45);
+    gateG.add(nm('tailgateHingeEar', at(rbox(0.16, 0.18, 0.06, M.darkSteel, BEVEL_PRESET.plate), 0.0, 0.0, hz + sz * 0.09)));
+    const gPin = cyl(0.036, 0.036, 0.24, M.steel, 10);
+    gPin.rotation.x = PI / 2;
+    gateG.add(nm('tailgateHingePin', at(gPin, 0, 0, hz + sz * 0.04)));
+  }
   mergeStaticByMaterial(gateG, 'tipperTailgate');
   gatePivot.add(gateG);
 
@@ -165,18 +195,25 @@ export function buildTipperBody(parent, cfg, mats, { showCargo = true } = {}) {
   pourMesh.visible = false;
   parent.add(pourMesh);
 
-  // --- 5. Silinder Hidrolik Jungkit 4 Tingkat Teleskopik (`tipperHoistCyl`, R-KIN-02) ---
-  // Panjang 4 tingkat = 1.45 m masing-masing -> tumpang tindih 1.25 m (di 0°) hingga 0.58 m (di 48°), 0 lepas!
-  const STAGE_LEN = 1.45;
+  // --- 5. Silinder Hidrolik Jungkit 4 Tingkat Teleskopik ber-Mata Clevis Bawah & Atas (`tipperHoistCyl`, R-KIN-02) ---
+  const STAGE_LEN = 1.48;
   const stageRadii = [0.135, 0.112, 0.092, 0.074];
   const hoistStages = stageRadii.map((r, i) => {
     const geo = new THREE.CylinderGeometry(r, r, 1.0, 14);
-    geo.translate(0, 0.5, 0); // memanjang dari y = 0 ke y = +1 (diatur via scale.y)
+    geo.translate(0, 0.5, 0);
     const m = nm(`tipperHoistStage_${i + 1}`, new THREE.Mesh(geo, i === 0 ? M.darkSteel : mats.chrome));
     m.castShadow = true;
     parent.add(m);
     return m;
   });
+  // Mata engsel bawah (memeluk hoistLowerTrunnionPin) & mata engsel atas (memeluk hoistUpperTrunnionPin)
+  const lowerEye = nm('hoistLowerEye', cyl(0.11, 0.11, 0.28, M.darkSteel, 12));
+  lowerEye.rotation.x = PI / 2;
+  lowerEye.position.set(hoistBaseX, hoistBaseY, 0);
+  parent.add(lowerEye);
+  const upperEye = nm('hoistUpperEye', cyl(0.095, 0.095, 0.22, M.darkSteel, 12));
+  upperEye.rotation.x = PI / 2;
+  parent.add(upperEye);
 
   // Socket titik terima atas bak & titik buang belakang bak
   const bedInAnchor = pivot('cargoBedInAnchor', lxMid, bedH + 0.10, 0);
@@ -199,16 +236,17 @@ export function buildTipperBody(parent, cfg, mats, { showCargo = true } = {}) {
     // Pintu belakang menggantung tegak lurus gravitasi saat bak naik!
     gatePivot.rotation.z = -rad;
 
-    // Posisi dunia titik atas silinder (hoistTopLocalX, -0.02)
-    const ux = hingeX + hoistTopLocalX * Math.cos(rad) - (-0.02) * Math.sin(rad);
-    const uy = hingeY + hoistTopLocalX * Math.sin(rad) + (-0.02) * Math.cos(rad);
+    // Posisi dunia titik pin atas silinder (hoistTopLocalX, -0.08)
+    const ux = hingeX + hoistTopLocalX * Math.cos(rad) - (-0.08) * Math.sin(rad);
+    const uy = hingeY + hoistTopLocalX * Math.sin(rad) + (-0.08) * Math.cos(rad);
     _upperWorld.set(ux, uy, 0);
+    upperEye.position.copy(_upperWorld);
 
     _vDir.subVectors(_upperWorld, hoistBase);
     const totalLen = Math.max(0.5, _vDir.length());
     const dirNorm = _vDir.clone().normalize();
     const nStages = hoistStages.length;
-    const effStageLen = Math.min(STAGE_LEN, totalLen * 0.78);
+    const effStageLen = Math.min(STAGE_LEN, totalLen * 0.84);
     const step = (totalLen - effStageLen) / (nStages - 1);
     const overlap = effStageLen - step;
     lastHoistStats = { len: +totalLen.toFixed(3), stageLen: +effStageLen.toFixed(3), minStageOverlap: +overlap.toFixed(3) };

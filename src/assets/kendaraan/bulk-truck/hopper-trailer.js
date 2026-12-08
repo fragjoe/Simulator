@@ -17,7 +17,7 @@ import {
   mergeStaticByMaterial,
 } from '../../../core/helpers.js';
 import { createBulkCargoVolume } from '../../../komponen/bulk-cargo.js';
-import { createWheelSet, buildRollTarp, createReflectorTexture, WHEEL_R } from './cab.js';
+import { createWheelSet, buildRollTarp, buildCurvedTandemFender, createReflectorTexture, WHEEL_R } from './cab.js';
 
 const PI = Math.PI;
 
@@ -91,33 +91,33 @@ export function buildHopperTrailer(parent, cfg, mats, { showCargo = true } = {})
       trailerStatic.add(nm('hopperSideRib', at(rbox(0.08, tubH - 0.08, 0.055, M.steel, { bevel: 0.004, seg: 1 }), rx, tubMidY, sz * (hw + 0.015))));
     }
   }
-  // Dinding depan, dinding belakang, dan sekat tengah pemisah 2 kompartemen hopper
+  // Dinding depan, dinding belakang, sekat tengah, dan dek depan-belakang rapat menyambung bibir 2 corong bawah (0 celah!)
+  const dividerX = -5.30;
   trailerStatic.add(nm('hopperFrontWall', at(rbox(wallT, tubH, bodyW, mats.hopperBody, BEVEL_PRESET.steel), txMax - wallT * 0.5, tubMidY, 0)));
   trailerStatic.add(nm('hopperRearWall', at(rbox(wallT, tubH, bodyW, mats.hopperBody, BEVEL_PRESET.steel), txMin + wallT * 0.5, tubMidY, 0)));
-  // Lantai miring depan (di atas kingpin) & belakang (di atas tandem) yang mengarahkan biji masuk ke 2 corong
-  const dividerX = -5.30;
-  trailerStatic.add(nm('hopperCenterDivider', at(rbox(0.10, tubH * 0.85, bodyW - wallT * 2, M.steel, BEVEL_PRESET.plate), dividerX, tubYBot + tubH * 0.42, 0)));
-  trailerStatic.add(nm('hopperFrontSlopeDeck', at(rbox(3.60, 0.12, bodyW - wallT * 2, M.darkSteel, BEVEL_PRESET.plate), -0.60, tubYBot + 0.06, 0)));
-  trailerStatic.add(nm('hopperRearSlopeDeck', at(rbox(2.85, 0.12, bodyW - wallT * 2, M.darkSteel, BEVEL_PRESET.plate), -9.55, tubYBot + 0.06, 0)));
+  trailerStatic.add(nm('hopperCenterDivider', at(rbox(0.12, tubH * 0.86, bodyW - wallT * 2, M.steel, BEVEL_PRESET.plate), dividerX, tubYBot + tubH * 0.43, 0)));
+  // Dek depan (-2.52..+1.16) & dek belakang (-10.96..-8.08) bertemu rapat 0 celah ke bibir 2 corong bawah!
+  trailerStatic.add(nm('hopperFrontSlopeDeck', at(rbox(3.68, 0.12, bodyW - wallT * 2 + 0.04, M.darkSteel, BEVEL_PRESET.plate), -0.68, tubYBot + 0.06, 0)));
+  trailerStatic.add(nm('hopperRearSlopeDeck', at(rbox(2.88, 0.12, bodyW - wallT * 2 + 0.04, M.darkSteel, BEVEL_PRESET.plate), -9.52, tubYBot + 0.06, 0)));
 
-  // --- 3. Dua Corong Bongkar Bawah (Twin Hoppers, sudut ~38°, clearance 0,68 m 📐) ---
-  // Posisi X bersih di belakang landing gear (-2.10) & di depan tandem trailer (-9.25, -10.57)
-  const hopperCenters = [-3.85, -6.75];
+  // --- 3. Dua Corong Bongkar Bawah (Twin Hoppers, sudut ~38°, clearance 0,68 m 📐, rapat 0 celah ke dek & dinding!) ---
+  const hopperCenters = [-3.90, -6.70]; // [-5.30..-2.50] & [-8.10..-5.30] -> 0 celah ke dek depan/belakang & divider!
   const bowlH = tubYBot - hopperBotY; // 0.88 m
   const trapGates = [];
   const pourMeshes = [];
 
   for (let i = 0; i < hopperCenters.length; i++) {
     const hx = hopperCenters[i];
-    const bowl = buildHopperBowlMesh(2.74, bodyW - 0.18, 0.92, 0.86, bowlH, mats.hopperBody);
+    const bowl = buildHopperBowlMesh(2.80, bodyW - wallT * 2 + 0.04, 0.92, 0.86, bowlH + 0.04, mats.hopperBody);
     bowl.position.set(hx, hopperBotY, 0);
     trailerStatic.add(nm(`hopperBowl_${i + 1}`, bowl));
 
     // Flens mulut bawah corong & rel geser pintu
     trailerStatic.add(nm(`hopperOutletFrame_${i + 1}`, at(rbox(1.04, 0.09, 0.98, M.darkSteel, BEVEL_PRESET.plate), hx, hopperBotY, 0)));
 
-    // Engkol manual pembuka pintu corong di sisi kanan (+Z)
-    trailerStatic.add(pipeBetween(new THREE.Vector3(hx, hopperBotY + 0.06, +0.48), new THREE.Vector3(hx, hopperBotY + 0.06, +hw - 0.06), 0.025, M.steel, 'hopperCrankShaft', 6));
+    // Boks gir pintu corong + poros engkol + roda engkol manual di sisi kanan (+Z)
+    trailerStatic.add(nm('hopperGearbox', at(rbox(0.22, 0.18, 0.18, M.castIron, BEVEL_PRESET.plate), hx, hopperBotY + 0.06, +0.52)));
+    trailerStatic.add(pipeBetween(new THREE.Vector3(hx, hopperBotY + 0.06, +0.52), new THREE.Vector3(hx, hopperBotY + 0.06, +hw - 0.06), 0.025, M.steel, 'hopperCrankShaft', 6));
     const crankWheel = cyl(0.16, 0.16, 0.04, M.darkSteel, 12);
     crankWheel.rotation.x = PI / 2;
     trailerStatic.add(nm('hopperCrankWheel', at(crankWheel, hx, hopperBotY + 0.06, +hw - 0.02)));
@@ -138,57 +138,68 @@ export function buildHopperTrailer(parent, cfg, mats, { showCargo = true } = {})
     pourMeshes.push(pMesh);
   }
 
-  // --- 4. Rangka Tandem Belakang Trailer (8 Ban Ganda), Spakbor, Tangga Belakang & Platform Intip ---
+  // --- 4. Rangka Tandem Belakang Trailer (menempel rapat 0 celah ke dek belakang!), Spakbor ber-braket, Tangga & Platform ---
   const trailerAxles = [-9.25, -10.57];
   for (const sz of [-0.46, +0.46]) {
-    trailerStatic.add(nm('trailerRearSubframe', at(rbox(2.70, 0.34, 0.14, M.darkSteel, BEVEL_PRESET.steel), -9.90, 1.30, sz)));
+    trailerStatic.add(nm('trailerRearSubframe', at(rbox(2.72, 0.44, 0.14, M.darkSteel, BEVEL_PRESET.steel), -9.90, 1.38, sz)));
+    // Pegas suspensi menghubungkan gardan tandem ke subframe (0 melayang!)
+    trailerStatic.add(nm('trailerSuspensionBeam', at(rbox(1.56, 0.54, 0.12, M.darkSteel, BEVEL_PRESET.plate), -9.91, 0.86, sz)));
   }
   for (const rx of trailerAxles) {
     trailerStatic.add(nm('trailerAxleBeam', at(rbox(0.16, 0.16, 1.50, M.darkSteel, BEVEL_PRESET.plate), rx, WHEEL_R, 0)));
   }
+  // Spakbor tandem LENGKUNG asli + 3 batang braket ke subframe + mudflap karet
   for (const sz of [-1, +1]) {
-    trailerStatic.add(nm('trailerMudguard', at(rbox(2.68, 0.06, 0.68, M.darkSteel, BEVEL_PRESET.plate), -9.91, 1.18, sz * 0.88)));
-    trailerStatic.add(nm('trailerMudflap', at(rbox(0.03, 0.56, 0.62, M.rubber, { bevel: 0.005, seg: 1 }), -11.04, 0.78, sz * 0.88)));
+    const fender = buildCurvedTandemFender(-10.57, -9.25, WHEEL_R, 0.68, M.darkSteel);
+    trailerStatic.add(nm('trailerMudguard', at(fender, 0, 0, sz * 0.88)));
+    trailerStatic.add(nm('trailerMudflap', at(rbox(0.03, 0.56, 0.62, M.rubber, { bevel: 0.005, seg: 1 }), -11.22, 0.68, sz * 0.88)));
+    for (const bx of [-10.88, -9.91, -8.92]) {
+      trailerStatic.add(pipeBetween(new THREE.Vector3(bx, 1.24, sz * 0.46), new THREE.Vector3(bx, 1.18, sz * 1.10), 0.025, M.darkSteel, 'trailerMudguardBracket', 6));
+    }
   }
-  // Bumper belakang (ICC underride bar) & lampu belakang
-  trailerStatic.add(nm('trailerRearBumper', at(rbox(0.14, 0.22, bodyW - 0.12, M.darkSteel, BEVEL_PRESET.steel), txMin - 0.06, 0.62, 0)));
+  // Bumper belakang (ICC underride bar) & palang dudukan lampu belakang penuh selebar trailer (0 lampu menggantung!)
+  trailerStatic.add(nm('trailerRearBumper', at(rbox(0.14, 0.20, bodyW - 0.12, M.darkSteel, BEVEL_PRESET.steel), txMin - 0.06, 0.62, 0)));
+  trailerStatic.add(nm('trailerLampValance', at(rbox(0.16, 0.24, bodyW - 0.08, M.darkSteel, BEVEL_PRESET.steel), txMin + 0.02, 1.40, 0)));
   for (const sz of [-0.52, +0.52]) {
-    trailerStatic.add(nm('trailerBumperStrut', at(rbox(0.12, 0.85, 0.10, M.darkSteel, BEVEL_PRESET.plate), txMin + 0.04, 1.05, sz)));
+    trailerStatic.add(nm('trailerBumperStrut', at(rbox(0.12, 0.94, 0.10, M.darkSteel, BEVEL_PRESET.plate), txMin + 0.04, 1.10, sz)));
   }
   for (const sz of [-1, +1]) {
     const lz = sz * (hw - 0.30);
-    trailerStatic.add(nm('trailerLampBox', at(rbox(0.08, 0.18, 0.46, M.castIron, BEVEL_PRESET.plate), txMin - 0.04, 1.38, lz)));
-    trailerPivot.add(nm('trailerTaillamp', at(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.12, 0.24), mats.taillamp), txMin - 0.085, 1.38, lz - sz * 0.06)));
-    trailerPivot.add(nm('trailerTurnLamp', at(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.12, 0.12), mats.amberLight), txMin - 0.085, 1.38, lz + sz * 0.13)));
+    trailerStatic.add(nm('trailerLampBox', at(rbox(0.08, 0.18, 0.46, M.castIron, BEVEL_PRESET.plate), txMin - 0.06, 1.40, lz)));
+    trailerPivot.add(nm('trailerTaillamp', at(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.12, 0.24), mats.taillamp), txMin - 0.105, 1.40, lz - sz * 0.06)));
+    trailerPivot.add(nm('trailerTurnLamp', at(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.12, 0.12), mats.amberLight), txMin - 0.105, 1.40, lz + sz * 0.13)));
   }
 
-  // Tangga naik belakang & platform intip atas (menempel kokoh ke dinding belakang trailer!)
+  // Tangga naik belakang di sisi kiri (z = -0.62..-0.22) & platform intip di sisi kanan (z = +0.06..+1.06) -> 0 tabrak tangga-platform!
   const ladX = txMin - 0.16;
-  for (const sz of [-0.20, +0.20]) {
-    trailerStatic.add(pipeBetween(new THREE.Vector3(ladX, 0.76, sz), new THREE.Vector3(ladX, tubYTop - 0.10, sz), 0.020, M.steel, 'trailerLadderRail', 6));
+  const ladZ0 = -0.62;
+  const ladZ1 = -0.22;
+  for (const sz of [ladZ0, ladZ1]) {
+    trailerStatic.add(pipeBetween(new THREE.Vector3(ladX, 0.72, sz), new THREE.Vector3(ladX, tubYTop + 0.18, sz), 0.020, M.steel, 'trailerLadderRail', 6));
   }
-  for (let ly = 0.96; ly <= tubYTop - 0.18; ly += 0.32) {
-    trailerStatic.add(pipeBetween(new THREE.Vector3(ladX, ly, -0.20), new THREE.Vector3(ladX, ly, +0.20), 0.015, M.steel, 'trailerLadderRung', 5));
-    if (Math.abs((ly - 0.96) % 0.96) < 0.33) {
-      for (const sz of [-0.20, +0.20]) {
+  for (let ly = 0.92; ly <= tubYTop - 0.12; ly += 0.32) {
+    trailerStatic.add(pipeBetween(new THREE.Vector3(ladX, ly, ladZ0), new THREE.Vector3(ladX, ly, ladZ1), 0.015, M.steel, 'trailerLadderRung', 5));
+    if (Math.abs((ly - 0.92) % 0.96) < 0.33) {
+      for (const sz of [ladZ0, ladZ1]) {
         trailerStatic.add(pipeBetween(new THREE.Vector3(ladX, ly, sz), new THREE.Vector3(txMin + 0.02, ly, sz), 0.018, M.darkSteel, 'trailerLadderStand', 5));
       }
     }
   }
-  // Platform kecil atas belakang untuk operator memeriksa isi biji & menggulung terpal
-  trailerStatic.add(nm('trailerTopPlatform', at(rbox(0.46, 0.06, 1.56, M.grating, { bevel: 0.004, seg: 1 }), txMin - 0.22, tubYTop - 0.56, 0)));
-  for (const sz of [-0.66, +0.66]) {
+  // Platform intip atas di sebelah kanan tangga (bersih 28 cm dari rel tangga!) + pagar pegangan
+  trailerStatic.add(nm('trailerTopPlatform', at(rbox(0.46, 0.06, 1.04, M.grating, { bevel: 0.004, seg: 1 }), txMin - 0.22, tubYTop - 0.56, +0.58)));
+  for (const sz of [+0.14, +1.00]) {
     trailerStatic.add(pipeBetween(new THREE.Vector3(txMin - 0.42, tubYTop - 0.58, sz), new THREE.Vector3(txMin + 0.02, tubYTop - 1.02, sz), 0.025, M.darkSteel, 'trailerPlatformBrace', 6));
   }
 
-  // Dudukan atas kaki penyangga trailer (landing gear, x_local = -2.10 m -> +30 cm bersih dari spakbor traktor saat belok ±35°!)
-  const lgX = -2.10;
+  // Dudukan atas kaki penyangga trailer (x_local = -2.35 m -> bersih penuh dari spakbor traktor saat belok ±35°!) + balok silang rapat ke dek!
+  const lgX = -2.35;
   const lgZ = 0.88;
+  trailerStatic.add(nm('landingGearCrossBeam', at(rbox(0.28, 0.16, bodyW - 0.16, M.darkSteel, BEVEL_PRESET.steel), lgX, tubYBot - 0.04, 0)));
   for (const sz of [-lgZ, +lgZ]) {
-    trailerStatic.add(nm('landingGearUpper', at(rbox(0.18, 0.96, 0.18, M.darkSteel, BEVEL_PRESET.steel), lgX, tubYBot - 0.54, sz)));
+    trailerStatic.add(nm('landingGearUpper', at(rbox(0.18, 1.04, 0.18, M.darkSteel, BEVEL_PRESET.steel), lgX, tubYBot - 0.50, sz)));
   }
-  trailerStatic.add(pipeBetween(new THREE.Vector3(lgX, tubYBot - 0.82, -lgZ), new THREE.Vector3(lgX, tubYBot - 0.22, +lgZ), 0.032, M.darkSteel, 'landingGearBrace', 6));
-  trailerStatic.add(pipeBetween(new THREE.Vector3(lgX, tubYBot - 0.22, -lgZ), new THREE.Vector3(lgX, tubYBot - 0.82, +lgZ), 0.032, M.darkSteel, 'landingGearBrace', 6));
+  trailerStatic.add(pipeBetween(new THREE.Vector3(lgX, tubYBot - 0.82, -lgZ), new THREE.Vector3(lgX, tubYBot - 0.16, +lgZ), 0.032, M.darkSteel, 'landingGearBrace', 6));
+  trailerStatic.add(pipeBetween(new THREE.Vector3(lgX, tubYBot - 0.16, -lgZ), new THREE.Vector3(lgX, tubYBot - 0.82, +lgZ), 0.032, M.darkSteel, 'landingGearBrace', 6));
 
   mergeStaticByMaterial(trailerStatic, 'hopperTrailerStatic');
   trailerPivot.add(trailerStatic);

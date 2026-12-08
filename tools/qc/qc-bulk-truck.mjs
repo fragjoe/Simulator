@@ -122,9 +122,12 @@ async function run() {
       const findPartBoxes = (name) => {
         const out = [];
         a.root.traverse((o) => {
-          if (!o.isMesh || !o.userData?.mergedParts) return;
-          for (const p of o.userData.mergedParts) {
-            if (p.name === name) out.push(p.box.clone().applyMatrix4(o.matrixWorld));
+          if (o.isMesh && o.userData?.mergedParts) {
+            for (const p of o.userData.mergedParts) {
+              if (p.name === name) out.push(p.box.clone().applyMatrix4(o.matrixWorld));
+            }
+          } else if (o.isMesh && o.name === name) {
+            out.push(new THREE.Box3().setFromObject(o));
           }
         });
         return out;
@@ -133,6 +136,13 @@ async function run() {
         const u = new THREE.Box3();
         for (const b of boxes) u.union(b);
         return u;
+      };
+      const boxGap = (A, B) => {
+        if (A.isEmpty() || B.isEmpty()) return 99;
+        const dx = Math.max(0, A.min.x - B.max.x, B.min.x - A.max.x);
+        const dy = Math.max(0, A.min.y - B.max.y, B.min.y - A.max.y);
+        const dz = Math.max(0, A.min.z - B.max.z, B.min.z - A.max.z);
+        return Math.hypot(dx, dy, dz);
       };
 
       // 2. Cek semua ban menapak tepat y = 0 ± 0.02 m
@@ -151,30 +161,157 @@ async function run() {
       }
       const tyreGroundOk = Math.abs(tyreMinY) <= 0.02;
 
-      // 3. Uji belok ban depan ±35° bebas menembus sasis utama (R-COLL-03)
+      // 3. Uji belok ban depan ±35° bebas menembus sasis utama, gardan depan, & bumper (R-COLL-03)
       const railBox = unionBoxes(findPartBoxes('chassisMainRail'));
+      const frontAxleBox = unionBoxes(findPartBoxes('frontAxleBeam'));
+      const bumperBox = unionBoxes(findPartBoxes('cabBumper'));
       const frontTyreIM = a.root.getObjectByName('truckWheelFrontTyre');
       frontTyreIM.geometry.computeBoundingBox();
       const baseFrontTB = frontTyreIM.geometry.boundingBox;
       let frontSteerHits = 0;
+      let frontAxleHits = 0;
       for (const deg of [-35, 0, 35]) {
         a.set('steerAngle', deg);
         a.root.updateMatrixWorld(true);
         for (let i = 0; i < frontTyreIM.count; i++) {
           frontTyreIM.getMatrixAt(i, tmpM);
           const wb = baseFrontTB.clone().applyMatrix4(tmpM.clone().premultiply(frontTyreIM.matrixWorld));
-          if (wb.intersectsBox(railBox)) frontSteerHits++;
+          if (wb.intersectsBox(railBox) || wb.intersectsBox(bumperBox)) frontSteerHits++;
+          if (wb.intersectsBox(frontAxleBox)) frontAxleHits++;
         }
       }
       a.set('steerAngle', 0);
-      const steerClearOk = frontSteerHits === 0;
+      a.root.updateMatrixWorld(true);
+      const steerClearOk = frontSteerHits === 0 && frontAxleHits === 0;
+
+      // 3b. Cek R-MATE-01/02: braket fisik penopang tangki BBM, aki, tabung udara, knalpot, & spakbor (celah <= 0.04 m!)
+      const cabBox = unionBoxes(findPartBoxes('truckCab'));
+      const fuelBrkGap = Math.max(
+        boxGap(unionBoxes(findPartBoxes('fuelTankBracket')), railBox),
+        boxGap(unionBoxes(findPartBoxes('fuelTankBracket')), unionBoxes(findPartBoxes('fuelTank')))
+      );
+      const battBrkGap = Math.max(
+        boxGap(unionBoxes(findPartBoxes('batteryBracket')), railBox),
+        boxGap(unionBoxes(findPartBoxes('batteryBracket')), unionBoxes(findPartBoxes('batteryBox')))
+      );
+      const airBrkGap = Math.max(
+        boxGap(unionBoxes(findPartBoxes('airTankBracket')), railBox),
+        boxGap(unionBoxes(findPartBoxes('airTankBracket')), unionBoxes(findPartBoxes('airBrakeTank')))
+      );
+      const exBrkGap = Math.max(
+        boxGap(unionBoxes(findPartBoxes('exhaustCabBracket')), cabBox),
+        boxGap(unionBoxes(findPartBoxes('exhaustLowerPipe')), railBox),
+        boxGap(unionBoxes(findPartBoxes('exhaustLowerPipe')), unionBoxes(findPartBoxes('exhaustStack')))
+      );
+      const mudBrkGap = Math.max(
+        boxGap(unionBoxes(findPartBoxes('mudguardBracket')), railBox),
+        boxGap(unionBoxes(findPartBoxes('mudguardBracket')), unionBoxes(findPartBoxes('rearMudguard')))
+      );
+      const maxBracketGap = Math.max(fuelBrkGap, battBrkGap, airBrkGap, exBrkGap, mudBrkGap);
+      const bracketsConnectedOk = maxBracketGap <= 0.04;
+
+      // 3c. Cek 10 butir QC visual user (bingkai kaca 1-bagian, visor ber-braket, pintu rata + tangga & pegangan,
+      //     lampu belakang di palang, lampu suar + clearance, wiper 3-bagian, terpal bebas busur!)
+      const windowRecessOk =
+        findPartBoxes('cabWindshieldFrame').length === 1 &&
+        findPartBoxes('cabSideWinFrame').length === 2 &&
+        findPartBoxes('cabRearQuarterFrame').length === 2 &&
+        findPartBoxes('cabWindshieldRecess').length >= 1 &&
+        findPartBoxes('cabSideWinRecess').length >= 2 &&
+        findPartBoxes('cabRearQuarterRecess').length >= 2 &&
+        findPartBoxes('cabWheelArchFlare').length >= 2;
+      const visorBrkGap = Math.max(
+        boxGap(unionBoxes(findPartBoxes('cabSunVisorBracket')), cabBox),
+        boxGap(unionBoxes(findPartBoxes('cabSunVisorBracket')), unionBoxes(findPartBoxes('cabSunVisor')))
+      );
+      const visorMountedOk = findPartBoxes('cabSunVisorBracket').length >= 4 && visorBrkGap <= 0.02;
+      const doorFlushOk =
+        findPartBoxes('cabDoorSeam').length === 0 &&
+        findPartBoxes('cabDoorOutline').length === 2 &&
+        findPartBoxes('cabGrabHandle').length >= 2;
+      const rearLampMountedOk =
+        boxGap(unionBoxes(findPartBoxes('rearLampBox')), unionBoxes(findPartBoxes('rearLampCarrierBeam'))) <= 0.02 &&
+        boxGap(unionBoxes(findPartBoxes('rearLampCarrierBeam')), railBox) <= 0.04;
+      const roofLightsOk =
+        findPartBoxes('cabRoofMarker').length === 0 &&
+        findPartBoxes('cabSafetyBeacon').length === 1 &&
+        findPartBoxes('cabClearanceLens').length >= 2;
+      const wiper3PartOk =
+        findPartBoxes('cabWiperPivot').length >= 2 &&
+        findPartBoxes('cabWiperArm').length >= 2 &&
+        findPartBoxes('cabWiperBlade').length >= 2;
+      // Cek 4 tangga pintu berada DI DEPAN poros roda depan (bebas ban belok ±35°!)
+      const stepBs = findPartBoxes('cabEntryStep');
+      const stepRecessBs = findPartBoxes('cabStepRecess');
+      let frontStepHitsTyre = 0;
+      for (const deg of [-35, 0, 35]) {
+        a.set('steerAngle', deg);
+        a.root.updateMatrixWorld(true);
+        for (let i = 0; i < frontTyreIM.count; i++) {
+          frontTyreIM.getMatrixAt(i, tmpM);
+          const wb = baseFrontTB.clone().applyMatrix4(tmpM.clone().premultiply(frontTyreIM.matrixWorld));
+          for (const sb of stepRecessBs) if (wb.intersectsBox(sb)) frontStepHitsTyre++;
+        }
+      }
+      a.set('steerAngle', 0);
+      a.root.updateMatrixWorld(true);
+      const entryStepsOk =
+        stepBs.length >= 4 &&
+        stepBs.every((sb) => sb.min.x > a.qcMetrics.spec.frontAxleX + 0.54) &&
+        frontStepHitsTyre === 0;
+
+      // Cek terpal tertutup 100% berada DI ATAS puncak busur (0 tembus tarpBow ke tarpSheet!)
+      a.set('tarpOpen', 0);
+      a.root.updateMatrixWorld(true);
+      const bowMaxY = unionBoxes(findPartBoxes('tarpBow')).max.y;
+      const sheetMaxY = unionBoxes(findPartBoxes('tarpSheet')).max.y;
+      const tarpAboveBowOk = sheetMaxY > bowMaxY + 0.005;
+
+      // Cek kaca samping pintu berbentuk trapesium miring sejajar pilar A (bukan kotak kaku!) & bersih dari bevel depan
+      let sideWinFrontSlopeDx = 0;
+      let sideWinSlopedOk = false;
+      const sideGlassMeshes = [];
+      a.root.traverse((o) => { if (o.isMesh && o.name === 'cabSideWinGlass') sideGlassMeshes.push(o); });
+      if (sideGlassMeshes.length === 2) {
+        const m = sideGlassMeshes[0];
+        const pos = m.geometry.attributes.position;
+        let minY = Infinity, maxY = -Infinity;
+        for (let i = 0; i < pos.count; i++) {
+          const wy = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).y;
+          if (wy < minY) minY = wy;
+          if (wy > maxY) maxY = wy;
+        }
+        let botMaxX = -Infinity, topMaxX = -Infinity;
+        for (let i = 0; i < pos.count; i++) {
+          const wv = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+          if (wv.y <= minY + 0.08) botMaxX = Math.max(botMaxX, wv.x);
+          if (wv.y >= maxY - 0.08) topMaxX = Math.max(topMaxX, wv.x);
+        }
+        sideWinFrontSlopeDx = +(botMaxX - topMaxX).toFixed(4);
+        const sideFrameBox = unionBoxes(findPartBoxes('cabSideWinFrame'));
+        sideWinSlopedOk =
+          sideWinFrontSlopeDx >= 0.14 &&
+          sideWinFrontSlopeDx <= 0.28 &&
+          sideFrameBox.max.x <= cabBox.max.x - 0.20;
+      }
+
+      const userCabQcOk =
+        windowRecessOk &&
+        sideWinSlopedOk &&
+        visorMountedOk &&
+        doorFlushOk &&
+        rearLampMountedOk &&
+        roofLightsOk &&
+        wiper3PartOk &&
+        entryStepsOk &&
+        tarpAboveBowOk;
 
       // 4. Cek khusus Tipper vs Hopper Trailer
       let variantSpecificOk = true;
       const variantDetails = {};
 
       if (cfg.params.truckType === 'tipper') {
-        // 4a. Silinder hidrolik 4 tingkat bersarang eksak di 0°, 24°, 48° (R-KIN-02)
+        // 4a. Silinder hidrolik 4 tingkat bersarang eksak di 0°, 24°, 48° & bebas gardan/palang silang (R-KIN-02 & R-COLL-02)
         const hoistChecks = [];
         let hoistNestedOk = true;
         let tailgatePlumbOk = true;
@@ -186,15 +323,22 @@ async function run() {
           const st = a.qcMetrics.getState();
           const ok = st.hoist.minStageOverlap >= 0.35;
           if (!ok) hoistNestedOk = false;
-          // Cek tailgate tetap tegak lurus (total rotasi Z = bed + gate ≈ 0)
           const netGateRad = Math.abs(bedPivot.rotation.z + gatePivot.rotation.z);
           if (netGateRad > 0.01) tailgatePlumbOk = false;
           hoistChecks.push({ deg, len: st.hoist.len, overlap: st.hoist.minStageOverlap, ok });
         }
-        // 4b. Cek bak & kanopi tidak menabrak kabin pada tip = 0° dan bebas ban belakang di 48°
         a.set('tipAngle', 0);
         a.root.updateMatrixWorld(true);
-        const cabBox = unionBoxes(findPartBoxes('truckCab'));
+        const crossBs = findPartBoxes('chassisCrossMember');
+        const diffBs = findPartBoxes('rearDifferential');
+        const cradleB = unionBoxes(findPartBoxes('hoistBaseCradle'));
+        const st1B = unionBoxes(findPartBoxes('tipperHoistStage_1'));
+        const st2B = unionBoxes(findPartBoxes('tipperHoistStage_2'));
+        const hoistHitsCross = crossBs.filter((cb) => st1B.intersectsBox(cb) || st2B.intersectsBox(cb)).length;
+        const hoistHitsDiff = diffBs.filter((db) => cradleB.intersectsBox(db) || st1B.intersectsBox(db)).length;
+        const hoistClearChassisOk = hoistHitsCross === 0 && hoistHitsDiff === 0;
+
+        // 4b. Cek bak & kanopi tidak menabrak kabin pada tip = 0° dan bebas ban belakang di 48°
         const bedFloorBox = unionBoxes(findPartBoxes('bedFloor'));
         const canopyBox = unionBoxes(findPartBoxes('bedCabCanopy'));
         const bedClearCabOk = !bedFloorBox.intersectsBox(cabBox) && canopyBox.min.y > cabBox.max.y + 0.05;
@@ -212,22 +356,61 @@ async function run() {
         const pourLogicOk = !pClosed && pOpen === Boolean(cfg.params.showCargo);
         a.set('tipAngle', 0);
 
-        variantSpecificOk = hoistNestedOk && tailgatePlumbOk && bedClearCabOk && bedClearGround48Ok && pourLogicOk;
-        Object.assign(variantDetails, { hoistNestedOk, hoistChecks, tailgatePlumbOk, bedClearCabOk, bedClearGround48Ok, pourLogicOk });
+        // 4d. Cek engsel pintu belakang 2 pin sudut pendek (bukan 1 batang tembus!) & clevis pin bawah+atas silinder jungkit!
+        const tgPins = findPartBoxes('tailgateHingePin');
+        const tailgateCornerPinsOk = tgPins.length === 2 && tgPins.every((pb) => (pb.max.z - pb.min.z) < 0.35);
+        const hoistClevisOk =
+          findPartBoxes('hoistLowerClevisEar').length === 2 &&
+          findPartBoxes('hoistLowerTrunnionPin').length === 1 &&
+          findPartBoxes('hoistLowerEye').length === 1 &&
+          findPartBoxes('hoistUpperClevisEar').length === 2 &&
+          findPartBoxes('hoistUpperTrunnionPin').length === 1 &&
+          findPartBoxes('hoistUpperEye').length === 1;
+
+        variantSpecificOk =
+          hoistNestedOk &&
+          hoistClearChassisOk &&
+          tailgatePlumbOk &&
+          tailgateCornerPinsOk &&
+          hoistClevisOk &&
+          bedClearCabOk &&
+          bedClearGround48Ok &&
+          pourLogicOk;
+        Object.assign(variantDetails, {
+          hoistNestedOk,
+          hoistClearChassisOk,
+          hoistClevisOk,
+          tailgateCornerPinsOk,
+          hoistHitsCross,
+          hoistHitsDiff,
+          hoistChecks,
+          tailgatePlumbOk,
+          bedClearCabOk,
+          bedClearGround48Ok,
+          pourLogicOk,
+        });
       } else {
-        // 5a. Uji articulation ±35° bebas menabrak kabin traktor (R-COLL-03)
-        const cabBox = unionBoxes(findPartBoxes('truckCab'));
+        // 5a. Uji articulation ±35° bebas menabrak kabin & spakbor traktor (cek per kaki landing gear, bukan AABB gabungan!)
+        const mudBs = findPartBoxes('rearMudguard');
         let artCabHits = 0;
+        let artMudHits = 0;
         for (const deg of [-35, 0, 35]) {
           a.set('articulation', deg);
           a.root.updateMatrixWorld(true);
           const frontWallBox = unionBoxes(findPartBoxes('hopperFrontWall'));
           if (frontWallBox.intersectsBox(cabBox)) artCabHits++;
+          const kpBox = unionBoxes(findPartBoxes('trailerKingpinPlate'));
+          const lgLegs = findPartBoxes('landingGearUpper');
+          for (const mb of mudBs) {
+            if (kpBox.intersectsBox(mb)) artMudHits++;
+            for (const lb of lgLegs) if (lb.intersectsBox(mb)) artMudHits++;
+          }
         }
         a.set('articulation', 0);
-        const artClearOk = artCabHits === 0;
+        a.root.updateMatrixWorld(true);
+        const artClearOk = artCabHits === 0 && artMudHits === 0;
 
-        // 5b. Uji landing gear 2 fase (stowed >= 0.40 m, deployed tepat y = 0 ± 0.02 m, R-KIN-02)
+        // 5b. Uji landing gear 2 fase + subframe & tangga bebas platform + 2 corong rapat 0 celah!
         const lgObj = a.root.getObjectByName('trailerLandingGear');
         a.set('landingGear', 0);
         a.root.updateMatrixWorld(true);
@@ -236,7 +419,18 @@ async function run() {
         a.root.updateMatrixWorld(true);
         const lgDeployedMinY = new THREE.Box3().setFromObject(lgObj).min.y;
         a.set('landingGear', 0);
+        a.root.updateMatrixWorld(true);
         const landingGearOk = lgStowedMinY >= 0.40 && Math.abs(lgDeployedMinY) <= 0.02;
+
+        const subGap = boxGap(unionBoxes(findPartBoxes('trailerRearSubframe')), unionBoxes(findPartBoxes('hopperRearSlopeDeck')));
+        const lgBeamGap = boxGap(unionBoxes(findPartBoxes('landingGearCrossBeam')), unionBoxes(findPartBoxes('hopperFrontSlopeDeck')));
+        const ladderHitsPlatform = findPartBoxes('trailerLadderRail').some((lb) => lb.intersectsBox(unionBoxes(findPartBoxes('trailerTopPlatform'))));
+        const bowl1B = unionBoxes(findPartBoxes('hopperBowl_1'));
+        const bowl2B = unionBoxes(findPartBoxes('hopperBowl_2'));
+        const fDeckB = unionBoxes(findPartBoxes('hopperFrontSlopeDeck'));
+        const rDeckB = unionBoxes(findPartBoxes('hopperRearSlopeDeck'));
+        const maxBowlGap = Math.max(boxGap(bowl1B, fDeckB), boxGap(bowl1B, bowl2B), boxGap(bowl2B, rDeckB));
+        const trailerStructureOk = subGap <= 0.02 && lgBeamGap <= 0.02 && !ladderHitsPlatform && maxBowlGap <= 0.02;
 
         // 5c. Cek pintu corong bawah & aliran tuang
         a.set('cargoLevel', 0.85);
@@ -247,13 +441,19 @@ async function run() {
         const pourLogicOk = !pClosed && pOpen === Boolean(cfg.params.showCargo);
         a.set('hopperGate', 0);
 
-        variantSpecificOk = artClearOk && landingGearOk && pourLogicOk;
+        variantSpecificOk = artClearOk && landingGearOk && trailerStructureOk && pourLogicOk;
         Object.assign(variantDetails, {
           artClearOk,
           artCabHits,
+          artMudHits,
           landingGearOk,
           lgStowedMinY: +lgStowedMinY.toFixed(3),
           lgDeployedMinY: +lgDeployedMinY.toFixed(4),
+          trailerStructureOk,
+          subGap: +subGap.toFixed(4),
+          lgBeamGap: +lgBeamGap.toFixed(4),
+          ladderHitsPlatform,
+          maxBowlGap: +maxBowlGap.toFixed(4),
           pourLogicOk,
         });
       }
@@ -269,7 +469,16 @@ async function run() {
       const demoGroundOk = demoMinY >= -0.025;
 
       const perfOk = tris <= 50000 && meshes <= 100 && nanVerts === 0 && zeroNormal === 0;
-      const allOk = perfOk && dimensionsOk && ecoHopperFitOk && tyreGroundOk && steerClearOk && variantSpecificOk && demoGroundOk;
+      const allOk =
+        perfOk &&
+        dimensionsOk &&
+        ecoHopperFitOk &&
+        tyreGroundOk &&
+        steerClearOk &&
+        bracketsConnectedOk &&
+        userCabQcOk &&
+        variantSpecificOk &&
+        demoGroundOk;
 
       report.push({
         label: cfg.label,
@@ -285,6 +494,21 @@ async function run() {
         tyreMinY: +tyreMinY.toFixed(4),
         steerClearOk,
         frontSteerHits,
+        frontAxleHits,
+        bracketsConnectedOk,
+        maxBracketGap: +maxBracketGap.toFixed(4),
+        userCabQcOk,
+        windowRecessOk,
+        sideWinSlopedOk,
+        sideWinFrontSlopeDx,
+        visorMountedOk,
+        doorFlushOk,
+        rearLampMountedOk,
+        roofLightsOk,
+        wiper3PartOk,
+        entryStepsOk,
+        tarpAboveBowOk,
+        tarpGapAboveBow: +(sheetMaxY - bowMaxY).toFixed(4),
         ...variantDetails,
         demoGroundOk,
         demoMinY: +demoMinY.toFixed(4),

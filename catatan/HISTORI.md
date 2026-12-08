@@ -1737,6 +1737,14 @@ Atas instruksi user, standar baru (`R-BEVEL-01`, `R-FORM-01`, `R-MAT-01`) ditera
 3. **Material pelat kapal (`R-MAT-01`):** lambung (`topsides` & `antifouling`, diberi `applyBoxUV` 7,5 m pada `buildIndexedBand`), *coaming*, tutup palka, akomodasi, dan crane dialihkan ke `paintedPlate` + kaca reflektif tinggi; tumpukan biji diberi `applyBoxUV`.
 4. **Verifikasi QC (`tools/qc/qc-bulk-carrier.mjs`):** **lulus 100%** di 4 konfigurasi (`0` error/404, `0` *winding* terbalik, `0` tabrakan *pairwise*, `0` celah penopang, `superBoundsOk` & `bulbOk` `true`). Segitiga justru turun lebih ringan dari `88,6k–100k` menjadi **`87,1k–92,9k`** (`84–128` mesh) karena mengganti puluhan kotak pagar/roda kecil menjadi pipa/silinder & *gusset*.
 
+### §68. Revisi Arsitektur Menyeluruh `K:superstructure` — Atas ke Bawah hingga Area Cerobong (8 Desember 2026)
+
+User meminta meninjau kompleksitas bagian, struktur dinding gedung dari atas ke bawah, hingga area gedung dekat cerobong pada `K` Kapal Curah Kering. `src/assets/kapal/bulk-carrier/superstructure.js` dibangun ulang secara terstruktur:
+1. **Atas (Anjungan & *Compass Deck*):** badan anjungan di-`extrude` dengan muka depan miring ke depan ±13° (anti-silau kaca kemudi), kaca melingkar depan–samping, *catwalk* pembersih kaca ber-kisi (`M.grating`) dengan *gusset* & pagar pipa, konsol manuver + visor lampu navigasi di *bridge wings*, pagar keliling *compass deck*, kompas magnetik *binnacle*, tiang radar tripod 3 kaki dengan 2 platform & 2 scanner berputar (S-band & X-band), 2 kubah VSAT, dan 2 antena komunikasi.
+2. **Tengah & Bawah (Dinding Akomodasi Tier 1–4):** Tier 1 diperlebar membentuk overhang koridor samping ditopang kolom `ibeam` + rusuk depan penahan ombak + pintu kedap cuaca berkaca bundar (*porthole*); seluruh teras depan & samping dipagari pipa bulat keliling penuh; jendela diberi ambang *sill*; tangga luar diganti tangga nyata 2-*stringer* + anak tangga kisi (`InstancedMesh`) + pagar ganda; ditambah 6 tabung *liferaft* (`InstancedMesh`) dan unit AHU di *Boat Deck*.
+3. **Area Dekat Cerobong (*Engine Casing* & *Funnel Deck*):** *engine casing* 2 tingkat menyatu rapat ke belakang akomodasi (tanpa ruang putus), dilengkapi dek belakang berkolom & berpagar keliling, pintu ruang mesin, kotak saluran ventilasi + kisi *louver* berlapis + kipas hisap samping, jembatan dek penghubung + tangga servis, platform servis cerobong ber-kisi (`M.grating`), boks *silencer* belakang cerobong + 4 pipa knalpot bertingkat (2 utama + 2 bantu), serta 2 unit **derek perbekalan kapal (*provision cranes*)** di sisi kiri & kanan dek belakang.
+4. **Verifikasi QC (`tools/qc/qc-bulk-carrier.mjs`):** **lulus 100%** di 4 konfigurasi (`0` error/404, `109,9k–117,2k` segitiga / batas `120k`, `91–135` mesh / batas `150`, `maxSupportGap = 0`, `superBoundsOk` & `bulbOk` `true`, `0` tabrakan).
+
 ---
 
 ## Lampiran A: daftar istilah yang muncul

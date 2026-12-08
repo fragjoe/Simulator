@@ -24,7 +24,7 @@
  * ============================================================================ */
 import * as THREE from 'three';
 import { Asset } from '../../../core/asset.js';
-import { paint } from '../../../core/materials.js';
+import { paint, paintedPlate } from '../../../core/materials.js';
 import { shadowAll } from '../../../core/helpers.js';
 import { hold } from '../../../core/anim.js';
 import { addSea } from '../../../komponen/sea.js';
@@ -342,21 +342,21 @@ export default {
     const R = a.root;
     const spec = SHIP_SPECS[p.shipClass] ?? SHIP_SPECS.Panamax;
 
-    // Material bersama khusus kapal (di-cache via paint / MeshStandardMaterial)
+    // Material bersama khusus kapal (R-MAT-01: pelat baja besar pakai paintedPlate bergaris las halus)
     const mats = {
-      topsides: paint(HULL_COLORS[p.hullColor] ?? HULL_COLORS['Biru Navy'], 0.5),
-      antifouling: paint('#8c2d24', 0.65),
-      boottop: paint('#1d2024', 0.55),
-      deck: paint('#4b6156', 0.72),
-      coaming: paint('#7c3029', 0.58),
-      hatchCover: paint('#6e2c26', 0.55),
-      holdInterior: paint('#5b626b', 0.78),
-      holdSlope: paint('#4d535b', 0.8),
-      white: paint('#eceff1', 0.45),
-      crane: paint('#e3b21b', 0.48),
+      topsides: paintedPlate(HULL_COLORS[p.hullColor] ?? HULL_COLORS['Biru Navy'], 0.46),
+      antifouling: paintedPlate('#842b23', 0.62),
+      boottop: paint('#1c1f23', 0.52),
+      deck: paint('#475c52', 0.72),
+      coaming: paintedPlate('#782e27', 0.54),
+      hatchCover: paintedPlate('#6a2923', 0.50),
+      holdInterior: paint('#565d66', 0.78),
+      holdSlope: paint('#494f57', 0.80),
+      white: paintedPlate('#e5e8eb', 0.44),
+      crane: paintedPlate('#d4a017', 0.46),
       grain: paint(GRAIN_COLORS[p.grainType] ?? GRAIN_COLORS.Gandum, 0.92),
-      bronze: new THREE.MeshStandardMaterial({ color: 0xb88a3e, roughness: 0.35, metalness: 0.85 }),
-      glass: new THREE.MeshStandardMaterial({ color: 0x162838, roughness: 0.12, metalness: 0.45 }),
+      bronze: new THREE.MeshStandardMaterial({ color: 0xb88a3e, roughness: 0.30, metalness: 0.86 }),
+      glass: new THREE.MeshStandardMaterial({ color: 0x162b3d, roughness: 0.08, metalness: 0.38, envMapIntensity: 1.5 }),
     };
 
     const { holds, craneXs } = computeHoldLayout(spec);

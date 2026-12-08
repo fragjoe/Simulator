@@ -7,7 +7,50 @@
 // - Nama kapal & marka Plimsoll/sarat terbaca utuh tanpa terpotong
 import * as THREE from 'three';
 import { M } from '../../../core/materials.js';
-import { rbox, cyl, lathe, extrude, at, nm, decal, canvasTexture, mergeStaticByMaterial } from '../../../core/helpers.js';
+import { rbox, cyl, lathe, extrude, applyBoxUV, BEVEL_PRESET, at, nm, decal, canvasTexture, mergeStaticByMaterial } from '../../../core/helpers.js';
+
+// Lubang tali tambat besi cor oval berlubang nyata (Panama chock, 📐 standar tambat kapal curah).
+function buildPanamaChock(mat) {
+  const s = new THREE.Shape();
+  s.absellipse(0, 0, 0.66, 0.38, 0, Math.PI * 2, false, 0);
+  const hole = new THREE.Path();
+  hole.absellipse(0, 0, 0.36, 0.17, 0, Math.PI * 2, true, 0);
+  s.holes.push(hole);
+  const m = extrude(s, 0.52, mat, { bevel: 0.04, curveSegments: 8, bevelSegments: 1 });
+  m.geometry.translate(0, 0, -0.26);
+  return m;
+}
+
+// Profil daun jangkar Hall meruncing (extrude, bukan balok kotak).
+function buildAnchorFluke(mat) {
+  const s = new THREE.Shape();
+  s.moveTo(-0.22, -0.76);
+  s.lineTo(+0.22, -0.76);
+  s.lineTo(+0.18, +0.42);
+  s.lineTo(0, +0.82);
+  s.lineTo(-0.18, +0.42);
+  s.closePath();
+  const m = extrude(s, 0.34, mat, { bevel: 0.03, curveSegments: 4, bevelSegments: 1 });
+  m.geometry.translate(0, 0, -0.17);
+  return m;
+}
+
+// Profil foil hidrodinamis daun kemudi (rudder blade): tebal di depan poros, meruncing ke belakang.
+function buildRudderFoil(chord, height, thickness, mat) {
+  const ht = thickness / 2;
+  const s = new THREE.Shape();
+  s.moveTo(chord * 0.36, 0);
+  s.quadraticCurveTo(chord * 0.34, ht, 0, ht);
+  s.lineTo(-chord * 0.64, ht * 0.24);
+  s.lineTo(-chord * 0.64, -ht * 0.24);
+  s.lineTo(0, -ht);
+  s.quadraticCurveTo(chord * 0.34, -ht, chord * 0.36, 0);
+  s.closePath();
+  const m = extrude(s, height, mat, { bevel: 0.07, curveSegments: 8, bevelSegments: 1 });
+  m.geometry.translate(0, 0, -height / 2);
+  m.rotation.x = -Math.PI / 2; // tinggi extrude Z → +Y, foil chord tetap di bidang XZ
+  return m;
+}
 
 function smoothstep(a, b, x) {
   const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1);
@@ -151,6 +194,7 @@ function buildIndexedBand(grid, uCount, jStart, jEnd, mat, name) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setIndex(indices);
   geo.computeVertexNormals();
+  applyBoxUV(geo, 7.5);
   const mesh = new THREE.Mesh(geo, mat);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -224,8 +268,17 @@ function buildMainDeckAndHolds(spec, holds, deckOutline, mats) {
     shape.holes.push(hole);
   }
 
-  const deckGeo = new THREE.ExtrudeGeometry(shape, { depth: deckT, bevelEnabled: false });
+  const deckBevel = 0.035;
+  const deckGeo = new THREE.ExtrudeGeometry(shape, {
+    depth: deckT - deckBevel * 2,
+    bevelEnabled: true,
+    bevelThickness: deckBevel,
+    bevelSize: 0.025,
+    bevelSegments: 1,
+  });
+  deckGeo.translate(0, 0, deckBevel);
   deckGeo.rotateX(-Math.PI / 2);
+  applyBoxUV(deckGeo, 6.0);
   const deckMesh = new THREE.Mesh(deckGeo, mats.deck);
   deckMesh.position.y = depth - deckT;
   deckMesh.castShadow = true;
@@ -246,12 +299,12 @@ function buildMainDeckAndHolds(spec, holds, deckOutline, mats) {
       const dz = z1 - z0;
       const segLen = Math.hypot(dx, dz);
       if (segLen < 0.2) continue;
-      const rail = rbox(segLen + 0.08, gunwaleH, gunwaleT, mats.topsides, { bevel: 0.015, seg: 1 });
+      const rail = rbox(segLen + 0.08, gunwaleH, gunwaleT, mats.topsides, { bevel: 0.03, seg: 1 });
       rail.position.set((p0.x + p1.x) / 2, depth + gunwaleH / 2 - 0.03, (z0 + z1) / 2);
       rail.rotation.y = -Math.atan2(dz, dx);
       g.add(nm('deckGunwale', rail));
-      // Bibir atas putih tipis di tepi bulwark (khas kapal curah modern)
-      const cap = rbox(segLen + 0.08, 0.12, gunwaleT + 0.06, mats.white, { bevel: 0.01, seg: 1 });
+      // Bibir atas putih membulat di tepi bulwark (khas kapal curah modern)
+      const cap = rbox(segLen + 0.08, 0.12, gunwaleT + 0.06, mats.white, { bevel: 0.025, seg: 1 });
       cap.position.set((p0.x + p1.x) / 2, depth + gunwaleH - 0.02, (z0 + z1) / 2);
       cap.rotation.y = -Math.atan2(dz, dx);
       g.add(nm('gunwaleCap', cap));
@@ -278,7 +331,7 @@ function buildMainDeckAndHolds(spec, holds, deckOutline, mats) {
     }
     // Booby hatch (akses masuk tangga palka) pada kapal tanpa crane
     if (spec.craneCount === 0) {
-      const bh = rbox(1.3, 0.85, 1.3, mats.white, { bevel: 0.02, seg: 1 });
+      const bh = rbox(1.3, 0.85, 1.3, mats.white, { bevel: 0.045, seg: 1 });
       g.add(nm('holdAccessHatch', at(bh, midX, depth + 0.42, 0)));
     }
   }
@@ -382,7 +435,15 @@ function buildBowAndForecastle(spec, deckOutline, mats) {
   }
   fcShape.closePath();
 
-  const fcBodyGeo = new THREE.ExtrudeGeometry(fcShape, { depth: fcH + 0.35, bevelEnabled: false });
+  const fcBevel = 0.045;
+  const fcBodyGeo = new THREE.ExtrudeGeometry(fcShape, {
+    depth: fcH + 0.35 - fcBevel * 2,
+    bevelEnabled: true,
+    bevelThickness: fcBevel,
+    bevelSize: 0.025,
+    bevelSegments: 1,
+  });
+  fcBodyGeo.translate(0, 0, fcBevel);
   fcBodyGeo.rotateX(-Math.PI / 2);
   const fcBody = new THREE.Mesh(fcBodyGeo, mats.topsides);
   fcBody.position.y = depth - 0.35;
@@ -403,7 +464,14 @@ function buildBowAndForecastle(spec, deckOutline, mats) {
     fcFloorShape.lineTo(fcPts[i].x - (i === fcPts.length - 1 ? 0.14 : 0), +z);
   }
   fcFloorShape.closePath();
-  const fcTopGeo = new THREE.ExtrudeGeometry(fcFloorShape, { depth: 0.14, bevelEnabled: false });
+  const fcTopGeo = new THREE.ExtrudeGeometry(fcFloorShape, {
+    depth: 0.10,
+    bevelEnabled: true,
+    bevelThickness: 0.02,
+    bevelSize: 0.02,
+    bevelSegments: 1,
+  });
+  fcTopGeo.translate(0, 0, 0.02);
   fcTopGeo.rotateX(-Math.PI / 2);
   const fcTop = new THREE.Mesh(fcTopGeo, mats.deck);
   fcTop.position.y = depth + fcH - 0.08;
@@ -411,7 +479,7 @@ function buildBowAndForecastle(spec, deckOutline, mats) {
   fcTop.receiveShadow = true;
   g.add(nm('forecastleFloor', fcTop));
 
-  // Pagar bulwark depan forecastle mengikuti lengkung haluan rapi (warna lambung bawah + bibir putih atas)
+  // Pagar bulwark depan forecastle mengikuti lengkung haluan rapi (bevel tegas skala kapal)
   const fcY = depth + fcH + 0.04;
   const bulH = 1.25;
   for (const side of [-1, 1]) {
@@ -424,29 +492,29 @@ function buildBowAndForecastle(spec, deckOutline, mats) {
       const dz = z1 - z0;
       const segLen = Math.hypot(dx, dz);
       if (segLen < 0.25) continue;
-      const bw = rbox(segLen + 0.12, bulH, 0.24, mats.white, { bevel: 0.02, seg: 1 });
+      const bw = rbox(segLen + 0.12, bulH, 0.24, mats.white, { bevel: 0.04, seg: 1 });
       bw.position.set((p0.x + p1.x) / 2, fcY + bulH / 2 - 0.06, (z0 + z1) / 2);
       bw.rotation.y = -Math.atan2(dz, dx);
       g.add(nm('forecastleBulwark', bw));
     }
   }
 
-  // 3. Dua unit anchor windlass + chain stopper + 2 jangkar Hall (shank + 2 daun fluke nyata!)
+  // 3. Dua unit anchor windlass + chain stopper + 2 jangkar Hall (shank + crown + 2 daun fluke tirus!)
   for (const side of [-1, 1]) {
     const wx = fcStartX + (bowX - fcStartX) * 0.42;
     const wz = side * 2.9;
-    const base = rbox(3.6, 0.45, 2.3, M.darkSteel, { bevel: 0.015, seg: 1 });
+    const base = rbox(3.6, 0.45, 2.3, M.darkSteel, { bevel: 0.04, seg: 1 });
     g.add(nm('anchorWindlass', at(base, wx, fcY + 0.20, wz)));
     const drum = cyl(0.75, 0.75, 1.9, M.castIron, 14);
     drum.rotation.x = Math.PI / 2;
     g.add(nm('anchorWindlassDrum', at(drum, wx, fcY + 1.02, wz)));
-    const motor = rbox(1.3, 1.05, 1.15, M.darkSteel, { bevel: 0.015, seg: 1 });
+    const motor = cyl(0.52, 0.54, 1.25, M.darkSteel, 14);
+    motor.rotation.z = Math.PI / 2;
     g.add(nm('anchorWindlassMotor', at(motor, wx - 1.15, fcY + 0.92, wz)));
-    // Chain stopper & hawse pipe di depan windlass
-    const stopper = rbox(1.5, 0.55, 0.75, M.castIron, { bevel: 0.015, seg: 1 });
+    const stopper = rbox(1.5, 0.55, 0.75, M.castIron, { bevel: 0.05, seg: 1 });
     g.add(nm('chainStopper', at(stopper, wx + 2.6, fcY + 0.28, wz * 0.92)));
 
-    // Kantong jangkar + jangkar Hall realistis (batang shank + crown + 2 daun fluke!)
+    // Kantong jangkar + jangkar Hall realistis (batang shank + crown + 2 daun fluke meruncing!)
     const uAnc = 0.92;
     const ancY = depth * 0.87;
     const ptAnc = hullPoint(spec, uAnc, ancY / depth);
@@ -457,16 +525,14 @@ function buildBowAndForecastle(spec, deckOutline, mats) {
     ancG.position.set(ptAnc.x, ancY, side * (ptAnc.zHalf + 0.02));
     ancG.rotation.y = yaw;
 
-    // Relung kantong jangkar
-    const pocket = rbox(2.6, 3.2, 0.36, M.castIron, { bevel: 0.03, seg: 1 });
+    const pocket = rbox(2.6, 3.2, 0.36, M.castIron, { bevel: 0.06, seg: 1 });
     ancG.add(nm('anchorPocket', pocket));
-    // Batang jangkar (shank) + mahkota (crown) + 2 daun fluke miring
-    const shank = rbox(0.42, 2.2, 0.35, M.darkSteel, { bevel: 0.02, seg: 1 });
+    const shank = rbox(0.42, 2.2, 0.35, M.darkSteel, { bevel: 0.04, seg: 1 });
     ancG.add(nm('bowAnchor', at(shank, 0, 0.25, side * 0.16)));
-    const crown = rbox(1.85, 0.52, 0.45, M.darkSteel, { bevel: 0.03, seg: 1 });
+    const crown = rbox(1.85, 0.54, 0.46, M.darkSteel, { bevel: 0.07, seg: 1 });
     ancG.add(nm('bowAnchor', at(crown, 0, -0.82, side * 0.22)));
     for (const fx of [-0.68, 0.68]) {
-      const fluke = rbox(0.42, 1.55, 0.38, M.darkSteel, { bevel: 0.02, seg: 1 });
+      const fluke = buildAnchorFluke(M.darkSteel);
       fluke.position.set(fx, -0.08, side * 0.22);
       fluke.rotation.z = fx < 0 ? 0.16 : -0.16;
       ancG.add(nm('bowAnchor', fluke));
@@ -516,15 +582,32 @@ function buildSternPropulsion(spec, mats) {
   boss.rotation.z = Math.PI / 2;
   g.add(nm('sternBossing', at(boss, propX + bossLen * 0.5 + 0.3, propY, 0)));
 
-  const skeg = rbox(bossLen + 2.0, propY * 1.15, 0.95, mats.antifouling, { bevel: 0.04, seg: 1 });
-  g.add(nm('sternSkeg', at(skeg, propX + bossLen * 0.58 + 1.0, propY * 0.58, 0)));
+  // Stern skeg profil trapesium hidrodinamis (bukan balok kotak)
+  const skegLen = bossLen + 2.0;
+  const skegH = propY * 1.15;
+  const skegShape = new THREE.Shape();
+  skegShape.moveTo(-skegLen * 0.46, 0);
+  skegShape.lineTo(+skegLen * 0.52, 0);
+  skegShape.lineTo(+skegLen * 0.52, skegH);
+  skegShape.lineTo(-skegLen * 0.50, skegH * 0.88);
+  skegShape.closePath();
+  const skeg = extrude(skegShape, 0.95, mats.antifouling, { bevel: 0.09, curveSegments: 4, bevelSegments: 1 });
+  skeg.geometry.translate(0, 0, -0.475);
+  g.add(nm('sternSkeg', at(skeg, propX + bossLen * 0.58 + 1.0, 0.04, 0)));
 
-  // Tanduk penyangga kemudi (rudder horn) turun dari stern overhang tepat di depan poros kemudi (0 tembus saat belok ±35°!)
+  // Tanduk penyangga kemudi (rudder horn) profil tirus ke bawah (0 tembus saat belok ±35°!)
   const hornTopY = depth * 0.60;
   const hornBotY = propY + 0.9;
   const hornH = hornTopY - hornBotY;
-  const rudderHorn = rbox(1.9, hornH, 0.84, mats.antifouling, { bevel: 0.04, seg: 1 });
-  g.add(nm('rudderHorn', at(rudderHorn, rudderX + 1.35, hornBotY + hornH / 2, 0)));
+  const hornShape = new THREE.Shape();
+  hornShape.moveTo(-0.55, 0);
+  hornShape.lineTo(+0.72, 0);
+  hornShape.lineTo(+1.10, hornH);
+  hornShape.lineTo(-0.92, hornH);
+  hornShape.closePath();
+  const rudderHorn = extrude(hornShape, 0.84, mats.antifouling, { bevel: 0.08, curveSegments: 4, bevelSegments: 1 });
+  rudderHorn.geometry.translate(0, 0, -0.42);
+  g.add(nm('rudderHorn', at(rudderHorn, rudderX + 1.35, hornBotY, 0)));
 
   // Poros & baling-baling 4 daun perunggu elips melengkung halus (di ruang terbuka depan rudder!)
   const propPivot = new THREE.Group();
@@ -567,8 +650,9 @@ function buildSternPropulsion(spec, mats) {
 
   const stock = cyl(0.32, 0.32, hornTopY - propY + 2.4, M.darkSteel, 12);
   rudderPivot.add(nm('rudderStock', at(stock, 0, (hornTopY - propY) * 0.5 + 0.8, 0)));
-  const blade = rbox(3.2, rudderH, 0.64, mats.antifouling, { bevel: 0.08, seg: 2 });
-  rudderPivot.add(nm('rudderBlade', at(blade, -1.25, 0, 0)));
+  // Daun kemudi berprofil foil hidrodinamis (tebal di depan poros, meruncing ke belakang)
+  const blade = buildRudderFoil(3.2, rudderH, 0.68, mats.antifouling);
+  rudderPivot.add(nm('rudderBlade', at(blade, -0.82, 0, 0)));
   mergeStaticByMaterial(rudderPivot, 'rudderPivot');
   g.add(rudderPivot);
 
@@ -597,10 +681,10 @@ function buildMooringGear(spec) {
 
     for (const side of [-1, 1]) {
       const zChock = side * Math.max(1.2, zEdge - 0.55);
-      const chock = rbox(1.3, 0.72, 0.55, M.darkSteel, { bevel: 0.02, seg: 1 });
-      g.add(nm('mooringChock', at(chock, cp.x, cp.y + 0.36, zChock)));
+      const chock = buildPanamaChock(M.castIron);
+      g.add(nm('mooringChock', at(chock, cp.x, cp.y + 0.38, zChock)));
       const zBol = side * Math.max(1.0, zEdge - 2.1);
-      const base = rbox(1.5, 0.16, 0.72, M.castIron, { bevel: 0.015, seg: 1 });
+      const base = rbox(1.5, 0.16, 0.72, M.castIron, BEVEL_PRESET.castIron);
       g.add(nm('deckBollardBase', at(base, cp.x, cp.y + 0.08, zBol)));
       for (const bx of [-0.42, 0.42]) {
         const post = cyl(0.20, 0.22, 0.78, M.castIron, 10);
@@ -613,7 +697,7 @@ function buildMooringGear(spec) {
   // 2 unit winch tambat buritan (ditempatkan di kanan-kiri agar bersih dari free-fall lifeboat di tengah!)
   const aftWinchX = -loa * 0.468;
   for (const side of [-1, 1]) {
-    const wb = rbox(2.8, 0.85, 1.85, M.darkSteel, { bevel: 0.015, seg: 1 });
+    const wb = rbox(2.8, 0.85, 1.85, M.darkSteel, { bevel: 0.045, seg: 1 });
     g.add(nm('aftMooringWinch', at(wb, aftWinchX, depth + 0.42, side * 5.6)));
     const drum = cyl(0.55, 0.55, 1.4, M.castIron, 12);
     drum.rotation.x = Math.PI / 2;

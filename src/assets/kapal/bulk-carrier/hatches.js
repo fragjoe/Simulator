@@ -5,7 +5,7 @@
 // - Tumpukan biji curah (angle of repose 27°) dengan isi dinamis di atas holdFloorY
 import * as THREE from 'three';
 import { M } from '../../../core/materials.js';
-import { rbox, cyl, at, nm, mergeStaticByMaterial } from '../../../core/helpers.js';
+import { rbox, cyl, ibeam, gussetPlate, applyBoxUV, BEVEL_PRESET, at, nm, mergeStaticByMaterial } from '../../../core/helpers.js';
 
 // Gundukan biji piramida tumpul sudut lereng ~27° (angle of repose gandum/jagung 📐 curah-kering.md).
 function buildGrainPileGeometry(len, wid, ridgeH) {
@@ -37,6 +37,7 @@ function buildGrainPileGeometry(len, wid, ridgeH) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.computeVertexNormals();
+  applyBoxUV(geo, 3.0);
   return geo;
 }
 
@@ -69,17 +70,17 @@ export function buildHatchesAndCargo(spec, holds, holdFloorY, mats) {
     const outerW = h.wid + wallT * 2;
 
     for (const sx of [-1, 1]) {
-      const endWall = rbox(wallT, coamingH, outerW, mats.coaming, { bevel: 0.015, seg: 1 });
+      const endWall = rbox(wallT, coamingH, outerW, mats.coaming, { bevel: 0.045, seg: 1 });
       cg.add(nm('hatchCoaming', at(endWall, h.x + sx * (h.len / 2 + wallT / 2), yDeck + coamingH / 2, 0)));
       // Bibir penguat ujung depan/belakang
-      const endCap = rbox(wallT + 0.18, 0.14, outerW + 0.12, M.darkSteel, { bevel: 0.01, seg: 1 });
+      const endCap = rbox(wallT + 0.18, 0.14, outerW + 0.12, M.darkSteel, { bevel: 0.025, seg: 1 });
       cg.add(nm('coamingTopRail', at(endCap, h.x + sx * (h.len / 2 + wallT / 2), yCoamingTop - 0.06, 0)));
 
       // Untuk tipe folding: tambahkan pasangan rumah engsel & silinder hidrolik ujung (MacGregor 📐 REF-004)
       if (hatchType === 'folding') {
         for (const sz of [-1, 1]) {
           const zCyl = sz * (h.wid / 2 + wallT + 0.22);
-          const hydBase = rbox(0.55, coamingH * 0.72, 0.34, M.darkSteel, { bevel: 0.015, seg: 1 });
+          const hydBase = rbox(0.55, coamingH * 0.72, 0.34, M.darkSteel, { bevel: 0.03, seg: 1 });
           cg.add(nm('foldingHydraulicBox', at(hydBase, h.x + sx * (h.len / 2 + 0.12), yDeck + coamingH * 0.36, zCyl)));
           const hydCyl = cyl(0.11, 0.11, 0.95, M.steel, 8);
           hydCyl.position.set(h.x + sx * (h.len / 2 + 0.20), yDeck + coamingH * 0.72, zCyl);
@@ -89,19 +90,20 @@ export function buildHatchesAndCargo(spec, holds, holdFloorY, mats) {
       }
     }
     for (const sz of [-1, 1]) {
-      const sideWall = rbox(h.len, coamingH, wallT, mats.coaming, { bevel: 0.015, seg: 1 });
+      const sideWall = rbox(h.len, coamingH, wallT, mats.coaming, { bevel: 0.045, seg: 1 });
       cg.add(nm('hatchCoaming', at(sideWall, h.x, yDeck + coamingH / 2, sz * (h.wid / 2 + wallT / 2))));
-      const topBar = rbox(outerL + 0.16, 0.14, wallT + 0.24, M.darkSteel, { bevel: 0.01, seg: 1 });
+      const topBar = rbox(outerL + 0.16, 0.14, wallT + 0.24, M.darkSteel, { bevel: 0.025, seg: 1 });
       cg.add(nm('coamingTopRail', at(topBar, h.x, yCoamingTop - 0.06, sz * (h.wid / 2 + wallT / 2))));
 
-      // Stiffener luar + braket bawah menancap ke dek utama
+      // Stiffener luar berbentuk pelat siku miring (gusset bracket, 📐 REF-004) menancap ke dek utama
       const nStiff = 6;
       for (let k = 0; k < nStiff; k++) {
         const sx = h.x - h.len * 0.43 + (k / (nStiff - 1)) * (h.len * 0.86);
-        const st = rbox(0.18, coamingH - 0.12, 0.44, mats.coaming, { bevel: 0.01, seg: 1 });
-        cg.add(nm('coamingStiffener', at(st, sx, yDeck + (coamingH - 0.12) / 2, sz * (h.wid / 2 + wallT + 0.18))));
+        const st = gussetPlate(0.52, coamingH - 0.14, 0.14, mats.coaming, { bevel: 0.012, tip: 0.08 });
+        st.rotation.y = sz > 0 ? -Math.PI / 2 : Math.PI / 2;
+        cg.add(nm('coamingStiffener', at(st, sx, yDeck, sz * (h.wid / 2 + wallT))));
         // Quick-acting cleat pengunci tutup palka di samping rel atas
-        const cleat = rbox(0.14, 0.26, 0.18, M.steel, { bevel: 0.01, seg: 1 });
+        const cleat = rbox(0.14, 0.26, 0.18, M.steel, BEVEL_PRESET.plate);
         cg.add(nm('coamingCleat', at(cleat, sx, yCoamingTop - 0.16, sz * (h.wid / 2 + wallT + 0.16))));
       }
     }
@@ -143,13 +145,13 @@ export function buildHatchesAndCargo(spec, holds, holdFloorY, mats) {
           const tLen = Math.abs(zOuter - zInner);
           const zMid = (zInner + zOuter) / 2;
 
-          const rail = rbox(0.32, 0.24, tLen, M.darkSteel, { bevel: 0.01, seg: 1 });
+          const rail = ibeam(0.32, 0.24, tLen, M.darkSteel, { axis: 'z', flangeT: 0.04, webT: 0.06, bevel: 0.012 });
           staticTracks.add(nm('hatchTrackway', at(rail, rx, yCoamingTop - 0.12, zMid)));
 
           const legH = coamingH - 0.22;
           for (const f of [0.42, 0.94]) {
             const zLeg = THREE.MathUtils.lerp(zInner, zOuter, f);
-            const leg = rbox(0.28, legH + 0.06, 0.28, M.darkSteel, { bevel: 0.01, seg: 1 });
+            const leg = ibeam(0.28, 0.28, legH + 0.06, M.darkSteel, { axis: 'y', flangeT: 0.04, webT: 0.06, bevel: 0.012 });
             staticTracks.add(nm('trackwayLeg', at(leg, rx, yDeck + legH / 2 - 0.02, zLeg)));
           }
         }
@@ -161,18 +163,19 @@ export function buildHatchesAndCargo(spec, holds, holdFloorY, mats) {
         const baseZ = side * (panelW / 2 + 0.02);
         pg.position.set(h.x, yCoamingTop + 0.02, baseZ);
 
-        const slab = rbox(panelL, panelT, panelW - 0.04, mats.hatchCover, { bevel: 0.025, seg: 1 });
+        const slab = rbox(panelL, panelT, panelW - 0.04, mats.hatchCover, { bevel: 0.07, seg: 2 });
         pg.add(nm('hatchCoverPanel', at(slab, 0, panelT / 2, 0)));
         // Garis sambungan baja tengah & rusuk pengaku atas
         for (const ox of [-0.36, -0.12, 0.12, 0.36]) {
-          const rib = rbox(0.22, 0.12, panelW - 0.32, mats.hatchCover, { bevel: 0.01, seg: 1 });
+          const rib = rbox(0.22, 0.12, panelW - 0.32, mats.hatchCover, BEVEL_PRESET.steel);
           pg.add(nm('hatchCoverRib', at(rib, ox * panelL, panelT + 0.05, 0)));
         }
-        // Roda geser di bawah tepi depan & belakang panel
+        // Roda geser baja silinder di bawah tepi depan & belakang panel
         for (const sx of [-1, 1]) {
           for (const sz of [-0.36, 0.36]) {
-            const wh = rbox(0.26, 0.18, 0.42, M.castIron, { bevel: 0.01, seg: 1 });
-            pg.add(nm('hatchCoverWheel', at(wh, sx * (h.len / 2 + wallT * 0.55), 0.08, sz * panelW)));
+            const wh = cyl(0.14, 0.14, 0.20, M.castIron, 10);
+            wh.rotation.z = Math.PI / 2;
+            pg.add(nm('hatchCoverWheel', at(wh, sx * (h.len / 2 + wallT * 0.55), 0.10, sz * panelW)));
           }
         }
         mergeStaticByMaterial(pg, pg.name);
@@ -196,10 +199,10 @@ export function buildHatchesAndCargo(spec, holds, holdFloorY, mats) {
         h1.position.set(xEnd, yHinge, 0);
 
         const p1SpanDir = -dir;
-        const panel1 = rbox(pL - 0.05, panelT, pW, mats.hatchCover, { bevel: 0.025, seg: 1 });
+        const panel1 = rbox(pL - 0.05, panelT, pW, mats.hatchCover, { bevel: 0.065, seg: 1 });
         h1.add(nm('hatchCoverPanel', at(panel1, p1SpanDir * (pL / 2), panelT / 2, 0)));
         for (const rz of [-0.30, 0, 0.30]) {
-          const rib1 = rbox(pL - 0.42, 0.10, 0.22, mats.hatchCover, { bevel: 0.01, seg: 1 });
+          const rib1 = rbox(pL - 0.42, 0.10, 0.22, mats.hatchCover, BEVEL_PRESET.steel);
           h1.add(nm('hatchCoverRib', at(rib1, p1SpanDir * (pL / 2), panelT + 0.04, rz * pW)));
         }
 
@@ -207,15 +210,16 @@ export function buildHatchesAndCargo(spec, holds, holdFloorY, mats) {
         h2.name = dir < 0 ? `foldInnerAft_${h.index}` : `foldInnerFwd_${h.index}`;
         h2.position.set(p1SpanDir * pL, 0, 0);
 
-        const panel2 = rbox(pL - 0.06, panelT, pW, mats.hatchCover, { bevel: 0.025, seg: 1 });
+        const panel2 = rbox(pL - 0.06, panelT, pW, mats.hatchCover, { bevel: 0.065, seg: 1 });
         h2.add(nm('hatchCoverPanel', at(panel2, p1SpanDir * (pL / 2), panelT / 2, 0)));
         for (const rz of [-0.30, 0, 0.30]) {
-          const rib2 = rbox(pL - 0.42, 0.10, 0.22, mats.hatchCover, { bevel: 0.01, seg: 1 });
+          const rib2 = rbox(pL - 0.42, 0.10, 0.22, mats.hatchCover, BEVEL_PRESET.steel);
           h2.add(nm('hatchCoverRib', at(rib2, p1SpanDir * (pL / 2), panelT + 0.04, rz * pW)));
         }
-        // Roda penuntun di ujung panel dalam yang meluncur di atas rel coaming
+        // Roda penuntun baja silinder di ujung panel dalam yang meluncur di atas rel coaming
         for (const sz of [-1, 1]) {
-          const wh = rbox(0.32, 0.20, 0.26, M.castIron, { bevel: 0.01, seg: 1 });
+          const wh = cyl(0.14, 0.14, 0.20, M.castIron, 10);
+          wh.rotation.x = Math.PI / 2;
           h2.add(nm('hatchCoverWheel', at(wh, p1SpanDir * (pL - 0.22), 0.10, sz * (pW / 2 - 0.18))));
         }
 

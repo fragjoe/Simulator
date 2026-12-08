@@ -6,13 +6,13 @@
 // - 2 opsi sekoci realistis berujung lancip: free-fall buritan (+ recovery davit) atau davit sisi kiri-kanan
 import * as THREE from 'three';
 import { M, paint } from '../../../core/materials.js';
-import { rbox, cyl, extrude, at, nm, mergeStaticByMaterial } from '../../../core/helpers.js';
+import { rbox, cyl, extrude, pipeBetween, BEVEL_PRESET, at, nm, mergeStaticByMaterial } from '../../../core/helpers.js';
 
 function strutBetween(a, b, thickness, mat, name) {
   const dir = new THREE.Vector3().subVectors(b, a);
   const len = dir.length();
   const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
-  const mesh = rbox(thickness, len, thickness, mat, { bevel: 0.01, seg: 1 });
+  const mesh = rbox(thickness, len, thickness, mat, { bevel: 0.025, seg: 1 });
   mesh.position.copy(mid);
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
   return nm(name, mesh);
@@ -25,13 +25,13 @@ function addWindowRow(parent, { count, span, y, faceCoord, centerCoord = 0, axis
     const pos = centerCoord + t * span;
     if (axis === '+x' || axis === '-x') {
       const s = axis === '+x' ? 1 : -1;
-      const frame = rbox(0.12, h + 0.14, w + 0.14, M.darkSteel, { bevel: 0.01, seg: 1 });
+      const frame = rbox(0.12, h + 0.14, w + 0.14, M.darkSteel, BEVEL_PRESET.plate);
       parent.add(nm('cabinWindowFrame', at(frame, faceCoord + s * 0.03, y, pos)));
       const glass = rbox(0.08, h, w, mats.glass, { bevel: 0, seg: 1 });
       parent.add(nm('cabinWindowGlass', at(glass, faceCoord + s * 0.07, y, pos)));
     } else {
       const s = axis === '+z' ? 1 : -1;
-      const frame = rbox(w + 0.14, h + 0.14, 0.12, M.darkSteel, { bevel: 0.01, seg: 1 });
+      const frame = rbox(w + 0.14, h + 0.14, 0.12, M.darkSteel, BEVEL_PRESET.plate);
       parent.add(nm('cabinWindowFrame', at(frame, pos, y, faceCoord + s * 0.03)));
       const glass = rbox(w, h, 0.08, mats.glass, { bevel: 0, seg: 1 });
       parent.add(nm('cabinWindowGlass', at(glass, pos, y, faceCoord + s * 0.07)));
@@ -83,11 +83,11 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
     const yBot = y0 + i * tierH;
     const yMid = yBot + tierH / 2;
 
-    const block = rbox(t.len, tierH + 0.04, t.wid, mats.white, { bevel: 0.03, seg: 1 });
+    const block = rbox(t.len, tierH + 0.04, t.wid, mats.white, { bevel: 0.11, seg: 2 });
     g.add(nm(t.name, at(block, xCenter, yMid, 0)));
 
     // Lapisan lantai dek teras atas tiap tingkat
-    const cap = rbox(t.len + 0.18, 0.16, t.wid + 0.18, mats.deck, { bevel: 0.015, seg: 1 });
+    const cap = rbox(t.len + 0.18, 0.16, t.wid + 0.18, mats.deck, { bevel: 0.045, seg: 1 });
     g.add(nm('accommodationDeckCap', at(cap, xCenter, yBot + tierH + 0.04, 0)));
 
     // Jendela depan (+X), belakang (-X), dan samping (-Z / +Z) — semuanya berpusat tepat di xCenter!
@@ -124,20 +124,32 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
       }
     }
 
-    // Pagar depan & samping tiap teras bertingkat + tangga miring luar antar-tingkat
+    // Pagar pipa bulat depan tiap teras bertingkat + tangga miring luar antar-tingkat (R-FORM-01)
     if (i > 0) {
       const prev = tierInfo[i - 1];
       const railX = prev.xFront - 0.16;
       const railY = yBot + 0.08;
       const railSpan = prev.wid - 0.5;
-      const topBar = rbox(0.08, 0.08, railSpan, mats.white, { bevel: 0.01, seg: 1 });
-      g.add(nm('terraceHandrail', at(topBar, railX, railY + 1.05, 0)));
-      const midBar = rbox(0.06, 0.06, railSpan, mats.white, { bevel: 0.01, seg: 1 });
-      g.add(nm('terraceHandrail', at(midBar, railX, railY + 0.55, 0)));
+      g.add(pipeBetween(
+        new THREE.Vector3(railX, railY + 1.05, -railSpan / 2),
+        new THREE.Vector3(railX, railY + 1.05, +railSpan / 2),
+        0.04,
+        mats.white,
+        'terraceHandrail',
+        8
+      ));
+      g.add(pipeBetween(
+        new THREE.Vector3(railX, railY + 0.55, -railSpan / 2),
+        new THREE.Vector3(railX, railY + 0.55, +railSpan / 2),
+        0.028,
+        mats.white,
+        'terraceHandrail',
+        6
+      ));
       const nPosts = 7;
       for (let p = 0; p < nPosts; p++) {
         const pz = -railSpan / 2 + (p / (nPosts - 1)) * railSpan;
-        const post = rbox(0.08, 1.08, 0.08, mats.white, { bevel: 0.01, seg: 1 });
+        const post = cyl(0.034, 0.034, 1.08, mats.white, 8);
         g.add(nm('terraceRailPost', at(post, railX, railY + 0.54, pz)));
       }
 
@@ -147,12 +159,13 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
         const aPt = new THREE.Vector3(prev.xBack + 0.6, yBot + 0.08, sz);
         const bPt = new THREE.Vector3(prev.xBack + 3.4, yBot + tierH + 0.08, sz);
         g.add(strutBetween(aPt, bPt, 0.16, M.darkSteel, 'exteriorStair'));
-        g.add(strutBetween(
+        g.add(pipeBetween(
           aPt.clone().add(new THREE.Vector3(0, 0.95, 0)),
           bPt.clone().add(new THREE.Vector3(0, 0.95, 0)),
-          0.06,
+          0.032,
           mats.white,
-          'exteriorStairRail'
+          'exteriorStairRail',
+          8
         ));
       }
     }
@@ -170,21 +183,21 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
   const yBrBot = t4.yTop + 0.04;
   const yBrTop = yBrBot + brH;
 
-  const bridgeBox = rbox(brLen, brH, brWid, mats.white, { bevel: 0.03, seg: 1 });
+  const bridgeBox = rbox(brLen, brH, brWid, mats.white, { bevel: 0.10, seg: 2 });
   g.add(nm('navigationBridge', at(bridgeBox, brCenter, yBrBot + brH / 2, 0)));
   // Atap anjungan (compass deck) dengan tudung anti-silau di depan kaca
-  const brRoof = rbox(brLen + 1.4, 0.24, brWid + 1.1, mats.white, { bevel: 0.025, seg: 1 });
+  const brRoof = rbox(brLen + 1.4, 0.26, brWid + 1.1, mats.white, { bevel: 0.06, seg: 1 });
   g.add(nm('bridgeRoof', at(brRoof, brCenter + 0.3, yBrTop + 0.1, 0)));
 
   // Kaca pandang melingkar depan + samping anjungan (R-ART-01)
   const winBandW = brWid * 0.90;
-  const winFrame = rbox(0.20, 1.34, winBandW + 0.24, M.darkSteel, { bevel: 0.015, seg: 1 });
+  const winFrame = rbox(0.20, 1.34, winBandW + 0.24, M.darkSteel, { bevel: 0.03, seg: 1 });
   g.add(nm('bridgeWindowFrame', at(winFrame, brFront + 0.02, yBrBot + 1.80, 0)));
   const winGlass = rbox(0.12, 1.12, winBandW, mats.glass, { bevel: 0, seg: 1 });
   g.add(nm('bridgeWindowGlass', at(winGlass, brFront + 0.09, yBrBot + 1.80, 0)));
   // Mullion vertikal pembagi kaca anjungan
   for (const f of [-0.3, 0, 0.3]) {
-    const mull = rbox(0.14, 1.16, 0.12, M.darkSteel, { bevel: 0.01, seg: 1 });
+    const mull = rbox(0.14, 1.16, 0.12, M.darkSteel, BEVEL_PRESET.plate);
     g.add(nm('bridgeWindowFrame', at(mull, brFront + 0.10, yBrBot + 1.80, f * winBandW)));
   }
 
@@ -199,26 +212,41 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
 
   for (const side of [-1, 1]) {
     const zMid = side * (wingInnerZ + wingExt / 2);
-    const wingFloor = rbox(wingLenX, 0.28, wingExt + 0.25, mats.white, { bevel: 0.02, seg: 1 });
+    const wingFloor = rbox(wingLenX, 0.28, wingExt + 0.25, mats.white, { bevel: 0.05, seg: 1 });
     g.add(nm('bridgeWingFloor', at(wingFloor, wingCenterX, yBrBot + 0.14, zMid)));
 
-    // Dinding pelindung angin (dodger) depan & ujung + kaca kecil di atasnya
-    const dodgerFront = rbox(0.22, 1.25, wingExt + 0.12, mats.white, { bevel: 0.015, seg: 1 });
+    // Dinding pelindung angin (dodger) depan & ujung ber-bevel tegas
+    const dodgerFront = rbox(0.22, 1.25, wingExt + 0.12, mats.white, { bevel: 0.045, seg: 1 });
     g.add(nm('bridgeWingWall', at(dodgerFront, wingCenterX + wingLenX / 2 - 0.11, yBrBot + 0.72, zMid)));
-    const dodgerEnd = rbox(wingLenX, 1.25, 0.22, mats.white, { bevel: 0.015, seg: 1 });
+    const dodgerEnd = rbox(wingLenX, 1.25, 0.22, mats.white, { bevel: 0.045, seg: 1 });
     g.add(nm('bridgeWingWall', at(dodgerEnd, wingCenterX, yBrBot + 0.72, side * (wingSpanHalf - 0.11))));
 
     // Lampu navigasi sisi (port = merah -Z, starboard = hijau +Z)
-    const navBox = rbox(0.65, 0.42, 0.38, side < 0 ? portLightMat : stbdLightMat, { bevel: 0.02, seg: 1 });
+    const navBox = rbox(0.65, 0.42, 0.38, side < 0 ? portLightMat : stbdLightMat, { bevel: 0.04, seg: 1 });
     g.add(nm('navSideLight', at(navBox, wingCenterX + wingLenX / 2 + 0.15, yBrBot + 1.15, side * (wingSpanHalf - 0.32))));
 
-    // Pagar belakang sayap + tiang sudut
-    const backRail = rbox(0.08, 0.08, wingExt, mats.white, { bevel: 0.01, seg: 1 });
-    g.add(nm('bridgeWingRail', at(backRail, wingCenterX - wingLenX / 2 + 0.08, yBrBot + 1.15, zMid)));
+    // Pagar pipa bulat belakang sayap + tiang pipa (R-FORM-01)
+    const rxBack = wingCenterX - wingLenX / 2 + 0.08;
+    g.add(pipeBetween(
+      new THREE.Vector3(rxBack, yBrBot + 1.15, side * wingInnerZ),
+      new THREE.Vector3(rxBack, yBrBot + 1.15, side * wingSpanHalf),
+      0.038,
+      mats.white,
+      'bridgeWingRail',
+      8
+    ));
+    g.add(pipeBetween(
+      new THREE.Vector3(rxBack, yBrBot + 0.65, side * wingInnerZ),
+      new THREE.Vector3(rxBack, yBrBot + 0.65, side * wingSpanHalf),
+      0.026,
+      mats.white,
+      'bridgeWingRail',
+      6
+    ));
     for (const f of [0.33, 0.66, 0.98]) {
       const pz = side * (wingInnerZ + wingExt * f);
-      const post = rbox(0.08, 1.1, 0.08, mats.white, { bevel: 0.01, seg: 1 });
-      g.add(nm('bridgeWingPost', at(post, wingCenterX - wingLenX / 2 + 0.08, yBrBot + 0.62, pz)));
+      const post = cyl(0.034, 0.034, 1.1, mats.white, 8);
+      g.add(nm('bridgeWingPost', at(post, rxBack, yBrBot + 0.62, pz)));
     }
 
     // 2 konsol siku miring menancap kokoh ke dinding Tier 4 (R-MATE-02!)
@@ -235,16 +263,20 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
   const fnBaseY = tierInfo[1].yTop;
   const fnH = 9.8;
 
-  // Casing mesin di belakang akomodasi menancap langsung ke mainDeck (celah = 0!)
-  const fnCasing = rbox(6.2, tierH * 2 + 0.4, 5.8, mats.white, { bevel: 0.03, seg: 1 });
+  // Casing mesin di belakang akomodasi menancap langsung ke mainDeck (bevel lembut skala kapal, celah = 0!)
+  const fnCasing = rbox(6.2, tierH * 2 + 0.4, 5.8, mats.white, { bevel: 0.10, seg: 2 });
   g.add(nm('funnelCasing', at(fnCasing, fnX, y0 + tierH, 0)));
-  // Kisi ventilasi kamar mesin di samping casing
+  // Kisi ventilasi kamar mesin berlapis (bingkai + 4 bilah kisi horizontal, R-ART-01)
   for (const side of [-1, 1]) {
-    const louver = rbox(3.4, 1.4, 0.16, M.darkSteel, { bevel: 0.01, seg: 1 });
+    const louver = rbox(3.4, 1.4, 0.16, M.darkSteel, BEVEL_PRESET.steel);
     g.add(nm('engineRoomLouver', at(louver, fnX, y0 + tierH * 1.45, side * 2.94)));
+    for (const dy of [-0.42, -0.14, 0.14, 0.42]) {
+      const slat = rbox(3.1, 0.09, 0.10, M.steel, BEVEL_PRESET.plate);
+      g.add(nm('engineRoomLouver', at(slat, fnX, y0 + tierH * 1.45 + dy, side * 3.01)));
+    }
   }
 
-  // Profil trapesium miring aerodinamis (extrude) untuk badan cerobong
+  // Profil trapesium miring aerodinamis (extrude) untuk badan cerobong ber-bevel tegas
   const fnShape = new THREE.Shape();
   fnShape.moveTo(-2.5, 0);
   fnShape.lineTo(+2.5, 0);
@@ -256,7 +288,7 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
   funnelG.name = 'funnel';
   funnelG.position.set(fnX, fnBaseY - 0.08, 0);
 
-  const fnMain = extrude(fnShape, 3.6, mats.topsides, { bevel: 0.08 });
+  const fnMain = extrude(fnShape, 3.6, mats.topsides, { bevel: 0.14, bevelSegments: 2 });
   fnMain.position.z = -1.8;
   funnelG.add(nm('funnelBody', fnMain));
 
@@ -267,7 +299,7 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
   stripeShape.lineTo(+1.72, fnH * 0.50);
   stripeShape.lineTo(-2.74, fnH * 0.50);
   stripeShape.closePath();
-  const fnBand = extrude(stripeShape, 3.72, mats.white, { bevel: 0.02 });
+  const fnBand = extrude(stripeShape, 3.72, mats.white, { bevel: 0.03, bevelSegments: 1 });
   fnBand.position.z = -1.86;
   funnelG.add(nm('funnelStripe', fnBand));
 
@@ -278,7 +310,7 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
   capShape.lineTo(+0.92, fnH * 0.94);
   capShape.lineTo(-2.98, fnH * 0.94);
   capShape.closePath();
-  const fnTop = extrude(capShape, 3.2, M.darkSteel, { bevel: 0.06 });
+  const fnTop = extrude(capShape, 3.2, M.darkSteel, { bevel: 0.10, bevelSegments: 2 });
   fnTop.position.z = -1.6;
   funnelG.add(nm('funnelCap', fnTop));
 
@@ -292,7 +324,7 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
   const mastX = brCenter - 0.2;
   const mastBaseY = yBrTop + 0.18;
   const mastH = 10.6;
-  const mastPed = rbox(1.5, 0.5, 1.5, mats.white, { bevel: 0.02, seg: 1 });
+  const mastPed = rbox(1.5, 0.5, 1.5, mats.white, { bevel: 0.05, seg: 1 });
   g.add(nm('radarMastBase', at(mastPed, mastX, mastBaseY + 0.22, 0)));
 
   const mastPost = cyl(0.18, 0.36, mastH, mats.white, 12);
@@ -344,11 +376,11 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
     for (const ox of [-2.1, 2.1]) {
       for (const oz of [-1.28, 1.28]) {
         const hCol = ox < 0 ? rampH * 0.56 : rampH * 1.18;
-        const col = rbox(0.32, hCol + 0.08, 0.32, M.darkSteel, { bevel: 0.015, seg: 1 });
+        const col = rbox(0.32, hCol + 0.08, 0.32, M.darkSteel, { bevel: 0.035, seg: 1 });
         g.add(nm('lifeboatSkidPost', at(col, ffX + ox, rampBaseY + hCol / 2 - 0.02, oz)));
       }
     }
-    const ramp = rbox(6.6, 0.28, 2.95, M.darkSteel, { bevel: 0.02, seg: 1 });
+    const ramp = rbox(6.6, 0.28, 2.95, M.darkSteel, { bevel: 0.045, seg: 1 });
     ramp.position.set(ffX, rampBaseY + rampH * 0.88, 0);
     ramp.rotation.z = 0.54;
     g.add(nm('lifeboatLaunchRamp', ramp));
@@ -363,8 +395,14 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
         'lifeboatRecoveryDavit'
       ));
     }
-    const davitCross = rbox(0.28, 0.28, 2.0, mats.white, { bevel: 0.015, seg: 1 });
-    g.add(nm('lifeboatRecoveryDavit', at(davitCross, ffX + 0.8, rampBaseY + 6.4, 0)));
+    g.add(pipeBetween(
+      new THREE.Vector3(ffX + 0.8, rampBaseY + 6.4, -1.0),
+      new THREE.Vector3(ffX + 0.8, rampBaseY + 6.4, +1.0),
+      0.13,
+      mats.white,
+      'lifeboatRecoveryDavit',
+      10
+    ));
 
     // Kapsul sekoci oranye aerodinamis duduk tepat di atas ramp (menghadap buritan -X)
     const boatG = buildLifeboatCapsule(6.2, 1.85, 2.35, orangeMat, mats.glass);
@@ -382,9 +420,9 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
       const zBoat = side * lbZOff;
       for (const ox of [-2.45, 2.45]) {
         // Rangka gravity davit berbentuk L/A bertumpu ke mainDeck (celah = 0!)
-        const post = rbox(0.36, 4.4, 0.36, mats.white, { bevel: 0.015, seg: 1 });
+        const post = rbox(0.36, 4.4, 0.36, mats.white, { bevel: 0.035, seg: 1 });
         g.add(nm('lifeboatDavit', at(post, lbX + ox, lbBaseY + 2.18, side * (wallZ + 0.45))));
-        const outerFoot = rbox(0.32, 2.2, 0.32, mats.white, { bevel: 0.015, seg: 1 });
+        const outerFoot = rbox(0.32, 2.2, 0.32, mats.white, { bevel: 0.035, seg: 1 });
         g.add(nm('lifeboatDavit', at(outerFoot, lbX + ox, lbBaseY + 1.08, zBoat)));
         g.add(strutBetween(
           new THREE.Vector3(lbX + ox, lbBaseY + 4.35, side * (wallZ + 0.45)),

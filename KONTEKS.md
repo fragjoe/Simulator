@@ -40,7 +40,7 @@ Simulator 3D industri maritim/pelabuhan dengan **Three.js murni prosedural**: se
 ## 4. Keputusan yang belum diambil / menunggu langkah
 
 - **Mesin render:** arah realistis **WebGPU + TSL** (partikel curah butuh compute shader, dunia besar, shader lingkungan). **Status sementara (uji coba Windows + RTX menyusul):** spike awal di Mac (Apple M3, Three.js 0.187 `WebGPURenderer`) **lulus fungsional** (5 aset + Galeri, headless PNG, fallback WebGL2 jalan 0 error/warning), tetapi **tabel performa tidak valid** (`gl.finish()` vs `onSubmittedWorkDone()` tidak sebanding, draw call tidak di-reset, angka "tanpa jeda" tidak ada di `out/spike/report.json`, 20 frame terlalu sedikit) dan demo 10k partikel hanya gerak sederhana/sinus, bukan simulasi curah. Uji ulang performa di **PC Windows + RTX** dengan skrip ukur yang diperbaiki dicatat sebagai **uji coba menyusul** (dilewati dulu agar proyek bisa lanjut ke Tahap B). **Viewer utama belum dimigrasikan.** Jangan menulis GLSL sendiri. (§49–50, §56)
-- Standar bevel per material + pengecualian pelat tipis. (§31–32)
+- Pengecualian pelat tipis untuk bevel (standar bevel per material `BEVEL_PRESET` sudah diterapkan di `helpers.js`, §31–32, §66).
 - Default `dindingPuncak` pemecah ombak (kemungkinan mati, sesuai pengalaman user). (§43)
 
 ## 5. Kondisi kode sekarang
@@ -48,8 +48,8 @@ Simulator 3D industri maritim/pelabuhan dengan **Three.js murni prosedural**: se
 ```
 index.html                       viewer (importmap Three.js 0.160 WebGL, lil-gui, ikon Tabler, font Inter)
 serve.py                         server lokal tanpa cache + live reload (python serve.py 5173)
-src/viewer/                      viewer.js, qc.js, ui.css (responsif HP + tooltip anti-macet)
-src/core/                        materials.js, helpers.js (BEVEL, rbox, lathe, tube, extrude terkompensasi, mergeStaticByMaterial, …), asset.js, anim.js, rng.js
+src/viewer/                      viewer.js (environment pelabuhan outdoor + bayangan sudut GTAO), qc.js, ui.css (responsif HP + tooltip anti-macet)
+src/core/                        materials.js (tekstur prosedural deterministik: cat, pelat las, baja, karet, kisi grating, beton), helpers.js (BEVEL, BEVEL_PRESET, rbox, lathe, tube, pipeBetween, ibeam, gussetPlate, applyBoxUV, extrude terkompensasi, mergeStaticByMaterial, …), asset.js, anim.js, rng.js
 src/komponen/                    ladder.js, fasteners.js, sea.js
 src/dunia/, src/adegan/          kerangka folder (kosong, siap diisi)
 src/assets/muatan/container/     index.js, doors.js (C)
@@ -109,7 +109,7 @@ catatan/                         HISTORI.md, TEMUAN-blender-skills.md, temuan.md
 **Tahap C: curah kering**
 6. ✅ Lingkup & riset domain curah kering biji-bijian (sumber berlabel) → `pengetahuan/lingkup.md`, `pengetahuan/domain/curah-kering.md`. (§59)
 7. ✅ Model domain & taksonomi: 4 zona dermaga biji-bijian, daftar *socket* bertipe, alur bongkar/muat/hujan, dan pohon taksonomi + model acuan pabrikan (`📐`) → `pengetahuan/model-domain.md`, `pengetahuan/taksonomi.md`. (§61)
-8. ✅ Aset pertama lewat alur lengkap (**`H` Eco-Hopper**, acuan SAMSON EH 7.5): revisi 2 selesai (6 cacat tembus/melayang dibereskan, detail referensi SAMSON ditambahkan) dan revisi 3 selesai (perbaikan konsol menggantung `H:cabinFloor`/`H:stairStringer`, sambungan pagar tangga, serta cek anti-melayang `endpointSupportOk` di `tools/qc/qc-playwright.mjs` lulus 100%). **Disetujui user** (revisi tambahan menyusul bila ada). (§62–63)
+8. ✅ Aset pertama lewat alur lengkap (**`H` Eco-Hopper**, acuan SAMSON EH 7.5): revisi 2–3 selesai dan disetujui user; **revisi 4 (paket realisme industri bersih)** selesai — mengubah rangka portal ke profil baja H/I-beam + *gusset* & *web stiffener*, ban/roda rel *lathe* + garpu lengkung, daun katup *clamshell* lengkung, kipas *baghouse* bentuk keong, pagar pipa bulat, lantai kisi baja (`M.grating`), atap miring + seal karet kabin, visor lampu truk, standar `BEVEL_PRESET` per material, tekstur prosedural halus (`materials.js`), serta environment pelabuhan outdoor + bayangan sudut GTAO di `viewer.js`. **QC Playwright lulus 100% di 6 konfigurasi** (`40,3k–49,8k` segitiga, `72–97` mesh, `0` error/tembus/melayang, regresi Kapal Curah lulus 100%). **Menunggu QC visual user di viewer.** (§62–63, §66)
 9. 🔄 Aset kedua lewat alur lengkap (**`K` Kapal Curah Kering**, acuan Kamsarmax/Panamax 82k DWT + preset Ultramax/Supramax 63k & Handysize 38k): revisi besar pasca inspeksi visual Playwright selesai — memperbaiki jendela samping anjungan yang sempat nyasar ke tengah kapal, *bulbous bow* tumpul-membulat proporsional, *stern cutaway* + baling-baling elips 4 daun & *rudder horn* terlihat penuh di bawah air, lambung terindeks ber-normal halus (32 stasiun), nama kapal utuh tanpa terpotong, anjungan + cerobong meruncing + VSAT + tangga luar + sekoci lancip, serta crane dek MacGregor GLB 30t beratap miring. **QC Playwright (`tools/qc/qc-bulk-carrier.mjs`) lulus 100% di 4 konfigurasi** (`0` error/404, `88,6k–100k` segitiga, `83–127` mesh, `0` *winding* terbalik, `0` tabrakan *pairwise*, `0` celah penopang, `superBoundsOk` & `bulbOk` `true`) + regresi Eco-Hopper lulus 100%. **Menunggu QC visual user di viewer / GitHub Pages.** (§65)
    Aset *flow* selanjutnya: tongkang (`K`/terpisah), *grab crane* (`G`), *ship unloader* (`U`), *shiploader* (`L`), *conveyor* tertutup (`V`), *bucket elevator* (`E`), silo/gudang tertutup (`S`), truk curah (`T`), jembatan timbang (`W`).
 

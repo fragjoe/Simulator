@@ -26,8 +26,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Asset } from '../../../core/asset.js';
-import { M, paint } from '../../../core/materials.js';
-import { rbox, cyl, at, nm, shadowAll, canvasTexture, mergeStaticByMaterial } from '../../../core/helpers.js';
+import { M, paint, paintedPlate } from '../../../core/materials.js';
+import { rbox, cyl, extrude, ibeam, pipeBetween, gussetPlate, applyBoxUV, BEVEL_PRESET, at, nm, shadowAll, canvasTexture, mergeStaticByMaterial } from '../../../core/helpers.js';
 import { hold } from '../../../core/anim.js';
 import { buildUndercarriage } from './undercarriage.js';
 import { buildFlexFlap, buildDischargeUnit } from './mechanisms.js';
@@ -39,9 +39,9 @@ const SIZES = {
 };
 
 const HOPPER_COLORS = {
-  Biru: '#1f5fa8',   // 📐 warna korporat AUMUND/SAMSON
-  Kuning: '#e3b21b', // 📐 warna keselamatan visibilitas tinggi
-  Oranye: '#e07a1f', // 📐 warna industri pelabuhan
+  Biru: '#215387',   // 📐 warna korporat AUMUND/SAMSON (biru baja industri natural)
+  Kuning: '#d49e15', // 📐 warna keselamatan alat berat realistis
+  Oranye: '#cc671b', // 📐 warna industri pelabuhan realistis
 };
 
 // Piramida/prisma segi empat terpancung berongga (watertight, tebal dinding nyata wallT).
@@ -81,6 +81,7 @@ function buildHollowFrustum(wBot, wTop, h, wallT, outerMat, innerMat, namePrefix
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
     geo.computeVertexNormals();
+    applyBoxUV(geo, mat.userData?.uvScale ?? 2.4);
     const m = new THREE.Mesh(geo, mat);
     m.castShadow = true;
     m.receiveShadow = true;
@@ -109,18 +110,77 @@ function strutBetween(a, b, thickness, mat, name) {
   const dir = new THREE.Vector3().subVectors(b, a);
   const len = dir.length();
   const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
-  const mesh = rbox(thickness, len, thickness, mat, { bevel: 0.01, seg: 1 });
+  const mesh = rbox(thickness, len, thickness, mat, BEVEL_PRESET.steel);
   mesh.position.copy(mid);
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
   return nm(name, mesh);
 }
 
+// Rumah kipas sentrifugal (bentuk keong/volute melengkung + motor penggerak silinder, 📐 REF-001).
+function buildCentrifugalFan(matHouse, matMotor) {
+  const fg = new THREE.Group();
+  // Profil 2D keong sentrifugal di bidang XY (lebar ~0,56 m, tinggi ~0,54 m), extrude sepanjang Z (tebal 0,34 m)
+  const s = new THREE.Shape();
+  const cx = 0, cy = 0.28;
+  const pts = 10;
+  for (let i = 0; i <= pts; i++) {
+    const t = i / pts;
+    const ang = -Math.PI * 0.15 + t * Math.PI * 1.65;
+    const rad = 0.19 + t * 0.11;
+    const x = cx + Math.cos(ang) * rad;
+    const y = cy + Math.sin(ang) * rad;
+    if (i === 0) s.moveTo(x, y);
+    else s.lineTo(x, y);
+  }
+  // Leher keluaran vertikal ke atas menyambung ke cerobong udara bersih
+  s.lineTo(0.18, 0.56);
+  s.lineTo(0.30, 0.56);
+  s.lineTo(0.30, 0.22);
+  s.closePath();
+
+  const volute = extrude(s, 0.34, matHouse, { bevel: 0.012, curveSegments: 4, bevelSegments: 1 });
+  volute.geometry.translate(0, 0, -0.17);
+  fg.add(nm('extractorFanBox', volute));
+
+  // Motor listrik silinder di sisi samping rumah keong + kaki dudukan
+  const motor = cyl(0.125, 0.125, 0.28, matMotor, 14);
+  motor.rotation.x = Math.PI / 2;
+  fg.add(nm('extractorFanMotor', at(motor, 0.0, 0.28, -0.29)));
+  fg.add(nm('extractorFanBase', at(rbox(0.46, 0.06, 0.42, matHouse, BEVEL_PRESET.plate), 0.04, 0.03, -0.02)));
+  return fg;
+}
+
+// Tekstur kisi ventilasi unit AC kabin (prosedural Canvas2D).
+function acGrilleTexture() {
+  return canvasTexture(256, 192, (c, w, h) => {
+    c.fillStyle = '#aeb4ba';
+    c.fillRect(0, 0, w, h);
+    // Kisi kipas bundar sebelah kanan
+    c.fillStyle = '#24282d';
+    c.beginPath();
+    c.arc(w * 0.66, h * 0.52, h * 0.34, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = '#6c737b';
+    c.lineWidth = 4;
+    for (const r of [0.12, 0.22, 0.32]) {
+      c.beginPath();
+      c.arc(w * 0.66, h * 0.52, h * r, 0, Math.PI * 2);
+      c.stroke();
+    }
+    // Kisi louver kiri
+    c.fillStyle = '#3b4046';
+    for (let y = 26; y < h - 24; y += 14) {
+      c.fillRect(18, y, w * 0.28, 6);
+    }
+  });
+}
+
 // Pita keselamatan kuning-hitam datar (R-ART-01).
 function hazardTexture() {
   const t = canvasTexture(256, 64, (c, w, h) => {
-    c.fillStyle = '#f2b705';
+    c.fillStyle = '#dfa60c';
     c.fillRect(0, 0, w, h);
-    c.fillStyle = '#1d1d1f';
+    c.fillStyle = '#1b1c1e';
     for (let x = -h; x < w + h; x += 64) {
       c.beginPath();
       c.moveTo(x, h);
@@ -134,7 +194,7 @@ function hazardTexture() {
   return t;
 }
 
-// Bangun 1 unit kotak filter baghouse reverse-jet + kipas hisap (extractor fan) + saluran udara (📐 REF-001).
+// Bangun 1 unit kotak filter baghouse reverse-jet + kipas sentrifugal + pipa pulse-jet (📐 REF-001).
 // Lokal: menempel pada bidang z = 0, menonjol ke +Z sejauh filterD (0,88 m) — sepenuhnya di dalam tepi dalam platform!
 function buildBaghouseUnit(width, filterD, bodyMat, idx) {
   const g = new THREE.Group();
@@ -142,33 +202,58 @@ function buildBaghouseUnit(width, filterD, bodyMat, idx) {
 
   const h = 2.05; // ❓ asumsi tinggi kotak filter
   const d = filterD;
-  const body = rbox(width, h, d, bodyMat, { bevel: 0.015, seg: 1 });
+  const body = rbox(width, h, d, bodyMat, BEVEL_PRESET.structural);
   body.position.set(0, h / 2, d / 2);
   g.add(nm('filterHousing', body));
 
-  // Tutup atas berflens + header tangki udara tekan (reverse-jet pulse manifold)
-  g.add(nm('filterTopCap', at(rbox(width + 0.06, 0.08, d + 0.06, M.darkSteel, { bevel: 0.01, seg: 1 }), 0, h + 0.04, d / 2)));
-  const tank = cyl(0.10, 0.10, width * 0.62, M.steel, 12);
+  // Tutup atas berflens + header tangki udara tekan berkubah (reverse-jet pulse manifold) + 3 pipa injeksi
+  g.add(nm('filterTopCap', at(rbox(width + 0.08, 0.085, d + 0.08, M.darkSteel, BEVEL_PRESET.steel), 0, h + 0.042, d / 2)));
+  const tankLen = width * 0.56;
+  const tankX = -width * 0.16;
+  const tankY = h + 0.25;
+  const tankZ = d * 0.36;
+  const tank = cyl(0.105, 0.105, tankLen, M.steel, 16);
   tank.rotation.z = Math.PI / 2;
-  g.add(nm('pulseAirHeader', at(tank, -width * 0.14, h + 0.22, d * 0.36)));
+  g.add(nm('pulseAirHeader', at(tank, tankX, tankY, tankZ)));
+  // Tutup kubah di kedua ujung tabung udara tekan + 2 dudukan sadel + 3 pipa vertikal pulse-jet
+  for (const sx of [-1, 1]) {
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 8), M.steel);
+    cap.scale.set(0.65, 1, 1);
+    g.add(nm('pulseAirCap', at(cap, tankX + sx * (tankLen / 2), tankY, tankZ)));
+    g.add(nm('pulseAirStand', at(rbox(0.06, 0.16, 0.14, M.darkSteel, BEVEL_PRESET.plate), tankX + sx * (tankLen * 0.34), h + 0.12, tankZ)));
+  }
+  for (const f of [-0.30, 0, 0.30]) {
+    g.add(nm('pulseJetPipe', at(cyl(0.022, 0.022, 0.16, M.darkSteel, 8), tankX + f * tankLen, h + 0.14, tankZ + 0.11)));
+  }
 
-  // Kotak kipas hisap (extractor fan housing) + saluran hisap + cerobong udara bersih + topi hujan (📐 REF-001)
-  const fanX = width * 0.28;
-  g.add(nm('extractorFanBox', at(rbox(0.64, 0.56, 0.58, M.darkSteel, { bevel: 0.012, seg: 1 }), fanX, h + 0.36, d * 0.52)));
-  g.add(nm('extractorDuct', at(rbox(0.56, 0.24, 0.32, M.steel, { bevel: 0.01, seg: 1 }), fanX - 0.52, h + 0.22, d * 0.52)));
-  g.add(nm('exhaustStack', at(cyl(0.16, 0.18, 0.58, M.darkSteel, 14), fanX, h + 0.88, d * 0.52)));
-  g.add(nm('exhaustWeatherCap', at(cyl(0.05, 0.26, 0.11, M.steel, 14), fanX, h + 1.24, d * 0.52)));
+  // Kipas hisap sentrifugal berbentuk rumah keong + saluran hisap miring + cerobong udara bersih + topi hujan
+  const fanX = width * 0.26;
+  const fan = buildCentrifugalFan(M.darkSteel, M.steel);
+  fan.position.set(fanX, h + 0.08, d * 0.54);
+  g.add(fan);
 
-  // 2 Pintu servis inspeksi kantong filter berlapis (R-ART-01) menghadap langsung ke platform perawatan
+  const duct = cyl(0.13, 0.15, 0.42, M.steel, 14);
+  duct.rotation.z = Math.PI / 2;
+  g.add(nm('extractorDuct', at(duct, fanX - 0.32, h + 0.36, d * 0.54)));
+  g.add(nm('exhaustStack', at(cyl(0.14, 0.16, 0.56, M.darkSteel, 16), fanX + 0.22, h + 0.88, d * 0.54)));
+  g.add(nm('exhaustWeatherCap', at(cyl(0.04, 0.25, 0.11, M.steel, 16), fanX + 0.22, h + 1.24, d * 0.54)));
+
+  // 2 Pintu servis inspeksi kantong filter berlapis (R-ART-01) lengkap dengan engsel & tuas penjepit
   const doorW = Math.min(0.92, width * 0.36);
   const doorH = 1.22;
   for (const sx of [-1, 1]) {
     const dx = sx * (width * 0.24);
-    g.add(nm('filterDoorFrame', at(rbox(doorW + 0.06, doorH + 0.06, 0.04, M.darkSteel, { bevel: 0.008, seg: 1 }), dx, h * 0.52, d + 0.015)));
-    g.add(nm('filterDoorPanel', at(rbox(doorW - 0.04, doorH - 0.04, 0.025, M.steel, { bevel: 0.008, seg: 1 }), dx, h * 0.52, d + 0.03)));
+    g.add(nm('filterDoorFrame', at(rbox(doorW + 0.06, doorH + 0.06, 0.036, M.darkSteel, BEVEL_PRESET.plate), dx, h * 0.52, d + 0.012)));
+    g.add(nm('filterDoorPanel', at(rbox(doorW - 0.04, doorH - 0.04, 0.024, M.steel, BEVEL_PRESET.plate), dx, h * 0.52, d + 0.026)));
+    // 2 engsel kecil di sisi luar & 2 tuas kunci di sisi dalam pintu (tetap di dalam z <= d + 0,048 → 0 sentuh platform!)
+    for (const sy of [-0.34, 0.34]) {
+      const hinge = cyl(0.014, 0.014, 0.09, M.darkSteel, 8);
+      g.add(nm('filterDoorHinge', at(hinge, dx + sx * (doorW / 2 - 0.01), h * 0.52 + sy * doorH, d + 0.035)));
+      g.add(nm('filterDoorLatch', at(rbox(0.07, 0.026, 0.022, M.safetyYel, BEVEL_PRESET.plate), dx - sx * (doorW / 2 - 0.06), h * 0.52 + sy * doorH, d + 0.040)));
+    }
   }
 
-  // 2 Konsol siku baja menopang kotak filter ke rangka seksi corong (tetap di dalam z <= d - 0,08 → 0 sentuh platform!)
+  // 2 Konsol siku baja + pelat gusset menopang kotak filter ke rangka seksi corong (tetap di dalam z <= d - 0,08)
   for (const sx of [-1, 1]) {
     const bx = sx * (width * 0.36);
     g.add(strutBetween(new THREE.Vector3(bx, -0.68, 0.03), new THREE.Vector3(bx, 0.02, d - 0.10), 0.10, M.darkSteel, 'filterSupportBracket'));
@@ -177,8 +262,7 @@ function buildBaghouseUnit(width, filterD, bodyMat, idx) {
   return mergeStaticByMaterial(g, 'baghouseFilter');
 }
 
-// Bangun kabin operator di sisi darat (-Z) dengan kaca depan miring ke bawah menghadap kolong & truk (📐 REF-001).
-// Penopang: 2 balok kantilever horizontal tertanam ke portalLongBeam + 2 siku diagonal menancap tepat ke portalColumn & portalBracing!
+// Bangun kabin operator di sisi darat (-Z) dengan kaca depan miring, atap miring + visor, bingkai karet (📐 REF-001).
 function buildOperatorCabin(bodyMat, dim) {
   const g = new THREE.Group();
   g.name = 'operatorCabin';
@@ -188,30 +272,53 @@ function buildOperatorCabin(bodyMat, dim) {
   const d = dim.cabD; // 1,62 m
   const frontOverhang = 0.26;
   const glassMat = new THREE.MeshStandardMaterial({
-    color: 0x3b627a,
-    roughness: 0.15,
-    metalness: 0.2,
+    color: 0x264457,
+    roughness: 0.08,
+    metalness: 0.32,
+    envMapIntensity: 1.5,
     transparent: true,
     opacity: 0.72,
   });
 
-  // Lantai pelat baja bawah & atap berbibir menjorok maju ke +Z
-  g.add(nm('cabinFloor', at(rbox(w + 0.08, 0.14, d + 0.10, M.darkSteel, { bevel: 0.012, seg: 1 }), 0, 0.07, 0)));
-  g.add(nm('cabinRoof', at(rbox(w + 0.10, 0.14, d + frontOverhang + 0.18, bodyMat, { bevel: 0.015, seg: 1 }), 0, h - 0.07, frontOverhang / 2)));
+  // Lantai pelat baja bawah ber-bevel struktural
+  g.add(nm('cabinFloor', at(rbox(w + 0.08, 0.14, d + 0.10, M.darkSteel, BEVEL_PRESET.steel), 0, 0.07, 0)));
 
-  // Dinding bawah padat (parapet)
+  // Atap miring membuang air hujan ke belakang + visor pelindung silau menjorok di atas kaca depan (❓ asumsi realistis)
+  const roofShape = new THREE.Shape();
+  const zBack = -(d / 2 + 0.08);
+  const zFront = d / 2 + frontOverhang + 0.16;
+  roofShape.moveTo(zBack, h - 0.14);
+  roofShape.lineTo(zFront, h - 0.14);
+  roofShape.lineTo(zFront, h + 0.04);
+  roofShape.lineTo(zBack, h - 0.04);
+  roofShape.closePath();
+  const roof = extrude(roofShape, w + 0.10, bodyMat, { bevel: 0.015, curveSegments: 4 });
+  roof.geometry.translate(0, 0, -(w + 0.10) / 2);
+  roof.rotation.y = -Math.PI / 2; // lokal X (z) → +Z, lokal Z (lebar) → X
+  g.add(nm('cabinRoof', roof));
+
+  // Dinding bawah padat (parapet) ber-bevel lembut
   const wallH = 0.92;
-  g.add(nm('cabinLowerWall', at(rbox(w, wallH, d, bodyMat, { bevel: 0.015, seg: 1 }), 0, 0.14 + wallH / 2, 0)));
+  g.add(nm('cabinLowerWall', at(rbox(w, wallH, d, bodyMat, BEVEL_PRESET.structural), 0, 0.14 + wallH / 2, 0)));
 
   const winY = 0.14 + wallH;
   const winTopY = h - 0.14;
   const winH = winTopY - winY;
 
   for (const sx of [-1, 1]) {
-    g.add(nm('cabinCornerPost', at(rbox(0.13, winH, 0.13, M.darkSteel, { bevel: 0.01, seg: 1 }), sx * (w / 2 - 0.065), winY + winH / 2, -d / 2 + 0.065)));
+    g.add(nm('cabinCornerPost', at(rbox(0.13, winH, 0.13, M.darkSteel, BEVEL_PRESET.steel), sx * (w / 2 - 0.065), winY + winH / 2, -d / 2 + 0.065)));
   }
-  g.add(nm('cabinRearWall', at(rbox(w - 0.14, winH, 0.10, bodyMat, { bevel: 0.01, seg: 1 }), 0, winY + winH / 2, -d / 2 + 0.05)));
-  g.add(nm('cabinAcUnit', at(rbox(0.68, 0.52, 0.28, M.steel, { bevel: 0.012, seg: 1 }), -0.32, 1.32, -d / 2 - 0.14)));
+  g.add(nm('cabinRearWall', at(rbox(w - 0.14, winH, 0.10, bodyMat, BEVEL_PRESET.steel), 0, winY + winH / 2, -d / 2 + 0.05)));
+
+  // Unit AC kabin lengkap dengan kisi ventilasi kipas (R-ART-01)
+  g.add(nm('cabinAcUnit', at(rbox(0.68, 0.52, 0.28, M.steel, BEVEL_PRESET.steel), -0.32, 1.32, -d / 2 - 0.14)));
+  const acGrille = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.60, 0.44),
+    new THREE.MeshStandardMaterial({ map: acGrilleTexture(), roughness: 0.6, metalness: 0.35, polygonOffset: true, polygonOffsetFactor: -2 })
+  );
+  acGrille.position.set(-0.32, 1.32, -d / 2 - 0.283);
+  acGrille.rotation.y = Math.PI;
+  g.add(nm('cabinAcGrille', acGrille));
 
   const zFrontBot = d / 2 - 0.05;
   const zFrontTop = d / 2 + frontOverhang - 0.05;
@@ -227,34 +334,36 @@ function buildOperatorCabin(bodyMat, dim) {
     );
   }
   g.add(strutBetween(new THREE.Vector3(0, winY, zFrontBot), new THREE.Vector3(0, winTopY, zFrontTop), 0.055, M.darkSteel, 'cabinMullion'));
-  g.add(nm('cabinWindowSill', at(rbox(w - 0.10, 0.06, 0.14, M.darkSteel, { bevel: 0.008, seg: 1 }), 0, winY + 0.03, zFrontBot)));
+  g.add(nm('cabinWindowSill', at(rbox(w - 0.06, 0.065, 0.16, M.darkSteel, BEVEL_PRESET.steel), 0, winY + 0.032, zFrontBot + 0.01)));
 
+  // Kaca depan miring + bingkai karet seal (articulation §34)
   const tiltAngle = Math.atan2(frontOverhang, winH);
   const frontGlassH = Math.hypot(winH, frontOverhang) - 0.08;
-  const frontGlass = new THREE.Mesh(new THREE.BoxGeometry(w - 0.24, frontGlassH, 0.03), glassMat);
+  const frontGlass = new THREE.Mesh(new THREE.BoxGeometry(w - 0.24, frontGlassH, 0.028), glassMat);
   frontGlass.position.set(0, (winY + winTopY) / 2, (zFrontBot + zFrontTop) / 2 - 0.02);
   frontGlass.rotation.x = tiltAngle;
   g.add(nm('cabinFrontGlass', frontGlass));
 
+  // Bingkai karet tipis keliling kaca samping
   for (const sx of [-1, 1]) {
-    g.add(nm('cabinSideGlass', at(new THREE.Mesh(new THREE.BoxGeometry(0.03, winH - 0.12, d - 0.26), glassMat), sx * (w / 2 - 0.06), winY + winH / 2, 0)));
+    const gx = sx * (w / 2 - 0.06);
+    g.add(nm('cabinSideGlass', at(new THREE.Mesh(new THREE.BoxGeometry(0.028, winH - 0.14, d - 0.28), glassMat), gx, winY + winH / 2, 0)));
+    g.add(nm('cabinWindowGasket', at(rbox(0.05, 0.04, d - 0.22, M.rubber, BEVEL_PRESET.plate), gx, winY + 0.05, 0)));
+    g.add(nm('cabinWindowGasket', at(rbox(0.05, 0.04, d - 0.22, M.rubber, BEVEL_PRESET.plate), gx, winTopY - 0.05, 0)));
   }
 
   // --- Penopang struktural kabin (R-MATE-01: 0 ujung menggantung!) ---
-  // Koordinat lokal z ke balok portal (-halfSpan): zPortalLocal = -dim.halfSpan - dim.cabZ
-  const zPortalLocal = -dim.halfSpan - dim.cabZ; // ≈ +1,07 m dari pusat kabin
+  const zPortalLocal = -dim.halfSpan - dim.cabZ;
   const cantLen = zPortalLocal - (-d / 2 + 0.08);
   const cantMidZ = (zPortalLocal + (-d / 2 + 0.08)) / 2;
-  const cantY = -0.07; // y dunia ≈ 5,36 m → tertanam langsung ke portalLongBeam (y ∈ [5,23..5,67])!
+  const cantY = -0.07;
 
   for (const sx of [-1, 1]) {
     const lx = sx * (w / 2 - 0.20);
-    // 1) Balok kantilever horizontal menancap langsung ke portalLongBeam
-    g.add(nm('cabinCantileverBeam', at(rbox(0.14, 0.16, cantLen, M.darkSteel, { bevel: 0.01, seg: 1 }), lx, cantY, cantMidZ)));
+    g.add(nm('cabinCantileverBeam', at(rbox(0.14, 0.16, cantLen, M.darkSteel, BEVEL_PRESET.steel), lx, cantY, cantMidZ)));
 
-    // 2) Siku diagonal bawah menancap TEPAT ke tiang portalColumn (sisi kiri) atau batang portalBracing (sisi kanan)!
     if (sx < 0) {
-      const colLocalX = -dim.halfSpan - dim.cabX; // tepat di pusat kolom portal sisi -X
+      const colLocalX = -dim.halfSpan - dim.cabX;
       g.add(
         strutBetween(
           new THREE.Vector3(colLocalX, -1.25, zPortalLocal),
@@ -315,7 +424,8 @@ function buildAccessStair(dim, hasCabin) {
     for (const sz of [-1, 1]) {
       const offZ = sz * (stairW / 2);
       g.add(strutBetween(new THREE.Vector3(x0, y0, z0 + offZ), new THREE.Vector3(x1, y1, z1 + offZ), 0.11, M.darkSteel, 'stairStringer'));
-      g.add(strutBetween(new THREE.Vector3(x0, y0 + h0, z0 + offZ), new THREE.Vector3(x1, y1 + h1, z1 + offZ), 0.045, M.safetyYel, 'stairHandrail'));
+      g.add(pipeBetween(new THREE.Vector3(x0, y0 + h0, z0 + offZ), new THREE.Vector3(x1, y1 + h1, z1 + offZ), 0.022, M.safetyYel, 'stairHandrail', 8));
+      g.add(pipeBetween(new THREE.Vector3(x0, y0 + h0 * 0.52, z0 + offZ), new THREE.Vector3(x1, y1 + h1 * 0.52, z1 + offZ), 0.016, M.safetyYel, 'stairHandrail', 6));
       // Tiang wajib di ujung awal (f = 0) dan ujung akhir (f = 1) tangga agar 0 pegangan nanggung!
       pushPost(x0, y0, z0 + offZ, h0);
       pushPost(x1, y1, z1 + offZ, h1);
@@ -350,15 +460,14 @@ function buildAccessStair(dim, hasCabin) {
   const midD = midZMax - midZMin;
   const midZ = (midZMin + midZMax) / 2;
 
-  g.add(nm('stairMidLanding', at(rbox(midW, 0.10, midD, M.darkSteel, { bevel: 0.01, seg: 1 }), midX, portalBeamY - 0.05, midZ)));
+  g.add(nm('stairMidLanding', at(rbox(midW, 0.10, midD, M.grating, BEVEL_PRESET.steel), midX, portalBeamY - 0.05, midZ)));
 
   // Penopang struktural bordes tengah (R-MATE-01: 0 besi menggantung!):
-  // 2 balok kantilever horizontal menancap langsung ke portalLongBeam (-halfSpan) + 2 siku diagonal menancap tepat ke portalBracing!
   const cantZEnd = -dim.halfSpan;
   const cantLen = cantZEnd - (midZMin + 0.08);
   const cantMidZ = (cantZEnd + (midZMin + 0.08)) / 2;
   for (const bx of [midLeftX + 0.16, midRightX - 0.16]) {
-    g.add(nm('landingCantileverBeam', at(rbox(0.12, 0.16, cantLen, M.darkSteel, { bevel: 0.01, seg: 1 }), bx, portalBeamY - 0.14, cantMidZ)));
+    g.add(nm('landingCantileverBeam', at(rbox(0.12, 0.16, cantLen, M.darkSteel, BEVEL_PRESET.steel), bx, portalBeamY - 0.14, cantMidZ)));
     g.add(
       strutBetween(
         new THREE.Vector3(bx, dim.yBraceAt(bx), -dim.halfSpan),
@@ -370,12 +479,12 @@ function buildAccessStair(dim, hasCabin) {
     );
   }
 
-  // Helper segmen pagar bordes lengkap dengan 2 tiang ujungnya (dijamin 0 ujung pagar melayang!)
+  // Helper segmen pagar pipa bulat bordes lengkap dengan 2 tiang ujungnya (dijamin 0 ujung pagar melayang!)
   const addLandingRail = (x0, z0, x1, z1, yBase = portalBeamY, h = railH) => {
     const len = Math.hypot(x1 - x0, z1 - z0);
     if (len < 0.04) return;
-    g.add(strutBetween(new THREE.Vector3(x0, yBase + h, z0), new THREE.Vector3(x1, yBase + h, z1), 0.045, M.safetyYel, 'landingRail'));
-    g.add(strutBetween(new THREE.Vector3(x0, yBase + h * 0.52, z0), new THREE.Vector3(x1, yBase + h * 0.52, z1), 0.035, M.safetyYel, 'landingRail'));
+    g.add(pipeBetween(new THREE.Vector3(x0, yBase + h, z0), new THREE.Vector3(x1, yBase + h, z1), 0.022, M.safetyYel, 'landingRail', 8));
+    g.add(pipeBetween(new THREE.Vector3(x0, yBase + h * 0.52, z0), new THREE.Vector3(x1, yBase + h * 0.52, z1), 0.016, M.safetyYel, 'landingRail', 6));
     pushPost(x0, yBase, z0, h);
     pushPost(x1, yBase, z1, h);
   };
@@ -408,7 +517,7 @@ function buildAccessStair(dim, hasCabin) {
   const tabW = 1.04;
   const tabD = 0.96;
   const tabZ = -outerFilter - tabD / 2;
-  g.add(nm('stairTopLanding', at(rbox(tabW, 0.09, tabD, M.darkSteel, { bevel: 0.01, seg: 1 }), xTopEnd, yConeTop - 0.045, tabZ)));
+  g.add(nm('stairTopLanding', at(rbox(tabW, 0.09, tabD, M.grating, BEVEL_PRESET.steel), xTopEnd, yConeTop - 0.045, tabZ)));
   // 2 balok kantilever horizontal menancap langsung ke portalRingBeam (-halfSpan, y = yConeTop - 0,17) → tepat di bawah lantai platform!
   const topCantZ0 = -outerFilter - tabD + 0.10;
   const topCantZ1 = -dim.halfSpan;
@@ -417,7 +526,7 @@ function buildAccessStair(dim, hasCabin) {
     g.add(
       nm(
         'landingCantileverBeam',
-        at(rbox(0.11, 0.14, topCantLen, M.darkSteel, { bevel: 0.01, seg: 1 }), xTopEnd + sx * (tabW / 2 - 0.14), yConeTop - 0.17, (topCantZ0 + topCantZ1) / 2)
+        at(rbox(0.11, 0.14, topCantLen, M.darkSteel, BEVEL_PRESET.steel), xTopEnd + sx * (tabW / 2 - 0.14), yConeTop - 0.17, (topCantZ0 + topCantZ1) / 2)
       )
     );
   }
@@ -430,8 +539,9 @@ function buildAccessStair(dim, hasCabin) {
   addLandingRail(txR, tzBack, txR, tzJoin, yConeTop, platRailH);
 
   mergeStaticByMaterial(g, 'accessStair');
-  g.add(makeInstanced(new RoundedBoxGeometry(0.28, 0.04, stairW - 0.08, 1, 0.006), M.steel, stepMats, 'stairTread'));
-  g.add(makeInstanced(new THREE.CylinderGeometry(0.022, 0.022, 1.0, 8), M.safetyYel, postMats, 'stairRailPost'));
+  const treadGeo = applyBoxUV(new RoundedBoxGeometry(0.28, 0.04, stairW - 0.08, 1, 0.006), 0.55);
+  g.add(makeInstanced(treadGeo, M.grating, stepMats, 'stairTread'));
+  g.add(makeInstanced(new THREE.CylinderGeometry(0.022, 0.022, 1.0, 10), M.safetyYel, postMats, 'stairRailPost'));
 
   return g;
 }
@@ -490,15 +600,18 @@ export default {
     undercarriage: 'Rangka bawah & roda',
     bogieBeam: 'Kepala bogie ban',
     bogieTieBeam: 'Balok pengikat bogie',
+    bogieStiffener: 'Pelat pengaku bogie',
     steeringTurntable: 'Cincin kemudi bogie',
     railBogieBeam: 'Balok bogie rel',
+    railBufferPlate: 'Pelat duduk bumper rel',
     columnSeatPlate: 'Pelat duduk tiang',
     axleBracket: 'Garpu roda ban',
+    axleBearingBoss: 'Rumah bantalan poros',
     wheelAxle: 'Poros roda',
     tyreTread: 'Ban karet',
     wheelRim: 'Velg roda',
     wheelHub: 'Poros hub roda',
-    wheelLug: 'Penanda putar roda',
+    wheelLug: 'Mur roda',
     railWheelHousing: 'Rumah roda rel',
     railWheelTread: 'Tapak roda rel',
     railWheelFlange: 'Flens roda rel',
@@ -507,13 +620,17 @@ export default {
     stormAnchorLug: 'Kait tambat badai',
     staticBasePlate: 'Pelat kaki statis',
     staticPedestal: 'Pedestal kaki',
+    pedestalGusset: 'Pelat siku pedestal',
     anchorBolt: 'Baut angkur',
     portalFrame: 'Rangka kaki portal',
-    portalColumn: 'Tiang portal',
-    portalLongBeam: 'Balok portal sisi',
-    portalGateBeam: 'Balok gerbang truk',
+    portalColumn: 'Tiang portal (H-beam)',
+    portalLongBeam: 'Balok portal sisi (I-beam)',
+    portalGateBeam: 'Balok gerbang truk (I-beam)',
+    portalGateFascia: 'Pelat muka balok gerbang',
     portalBracing: 'Pengaku diagonal portal',
-    portalRingBeam: 'Balok cincin corong',
+    portalRingBeam: 'Balok cincin corong (I-beam)',
+    beamWebStiffener: 'Pelat pengaku badan balok',
+    portalGusset: 'Pelat siku penguat portal',
     hopperSupportStrut: 'Penyangga kerucut corong',
     hazardStripe: 'Pita keselamatan gerbang',
     hopperBody: 'Badan kerucut corong',
@@ -523,6 +640,7 @@ export default {
     coneGirthRib: 'Cincin pengaku corong',
     flexSectionOuter: 'Dinding seksi Flex-Flap',
     flexSectionInner: 'Interior seksi Flex-Flap',
+    moduleFlange: 'Flens sambungan modul corong',
     topShroudOuter: 'Tudung angin atas (luar)',
     topShroudInner: 'Tudung angin atas (dalam)',
     shroudVerticalRib: 'Rusuk pengaku tudung angin',
@@ -535,12 +653,19 @@ export default {
     filterHousing: 'Kotak filter baghouse',
     filterTopCap: 'Tutup atas filter',
     pulseAirHeader: 'Tabung udara pulse-jet',
-    extractorFanBox: 'Kotak kipas hisap filter',
+    pulseAirCap: 'Tutup kubah tabung udara',
+    pulseAirStand: 'Dudukan tabung udara',
+    pulseJetPipe: 'Pipa injeksi pulse-jet',
+    extractorFanBox: 'Rumah keong kipas hisap',
+    extractorFanMotor: 'Motor kipas hisap',
+    extractorFanBase: 'Dudukan kipas hisap',
     extractorDuct: 'Saluran hisap filter',
     exhaustStack: 'Cerobong udara bersih',
     exhaustWeatherCap: 'Topi hujan cerobong',
     filterDoorFrame: 'Bingkai pintu filter',
     filterDoorPanel: 'Pintu servis filter',
+    filterDoorHinge: 'Engsel pintu filter',
+    filterDoorLatch: 'Tuas pengunci pintu filter',
     filterSupportBracket: 'Konsol penopang filter',
     dischargeUnit: 'Unit buang bawah',
     dischargeBox: 'Kotak katup buang',
@@ -548,51 +673,59 @@ export default {
     gateSidePlate: 'Pelat pelindung ruang katup',
     dischargeTopFlange: 'Flens atas leher buang',
     dischargeBottomFlange: 'Flens bawah adaptor belalai',
+    clamshellShaft: 'Poros engsel katup clamshell',
     clamshellArm: 'Lengan katup clamshell',
-    clamshellJaw: 'Daun katup clamshell',
+    clamshellJaw: 'Daun lengkung katup clamshell',
     gateActuator: 'Silinder hidrolik katup',
+    gateActuatorRod: 'Batang piston katup',
+    gateActuatorMount: 'Dudukan silinder katup',
     telescopicSpout: 'Belalai teleskopik',
-    spoutWinchBox: 'Motor winch belalai',
+    spoutWinchBox: 'Gearbox winch belalai',
+    spoutWinchMotor: 'Motor winch belalai',
     winchSheaveBracket: 'Dudukan puli kabel',
-    winchSheave: 'Puli pengarah kabel',
+    winchSheave: 'Puli beralur pengarah kabel',
     spoutCable: 'Kabel penarik belalai',
     spoutBellowsSegment: 'Segmen akordeon belalai',
-    bellowsPleat: 'Lipatan belalai',
+    bellowsPleat: 'Lipatan akordeon belalai',
     bellowsRing: 'Cincin penguat belalai',
     spoutNozzle: 'Ujung corong belalai',
     dustSealingSkirt: 'Rok karet penyegel debu',
     nozzleCollar: 'Kerah ujung belalai',
-    cableLug: 'Telinga kait kabel',
+    cableLug: 'Telinga kait kabel (padeye)',
     conveyorChute: 'Corong buang conveyor',
     conveyorTransition: 'Corong transisi conveyor',
+    conveyorFlange: 'Flens pengaku conveyor',
     conveyorSkirt: 'Rok karet conveyor',
     conveyorChuteBrace: 'Penyangga corong conveyor',
     servicePlatform: 'Platform perawatan',
-    platformDeck: 'Lantai kisi platform',
-    platformHandrail: 'Pagar pengaman atas',
-    platformMidrail: 'Pagar pengaman tengah',
+    platformDeck: 'Lantai kisi baja platform',
+    platformHandrail: 'Pagar pipa pengaman atas',
+    platformMidrail: 'Pagar pipa pengaman tengah',
     platformKickplate: 'Pelat pengaman kaki',
     platformPost: 'Tiang pagar platform',
     platformBracket: 'Konsol penopang platform',
     accessStair: 'Tangga akses miring',
     stairStringer: 'Balok miring tangga',
-    stairHandrail: 'Pegangan tangga',
-    stairTread: 'Anak tangga',
+    stairHandrail: 'Pegangan pipa tangga',
+    stairTread: 'Anak tangga kisi baja',
     stairRailPost: 'Tiang pegangan tangga',
-    stairMidLanding: 'Bordes tengah tangga',
+    stairMidLanding: 'Bordes tengah kisi baja',
     stairTopLanding: 'Pelat pendaratan tangga atas',
     landingBracket: 'Konsol bordes tangga',
     operatorCabin: 'Kabin operator',
     cabinFloor: 'Lantai kabin',
-    cabinRoof: 'Atap kabin',
+    cabinRoof: 'Atap miring & visor kabin',
     cabinLowerWall: 'Dinding bawah kabin',
     cabinFrontPost: 'Tiang kaca miring kabin',
     cabinFrontGlass: 'Kaca pandang miring kabin',
     cabinSideGlass: 'Kaca samping kabin',
+    cabinWindowGasket: 'Seal karet kaca kabin',
     cabinAcUnit: 'Unit AC kabin',
+    cabinAcGrille: 'Kisi kipas AC kabin',
     cabinSupportBracket: 'Konsol penopang kabin',
     trafficLightGroup: 'Lampu lalu lintas truk',
     trafficLightBox: 'Rumah lampu isyarat',
+    trafficLightVisor: 'Tudung silau lampu isyarat',
     trafficLightRed: 'Lampu merah (berhenti)',
     trafficLightGreen: 'Lampu hijau (melaju)',
   },
@@ -691,7 +824,9 @@ export default {
       yBraceAt,
     };
 
-    const bodyMat = paint(HOPPER_COLORS[p.color] ?? HOPPER_COLORS.Biru, 0.52);
+    const colorHex = HOPPER_COLORS[p.color] ?? HOPPER_COLORS.Biru;
+    const bodyMat = paint(colorHex, 0.46);
+    const bodyPlateMat = paintedPlate(colorHex, 0.46);
 
     // --- 2. Sistem Kaki & Mobilitas (undercarriage.js — 0 tembus ban/roda rel) ---
     const uc = buildUndercarriage(dim, p.mobility, bodyMat);
@@ -699,15 +834,16 @@ export default {
     for (const w of uc.wheels) mergeStaticByMaterial(w, w.name);
     bodyRoot.add(uc.group);
 
-    // --- 3. Rangka Kaki Portal & Pengaku (lorong truk sumbu X bebas bersih) ---
+    // --- 3. Rangka Kaki Portal Profil H/I-Beam & Pelat Siku Gusset (lorong truk sumbu X bebas bersih) ---
     const portalG = new THREE.Group();
     portalG.name = 'portalFrame';
     const colH = yConeTop - undercarriageH;
 
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
+        // Kolom utama profil baja H-beam (flens menghadap ±Z agar muka luar tepat di ±(halfSpan + colW/2))
         portalG.add(
-          nm('portalColumn', at(rbox(colW, colH, colW, bodyMat, { bevel: 0.015, seg: 1 }), sx * halfSpan, undercarriageH + colH / 2, sz * halfSpan))
+          nm('portalColumn', at(ibeam(colW, colW, colH, bodyMat, { axis: 'y', flangeT: 0.055, webT: 0.065 }), sx * halfSpan, undercarriageH + colH / 2, sz * halfSpan))
         );
       }
     }
@@ -716,8 +852,30 @@ export default {
     const beamT = 0.34;
     for (const sz of [-1, 1]) {
       const z = sz * halfSpan;
-      portalG.add(nm('portalLongBeam', at(rbox(portalSpan - colW, beamH, beamT, bodyMat, { bevel: 0.015, seg: 1 }), 0, portalBeamY, z)));
-      portalG.add(nm('portalRingBeam', at(rbox(portalSpan + colW, 0.44, 0.44, bodyMat, { bevel: 0.015, seg: 1 }), 0, yConeTop - 0.22, z)));
+      // Balok sisi & balok cincin atas memakai profil baja I-beam
+      portalG.add(nm('portalLongBeam', at(ibeam(beamT, beamH, portalSpan - colW, bodyMat, { axis: 'x', flangeT: 0.05, webT: 0.06 }), 0, portalBeamY, z)));
+      portalG.add(nm('portalRingBeam', at(ibeam(0.44, 0.44, portalSpan + colW, bodyMat, { axis: 'x', flangeT: 0.055, webT: 0.065 }), 0, yConeTop - 0.22, z)));
+
+      // Pelat pengaku badan vertikal (web stiffeners) pada portalRingBeam (termasuk tepat di titik beban kantilever tangga!)
+      const stiffXs = sz < 0
+        ? [-halfSpan + 0.45, 0, stairEntryX - 0.38, stairEntryX + 0.38]
+        : [-halfSpan + 0.45, 0, halfSpan - 0.45];
+      for (const stx of stiffXs) {
+        portalG.add(nm('beamWebStiffener', at(rbox(0.04, 0.35, 0.44, bodyMat, BEVEL_PRESET.plate), stx, yConeTop - 0.22, z)));
+      }
+
+      // Pelat penguat segitiga (gusset plates) pada pertemuan kolom portal dengan balok sisi & balok cincin (bidang Z)
+      for (const sx of [-1, 1]) {
+        const colInnerX = sx * (halfSpan - colW / 2);
+        const g1 = gussetPlate(0.48, 0.48, 0.036, M.darkSteel);
+        if (sx > 0) g1.rotation.y = Math.PI;
+        portalG.add(nm('portalGusset', at(g1, colInnerX, portalBeamY - beamH / 2 - 0.48, z)));
+
+        const g2 = gussetPlate(0.48, 0.48, 0.036, M.darkSteel);
+        if (sx > 0) g2.rotation.y = Math.PI;
+        g2.scale.y = -1;
+        portalG.add(nm('portalGusset', at(g2, colInnerX, yConeTop - 0.44, z)));
+      }
 
       // Pengaku diagonal chevron di dinding samping ±Z (lorong truk sumbu X tetap terbuka!)
       portalG.add(
@@ -736,12 +894,14 @@ export default {
 
     const hazTex = hazardTexture();
     hazTex.repeat.set(portalSpan / 1.4, 1);
-    const hazMat = new THREE.MeshStandardMaterial({ map: hazTex, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 });
+    const hazMat = new THREE.MeshStandardMaterial({ map: hazTex, roughness: 0.52, polygonOffset: true, polygonOffsetFactor: -2 });
 
     for (const sx of [-1, 1]) {
       const x = sx * halfSpan;
-      portalG.add(nm('portalGateBeam', at(rbox(beamT, beamH, portalSpan - colW, bodyMat, { bevel: 0.015, seg: 1 }), x, portalBeamY, 0)));
-      portalG.add(nm('portalRingBeam', at(rbox(0.44, 0.44, portalSpan - colW, bodyMat, { bevel: 0.015, seg: 1 }), x, yConeTop - 0.22, 0)));
+      // Balok gerbang truk memakai I-beam + pelat fascia luar tipis tempat pita keselamatan menempel rata (0 celah!)
+      portalG.add(nm('portalGateBeam', at(ibeam(beamT, beamH, portalSpan - colW, bodyMat, { axis: 'z', flangeT: 0.05, webT: 0.06 }), x, portalBeamY, 0)));
+      portalG.add(nm('portalGateFascia', at(rbox(0.03, 0.26, portalSpan - colW - 0.06, bodyMat, BEVEL_PRESET.plate), x + sx * (beamT / 2 - 0.015), portalBeamY - 0.06, 0)));
+      portalG.add(nm('portalRingBeam', at(ibeam(0.44, 0.44, portalSpan - colW, bodyMat, { axis: 'z', flangeT: 0.055, webT: 0.065 }), x, yConeTop - 0.22, 0)));
 
       const stripe = new THREE.Mesh(new THREE.PlaneGeometry(portalSpan - colW - 0.2, 0.22), hazMat);
       stripe.position.set(x + sx * (beamT / 2 + 0.004), portalBeamY - 0.06, 0);
@@ -768,11 +928,11 @@ export default {
     mergeStaticByMaterial(portalG, 'portalFrame');
     bodyRoot.add(portalG);
 
-    // --- 4. Badan Kerucut Corong, Seksi Flex-Flap, Tudung Angin Berusuk, & Kisi Pelindung ---
+    // --- 4. Badan Kerucut Corong (Pelat Bercat Garis Las), Seksi Flex-Flap, Tudung Angin, & Flens Modular ---
     const hopperG = new THREE.Group();
     hopperG.name = 'hopperBody';
 
-    const coneMeshG = buildHollowFrustum(outletW + 2 * wallT, mouthWidth, coneH, wallT, bodyMat, M.darkSteel, 'hopperCone');
+    const coneMeshG = buildHollowFrustum(outletW + 2 * wallT, mouthWidth, coneH, wallT, bodyPlateMat, M.darkSteel, 'hopperCone');
     coneMeshG.position.y = yConeBottom;
     hopperG.add(coneMeshG);
 
@@ -791,20 +951,29 @@ export default {
     }
     for (const frac of [0.32, 0.68]) {
       const yRib = yConeBottom + coneH * frac;
-      const wRib = outletW + 2 * wallT + (mouthWidth - (outletW + 2 * wallT)) * frac + 0.12;
+      const wRib = outletW + 2 * wallT + (mouthWidth - (outletW + 2 * wallT)) * frac + 0.14;
       for (const sz of [-1, 1]) {
-        hopperG.add(nm('coneGirthRib', at(rbox(wRib, 0.14, 0.12, M.darkSteel, { bevel: 0.01, seg: 1 }), 0, yRib, sz * (wRib / 2 - 0.05))));
+        hopperG.add(nm('coneGirthRib', at(rbox(wRib, 0.14, 0.13, M.darkSteel, BEVEL_PRESET.steel), 0, yRib, sz * (wRib / 2 - 0.05))));
       }
       for (const sx of [-1, 1]) {
-        hopperG.add(nm('coneGirthRib', at(rbox(0.12, 0.14, wRib - 0.12, M.darkSteel, { bevel: 0.01, seg: 1 }), sx * (wRib / 2 - 0.05), yRib, 0)));
+        hopperG.add(nm('coneGirthRib', at(rbox(0.13, 0.14, wRib - 0.12, M.darkSteel, BEVEL_PRESET.steel), sx * (wRib / 2 - 0.05), yRib, 0)));
       }
     }
 
-    const flexBoxG = buildHollowFrustum(mouthWidth, mouthWidth, flexSectionH, wallT, bodyMat, M.darkSteel, 'flexSection');
+    const flexBoxG = buildHollowFrustum(mouthWidth, mouthWidth, flexSectionH, wallT, bodyPlateMat, M.darkSteel, 'flexSection');
     flexBoxG.position.y = yConeTop;
     hopperG.add(flexBoxG);
 
-    const shroudG = buildHollowFrustum(mouthWidth, shroudTopWidth, shroudH, wallT, bodyMat, M.darkSteel, 'topShroud');
+    // Flens sambungan modular keliling antara seksi Flex-Flap & tudung angin (📐 konstruksi modular SAMSON)
+    const modFlangeW = mouthWidth + 0.22;
+    for (const sz of [-1, 1]) {
+      hopperG.add(nm('moduleFlange', at(rbox(modFlangeW, 0.10, 0.14, M.darkSteel, BEVEL_PRESET.steel), 0, yFlexTop, sz * (mouthWidth / 2 + 0.04))));
+    }
+    for (const sx of [-1, 1]) {
+      hopperG.add(nm('moduleFlange', at(rbox(0.14, 0.10, modFlangeW - 0.16, M.darkSteel, BEVEL_PRESET.steel), sx * (mouthWidth / 2 + 0.04), yFlexTop, 0)));
+    }
+
+    const shroudG = buildHollowFrustum(mouthWidth, shroudTopWidth, shroudH, wallT, bodyPlateMat, M.darkSteel, 'topShroud');
     shroudG.position.y = yFlexTop;
     hopperG.add(shroudG);
 
@@ -824,13 +993,13 @@ export default {
       }
     }
 
-    // Bibir penguat kuning di puncak tudung angin
+    // Bibir penguat kuning di puncak tudung angin ber-bevel struktural
     const rimT = 0.20;
     for (const sz of [-1, 1]) {
-      hopperG.add(nm('shroudTopRim', at(rbox(shroudTopWidth + 0.08, 0.16, rimT, M.safetyYel, { bevel: 0.015, seg: 1 }), 0, yTotal - 0.06, sz * (halfST - rimT / 2 + 0.02))));
+      hopperG.add(nm('shroudTopRim', at(rbox(shroudTopWidth + 0.08, 0.16, rimT, M.safetyYel, BEVEL_PRESET.structural), 0, yTotal - 0.06, sz * (halfST - rimT / 2 + 0.02))));
     }
     for (const sx of [-1, 1]) {
-      hopperG.add(nm('shroudTopRim', at(rbox(rimT, 0.16, shroudTopWidth - rimT * 2 + 0.04, M.safetyYel, { bevel: 0.015, seg: 1 }), sx * (halfST - rimT / 2 + 0.02), yTotal - 0.06, 0)));
+      hopperG.add(nm('shroudTopRim', at(rbox(rimT, 0.16, shroudTopWidth - rimT * 2 + 0.04, M.safetyYel, BEVEL_PRESET.structural), sx * (halfST - rimT / 2 + 0.02), yTotal - 0.06, 0)));
     }
 
     // Kisi baja pelindung benturan grab (InstancedMesh)
@@ -908,60 +1077,55 @@ export default {
     const railH = 1.10;
     const railSpan = outerFilter * 2;
 
-    // Lantai sisi -Z (darat, di luar filter selatan) & sisi +Z (laut, tanpa filter: membentang lega dari innerSea ke outerFilter)
-    platG.add(nm('platformDeck', at(rbox(railSpan, 0.09, walkW, M.darkSteel, { bevel: 0.01, seg: 1 }), 0, platY - 0.045, -(innerFilter + walkW / 2))));
+    // Lantai kisi baja (M.grating) sisi -Z (darat) & sisi +Z (laut)
+    platG.add(nm('platformDeck', at(rbox(railSpan, 0.09, walkW, M.grating, BEVEL_PRESET.steel), 0, platY - 0.045, -(innerFilter + walkW / 2))));
     const seaWalkW = outerFilter - innerSea;
-    platG.add(nm('platformDeck', at(rbox(railSpan, 0.09, seaWalkW, M.darkSteel, { bevel: 0.01, seg: 1 }), 0, platY - 0.045, innerSea + seaWalkW / 2)));
+    platG.add(nm('platformDeck', at(rbox(railSpan, 0.09, seaWalkW, M.grating, BEVEL_PRESET.steel), 0, platY - 0.045, innerSea + seaWalkW / 2)));
 
-    // Lantai sisi +X & -X (di luar filter kiri & kanan)
+    // Lantai kisi sisi +X & -X (di luar filter kiri & kanan)
     const sideDeckLen = innerFilter + innerSea;
     const sideDeckMidZ = (innerSea - innerFilter) / 2;
     for (const sx of [-1, 1]) {
-      platG.add(nm('platformDeck', at(rbox(walkW, 0.09, sideDeckLen, M.darkSteel, { bevel: 0.01, seg: 1 }), sx * (innerFilter + walkW / 2), platY - 0.045, sideDeckMidZ)));
+      platG.add(nm('platformDeck', at(rbox(walkW, 0.09, sideDeckLen, M.grating, BEVEL_PRESET.steel), sx * (innerFilter + walkW / 2), platY - 0.045, sideDeckMidZ)));
     }
-    // 4 Pelat sudut penghubung (menutup celah antara kolom portal dan walkway di luar lebar filter)
+    // 4 Pelat sudut penghubung (kisi baja)
     const cornerGap = innerFilter - innerSea;
     const cornerLen = innerFilter - (filterW / 2 + 0.14);
     if (cornerGap > 0.05 && cornerLen > 0.1) {
       for (const sx of [-1, 1]) {
-        // Sudut -Z kiri & kanan
         platG.add(
-          nm('platformDeck', at(rbox(cornerLen, 0.09, cornerGap, M.darkSteel, { bevel: 0.01, seg: 1 }), sx * (innerFilter - cornerLen / 2), platY - 0.045, -(innerSea + cornerGap / 2)))
+          nm('platformDeck', at(rbox(cornerLen, 0.09, cornerGap, M.grating, BEVEL_PRESET.steel), sx * (innerFilter - cornerLen / 2), platY - 0.045, -(innerSea + cornerGap / 2)))
         );
-        // Sudut ±X bagian selatan & utara
         for (const sz of [-1, 1]) {
           if (sz === 1) {
             platG.add(
-              nm('platformDeck', at(rbox(cornerGap, 0.09, cornerLen, M.darkSteel, { bevel: 0.01, seg: 1 }), sx * (innerSea + cornerGap / 2), platY - 0.045, innerSea - cornerLen / 2))
+              nm('platformDeck', at(rbox(cornerGap, 0.09, cornerLen, M.grating, BEVEL_PRESET.steel), sx * (innerSea + cornerGap / 2), platY - 0.045, innerSea - cornerLen / 2))
             );
           }
         }
       }
     }
 
-    // Pagar pengaman kuning keliling — sisi -Z TERPUTUS BERSIH di bukaan pintu tangga [stairEntryX - 0,52 .. +0,52]!
+    // Pagar pipa bulat kuning keliling — sisi -Z TERPUTUS BERSIH di bukaan pintu tangga [stairEntryX - 0,52 .. +0,52]!
     const addRailSegmentX = (x0, x1, z) => {
       const len = x1 - x0;
       if (len < 0.08) return;
       const cx = (x0 + x1) / 2;
-      platG.add(nm('platformHandrail', at(rbox(len, 0.045, 0.045, M.safetyYel, { bevel: 0.008, seg: 1 }), cx, platY + railH, z)));
-      platG.add(nm('platformMidrail', at(rbox(len, 0.035, 0.035, M.safetyYel, { bevel: 0.006, seg: 1 }), cx, platY + railH * 0.55, z)));
-      platG.add(nm('platformKickplate', at(rbox(len, 0.12, 0.025, M.safetyYel, { bevel: 0.005, seg: 1 }), cx, platY + 0.06, z)));
+      platG.add(pipeBetween(new THREE.Vector3(x0, platY + railH, z), new THREE.Vector3(x1, platY + railH, z), 0.022, M.safetyYel, 'platformHandrail', 8));
+      platG.add(pipeBetween(new THREE.Vector3(x0, platY + railH * 0.55, z), new THREE.Vector3(x1, platY + railH * 0.55, z), 0.017, M.safetyYel, 'platformMidrail', 6));
+      platG.add(nm('platformKickplate', at(rbox(len, 0.12, 0.025, M.safetyYel, BEVEL_PRESET.plate), cx, platY + 0.06, z)));
     };
     const zRailPos = outerFilter - 0.04;
-    // Sisi laut (+Z): utuh
     addRailSegmentX(-outerFilter, outerFilter, zRailPos);
-    // Sisi darat (-Z): terpisah menjadi 2 segmen kiri & kanan bukaan pintu tangga!
     const gateHalf = 0.52;
     addRailSegmentX(-outerFilter, stairEntryX - gateHalf, -zRailPos);
     addRailSegmentX(stairEntryX + gateHalf, outerFilter, -zRailPos);
 
-    // Sisi ±X: utuh
     for (const sx of [-1, 1]) {
       const x = sx * (outerFilter - 0.04);
-      platG.add(nm('platformHandrail', at(rbox(0.045, 0.045, railSpan, M.safetyYel, { bevel: 0.008, seg: 1 }), x, platY + railH, 0)));
-      platG.add(nm('platformMidrail', at(rbox(0.035, 0.035, railSpan, M.safetyYel, { bevel: 0.006, seg: 1 }), x, platY + railH * 0.55, 0)));
-      platG.add(nm('platformKickplate', at(rbox(0.025, 0.12, railSpan, M.safetyYel, { bevel: 0.005, seg: 1 }), x, platY + 0.06, 0)));
+      platG.add(pipeBetween(new THREE.Vector3(x, platY + railH, -zRailPos), new THREE.Vector3(x, platY + railH, zRailPos), 0.022, M.safetyYel, 'platformHandrail', 8));
+      platG.add(pipeBetween(new THREE.Vector3(x, platY + railH * 0.55, -zRailPos), new THREE.Vector3(x, platY + railH * 0.55, zRailPos), 0.017, M.safetyYel, 'platformMidrail', 6));
+      platG.add(nm('platformKickplate', at(rbox(0.025, 0.12, railSpan, M.safetyYel, BEVEL_PRESET.plate), x, platY + 0.06, 0)));
     }
 
     // Tiang pagar keliling (InstancedMesh), melewati bukaan pintu tangga & menambah 2 tiang kusen pintu!
@@ -1016,28 +1180,48 @@ export default {
       bodyRoot.add(cab);
     }
 
-    // --- 9. Lampu Lalu Lintas Truk di kedua ujung gerbang kolong (±X) ---
+    // --- 9. Lampu Lalu Lintas Truk dengan Tudung Silau (Visor) di kedua ujung gerbang kolong (±X) ---
     const lightGroup = new THREE.Group();
     lightGroup.name = 'trafficLightGroup';
-    const redMat = new THREE.MeshStandardMaterial({ color: 0x551111, emissive: 0xff2222, emissiveIntensity: 0.1, roughness: 0.3 });
-    const greenMat = new THREE.MeshStandardMaterial({ color: 0x115522, emissive: 0x22ee55, emissiveIntensity: 1.8, roughness: 0.3 });
+    const redMat = new THREE.MeshStandardMaterial({ color: 0x551111, emissive: 0xff2222, emissiveIntensity: 0.1, roughness: 0.22 });
+    const greenMat = new THREE.MeshStandardMaterial({ color: 0x115522, emissive: 0x22ee55, emissiveIntensity: 1.8, roughness: 0.22 });
+
+    // Bentuk tudung silau setengah lingkaran (solid visor) di atas tiap lensa (📐 spek/eco-hopper.md)
+    const makeVisor = (dirX) => {
+      const rOut = 0.095, rIn = 0.080;
+      const vs = new THREE.Shape();
+      const n = 7;
+      for (let i = 0; i <= n; i++) {
+        const a = (i / n) * Math.PI;
+        const px = Math.cos(a) * rOut;
+        const py = Math.sin(a) * rOut;
+        if (i === 0) vs.moveTo(px, py);
+        else vs.lineTo(px, py);
+      }
+      for (let i = n; i >= 0; i--) {
+        const a = (i / n) * Math.PI;
+        vs.lineTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
+      }
+      vs.closePath();
+      const m = extrude(vs, 0.12, M.darkSteel, { bevel: 0.004, curveSegments: 6 });
+      m.rotation.y = dirX > 0 ? Math.PI / 2 : -Math.PI / 2;
+      return m;
+    };
 
     for (const sx of [-1, 1]) {
       const lx = sx * (halfSpan + colW / 2 + 0.14);
       const lz = halfSpan - 0.15;
       const ly = 4.25;
-      lightGroup.add(nm('trafficLightBracket', at(rbox(0.28, 0.08, 0.08, M.darkSteel, { bevel: 0.008, seg: 1 }), sx * (halfSpan + colW / 2 + 0.06), ly, lz)));
-      lightGroup.add(nm('trafficLightBox', at(rbox(0.22, 0.56, 0.24, M.darkSteel, { bevel: 0.012, seg: 1 }), lx, ly, lz)));
+      lightGroup.add(nm('trafficLightBracket', at(rbox(0.28, 0.08, 0.08, M.darkSteel, BEVEL_PRESET.plate), sx * (halfSpan + colW / 2 + 0.06), ly, lz)));
+      lightGroup.add(nm('trafficLightBox', at(rbox(0.22, 0.56, 0.24, M.darkSteel, BEVEL_PRESET.steel), lx, ly, lz)));
 
-      const rBulb = cyl(0.075, 0.075, 0.05, redMat, 14);
-      rBulb.rotation.z = Math.PI / 2;
-      rBulb.position.set(lx + sx * 0.10, ly + 0.12, lz);
-      lightGroup.add(nm('trafficLightRed', rBulb));
-
-      const gBulb = cyl(0.075, 0.075, 0.05, greenMat, 14);
-      gBulb.rotation.z = Math.PI / 2;
-      gBulb.position.set(lx + sx * 0.10, ly - 0.12, lz);
-      lightGroup.add(nm('trafficLightGreen', gBulb));
+      for (const [dy, bMat, bName] of [[+0.12, redMat, 'trafficLightRed'], [-0.12, greenMat, 'trafficLightGreen']]) {
+        const bulb = cyl(0.075, 0.075, 0.05, bMat, 16);
+        bulb.rotation.z = Math.PI / 2;
+        bulb.position.set(lx + sx * 0.10, ly + dy, lz);
+        lightGroup.add(nm(bName, bulb));
+        lightGroup.add(nm('trafficLightVisor', at(makeVisor(sx), lx + sx * 0.10, ly + dy, lz)));
+      }
     }
     mergeStaticByMaterial(lightGroup, 'trafficLightGroup');
     bodyRoot.add(lightGroup);

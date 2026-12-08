@@ -4,8 +4,19 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-// Bevel standar proyek: 1 cm.
+// Bevel standar proyek: 1 cm (batas bawah agar tepi terlihat).
 export const BEVEL = 0.01;
+
+// Standar bevel per kelas material (§32): dipakai agar baja, besi cor, karet, dan beton punya karakter tepi berbeda.
+// Catatan: RoundedBoxGeometry memakai smooth normals sehingga seg=1 sudah membulat halus dengan 1/3 segitiga seg=2.
+export const BEVEL_PRESET = {
+  plate:      { bevel: 0.008, seg: 1 }, // 📐 baja pelat tipis / detail kecil
+  steel:      { bevel: 0.015, seg: 1 }, // 📐 baja struktural / las (smooth normal + highlight tepi)
+  structural: { bevel: 0.020, seg: 1 }, // 📐 balok/rangka utama besar (smooth normal)
+  castIron:   { bevel: 0.025, seg: 2 }, // 📐 besi cor (fillet sedang)
+  rubber:     { bevel: 0.032, seg: 2 }, // 📐 karet cetak (fillet besar membulat)
+  concrete:   { bevel: 0.025, seg: 1 }, // 📐 beton cor (chamfer bekisting)
+};
 
 function finish(mesh) {
   mesh.castShadow = true;
@@ -37,6 +48,115 @@ export function lathe(profile, mat, seg = 32) {
 // Pipa yang mengikuti kurva (tali, railing, selang).
 export function tube(curve, radius, mat, tubular = 48, radial = 8) {
   return finish(new THREE.Mesh(new THREE.TubeGeometry(curve, tubular, radius, radial, false), mat));
+}
+
+// Pipa silinder lurus antara dua titik 3D (untuk pegangan tangga, railing, pipa udara).
+export function pipeBetween(a, b, radius, mat, name, radial = 10) {
+  const dir = new THREE.Vector3().subVectors(b, a);
+  const len = dir.length();
+  const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
+  const mesh = cyl(radius, radius, Math.max(1e-4, len), mat, radial);
+  mesh.position.copy(mid);
+  if (len > 1e-6) mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  return name ? nm(name, mesh) : mesh;
+}
+
+// Profil baja H/I-beam ber-bevel halus, berpusat di (0, 0, 0).
+// - axis 'y': tiang tegak (panjang Y, flens di ±Z dengan lebar X = w dan kedalaman Z = h)
+// - axis 'x': balok melintang X (panjang X, flens atas/bawah di ±Y dengan tinggi h dan lebar Z = w)
+// - axis 'z': balok melintang Z (panjang Z, flens atas/bawah di ±Y dengan tinggi h dan lebar X = w)
+export function ibeam(w, h, len, mat, { axis = 'y', flangeT, webT, bevel = 0.008 } = {}) {
+  const ft = Math.min(flangeT ?? Math.max(0.028, h * 0.14), h * 0.38);
+  const wt = Math.min(webT ?? Math.max(0.024, w * 0.18), w * 0.65);
+  const hw = w / 2;
+  const hh = h / 2;
+  const hwt = wt / 2;
+  const b = Math.min(bevel, ft * 0.35, wt * 0.35, len * 0.2);
+
+  // Profil 2D I-beam di bidang XY: lebar = w, tinggi = h (flens di ±Y)
+  const s = new THREE.Shape();
+  s.moveTo(-hw, -hh);
+  s.lineTo(hw, -hh);
+  s.lineTo(hw, -hh + ft);
+  s.lineTo(hwt, -hh + ft);
+  s.lineTo(hwt, hh - ft);
+  s.lineTo(hw, hh - ft);
+  s.lineTo(hw, hh);
+  s.lineTo(-hw, hh);
+  s.lineTo(-hw, hh - ft);
+  s.lineTo(-hwt, hh - ft);
+  s.lineTo(-hwt, -hh + ft);
+  s.lineTo(-hw, -hh + ft);
+  s.closePath();
+
+  const innerLen = Math.max(1e-4, len - 2 * b);
+  const g = new THREE.ExtrudeGeometry(s, {
+    depth: innerLen,
+    curveSegments: 2,
+    bevelEnabled: b > 0,
+    bevelThickness: b,
+    bevelSize: b * 0.45,
+    bevelSegments: 1,
+  });
+  // Pusatkan sepanjang sumbu extrude Z ke [-len/2, +len/2]
+  g.translate(0, 0, -innerLen / 2);
+
+  if (axis === 'y') {
+    // Putar +90° di sumbu X: Z extrude → +Y (panjang tiang), Y flens → -Z/+Z (muka flens di ±Z = ±h/2)
+    g.rotateX(Math.PI / 2);
+  } else if (axis === 'x') {
+    // Putar +90° di sumbu Y: Z extrude → +X (panjang balok), Y flens tetap di ±Y (atas/bawah)
+    g.rotateY(Math.PI / 2);
+  }
+  // axis === 'z': Z extrude sudah sepanjang Z, flens di ±Y, lebar di ±X
+
+  g.computeVertexNormals();
+  return finish(new THREE.Mesh(g, mat));
+}
+
+// Pelat siku penguat (gusset plate) berbentuk segitiga siku-siku berujung tumpul di bidang XY, tebal di Z.
+export function gussetPlate(w, h, thickness, mat, { bevel = 0.006, tip = 0.04 } = {}) {
+  const t = Math.min(tip, w * 0.3, h * 0.3);
+  const s = new THREE.Shape();
+  s.moveTo(0, 0);
+  s.lineTo(w, 0);
+  s.lineTo(w, t);
+  s.lineTo(t, h);
+  s.lineTo(0, h);
+  s.closePath();
+  const m = extrude(s, thickness, mat, { bevel, curveSegments: 2, bevelSegments: 1 });
+  m.geometry.translate(0, 0, -thickness / 2);
+  return m;
+}
+
+// Hitung UV proyeksi kotak (world/local triplanar) agar tekstur prosedural berskala seragam dalam meter.
+export function applyBoxUV(geo, tileMeters = 1.0) {
+  const pos = geo.attributes.position;
+  if (!pos) return geo;
+  if (!geo.attributes.normal) geo.computeVertexNormals();
+  const norm = geo.attributes.normal;
+  const inv = 1 / Math.max(0.05, tileMeters);
+  const uvs = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const ax = Math.abs(norm.getX(i));
+    const ay = Math.abs(norm.getY(i));
+    const az = Math.abs(norm.getZ(i));
+    if (ay >= ax && ay >= az) {
+      uvs[i * 2] = x * inv;
+      uvs[i * 2 + 1] = z * inv;
+    } else if (ax >= ay && ax >= az) {
+      uvs[i * 2] = z * inv;
+      uvs[i * 2 + 1] = y * inv;
+    } else {
+      uvs[i * 2] = x * inv;
+      uvs[i * 2 + 1] = y * inv;
+    }
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  return geo;
 }
 
 function cleanLoop(rawPts) {
@@ -112,7 +232,7 @@ function offsetPolygon(rawPts, dist) {
 
 // Extrude: bentuk 2D (THREE.Shape) ditarik sejauh depth sepanjang +Z (rentang [0, depth]).
 // Bevel dikompensasi ke dalam (inset XY + kurangi innerDepth) agar dimensi akhir tidak membesar.
-export function extrude(shape, depth, mat, { bevel = BEVEL, curveSegments = 8 } = {}) {
+export function extrude(shape, depth, mat, { bevel = BEVEL, curveSegments = 8, bevelSegments = 2 } = {}) {
   let b = bevel > 0 ? Math.min(bevel, depth / 2 - 1e-4) : 0;
   let targetShape = shape;
 
@@ -143,7 +263,7 @@ export function extrude(shape, depth, mat, { bevel = BEVEL, curveSegments = 8 } 
     bevelEnabled: b > 0,
     bevelThickness: b,
     bevelSize: b,
-    bevelSegments: 2,
+    bevelSegments,
   });
   if (b > 0) g.translate(0, 0, b);
   return finish(new THREE.Mesh(g, mat));
@@ -221,14 +341,19 @@ export function mergeStaticByMaterial(group, fallbackName, { recursive = false }
       if (child.isMesh) {
         if (child.isInstancedMesh) continue;
         const mat = child.material;
-        if (!mat || mat.map || mat.transparent) continue;
+        if (!mat || mat.transparent || mat.polygonOffset || mat.userData?.noMerge) continue;
+        if (mat.map && !mat.userData?.proceduralTile) continue;
         let g = child.geometry.clone();
         if (g.index) g = g.toNonIndexed();
         const m = child.matrixWorld.clone().premultiply(invRoot);
         g.applyMatrix4(m);
         if (!g.attributes.normal) g.computeVertexNormals();
+        const keepUv = Boolean(mat.userData?.proceduralTile || mat.roughnessMap || mat.bumpMap || mat.map);
+        if (keepUv) {
+          applyBoxUV(g, mat.userData?.uvScale ?? 1.5);
+        }
         for (const k of Object.keys(g.attributes)) {
-          if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+          if (k !== 'position' && k !== 'normal' && !(keepUv && k === 'uv')) g.deleteAttribute(k);
         }
         if (!buckets.has(mat)) buckets.set(mat, { mat, geos: [], name: child.name || fallbackName });
         buckets.get(mat).geos.push(g);

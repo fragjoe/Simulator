@@ -1,9 +1,13 @@
 // Asset Viewer: pilih aset, ubah parameter, gerakkan joint, putar demo looping.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import GUI from 'lil-gui';
 import { setupQc, onBuild, updateQc, pickInfoAt, pickPanelText, tipOn, ic } from './qc.js';
+import { createRng } from '../core/rng.js';
 
 import container from '../assets/muatan/container/index.js';
 import bollard from '../assets/tambat/bollard/index.js';
@@ -32,22 +36,115 @@ const SKY = new THREE.Color(0xcfe1ec);
 scene.background = SKY;
 scene.fog = new THREE.Fog(SKY, 80, 400);
 
-// Lingkungan pantulan dibuat dari kode (RoomEnvironment), membuat logam terlihat hidup.
-const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.35;
+// Lingkungan pantulan pelabuhan luar ruang dibuat dari kode (langit maritim + cakrawala + matahari + refleksi dermaga).
+function buildPortEnvironment(pmremGen) {
+  const envScene = new THREE.Scene();
 
-const hemi = new THREE.HemisphereLight(0xe3f0ff, 0x9c8f7c, 0.85);
+  const skyCanvas = document.createElement('canvas');
+  skyCanvas.width = 64;
+  skyCanvas.height = 256;
+  const ctx = skyCanvas.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0.0, '#4f88c2');  // puncak langit biru maritim
+  grad.addColorStop(0.36, '#9fc7e4'); // langit tengah
+  grad.addColorStop(0.49, '#e7eff5'); // pita kabut cakrawala terang (memberi garis pantul logam)
+  grad.addColorStop(0.52, '#7d8a92'); // permukaan laut/beton di cakrawala
+  grad.addColorStop(0.75, '#596168'); // refleksi dermaga bawah
+  grad.addColorStop(1.0, '#3e4449');  // nadir gelap alami
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 256);
+  const skyTex = new THREE.CanvasTexture(skyCanvas);
+  skyTex.colorSpace = THREE.SRGBColorSpace;
+  envScene.add(
+    new THREE.Mesh(
+      new THREE.SphereGeometry(50, 24, 16),
+      new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide })
+    )
+  );
+
+  // Cakram matahari searah directional sun light (0.7, 0.85, 0.45) untuk specular highlight tajam di tepi bevel
+  const sunDir = new THREE.Vector3(0.7, 0.85, 0.45).normalize();
+  const sunMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff5e0').multiplyScalar(4.5) });
+  const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(3.2, 16, 12), sunMat);
+  sunDisc.position.copy(sunDir).multiplyScalar(36);
+  envScene.add(sunDisc);
+
+  // Pita pantulan awan terang di sisi berlawanan untuk mengisi kilap sisi bayangan logam
+  const cloudMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#e8f2fc').multiplyScalar(1.6) });
+  const cloud = new THREE.Mesh(new THREE.PlaneGeometry(24, 9), cloudMat);
+  cloud.position.set(-22, 18, -16);
+  cloud.lookAt(0, 0, 0);
+  envScene.add(cloud);
+
+  const rt = pmremGen.fromScene(envScene, 0.03);
+  skyTex.dispose();
+  envScene.traverse((o) => {
+    if (o.isMesh) {
+      o.geometry.dispose();
+      o.material.dispose();
+    }
+  });
+  return rt.texture;
+}
+
+// Tekstur lantai beton pelabuhan prosedural (deterministik, pola sambungan blok beton 6×6 m).
+function buildApronTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#c8c4b9';
+  ctx.fillRect(0, 0, 512, 512);
+  const rng = createRng(707);
+  // Butiran mineral halus beton
+  for (let i = 0; i < 6500; i++) {
+    const x = rng() * 512;
+    const y = rng() * 512;
+    const v = Math.round(176 + (rng() - 0.5) * 34);
+    ctx.fillStyle = `rgb(${v},${v - 2},${v - 7})`;
+    ctx.fillRect(x, y, 2, 2);
+  }
+  // Garis dilatasi (expansion joint) slab beton pelabuhan
+  ctx.strokeStyle = 'rgba(72, 70, 64, 0.24)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, 510, 510);
+  ctx.beginPath();
+  ctx.moveTo(256, 0); ctx.lineTo(256, 512);
+  ctx.moveTo(0, 256); ctx.lineTo(512, 256);
+  ctx.stroke();
+
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(66, 66);
+  t.anisotropy = 8;
+  return t;
+}
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = buildPortEnvironment(pmrem);
+scene.environmentIntensity = 0.65;
+
+const hemi = new THREE.HemisphereLight(0xd6e8fb, 0x7d766b, 0.78);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff3e0, 2.6);
+const sun = new THREE.DirectionalLight(0xfff4e4, 2.75);
 sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096);
-sun.shadow.radius = 4;
-sun.shadow.bias = -0.0003;
-sun.shadow.normalBias = 0.02;
+sun.shadow.radius = 3.5;
+sun.shadow.bias = -0.00025;
+sun.shadow.normalBias = 0.016;
 scene.add(sun, sun.target);
 
-const ground = new THREE.Mesh(new THREE.CircleGeometry(400, 96), new THREE.MeshStandardMaterial({ color: 0xd8d2c4, roughness: 1 }));
+// Cahaya pengisi langit lembut dari sisi bayangan agar detail H-beam & mekanisme tetap terbaca jernih
+const fillLight = new THREE.DirectionalLight(0xb8d5f0, 0.45);
+fillLight.position.set(-18, 12, -20);
+scene.add(fillLight);
+
+const ground = new THREE.Mesh(
+  new THREE.CircleGeometry(400, 96),
+  new THREE.MeshStandardMaterial({ map: buildApronTexture(), roughness: 0.94, metalness: 0.0 })
+);
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
@@ -56,6 +153,53 @@ const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.05, 2
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.autoRotateSpeed = 0.6;
+
+// Pipeline post-processing: GTAO (bayangan sudut kontak halus) + OutputPass (tone mapping + sRGB), fallback aman bila gagal.
+let composer = null;
+let gtaoPass = null;
+try {
+  const pr = renderer.getPixelRatio();
+  const rt = new THREE.WebGLRenderTarget(Math.max(1, Math.floor(innerWidth * pr)), Math.max(1, Math.floor(innerHeight * pr)), {
+    type: THREE.HalfFloatType,
+    samples: renderer.capabilities.isWebGL2 ? 4 : 0,
+  });
+  composer = new EffectComposer(renderer, rt);
+  composer.setPixelRatio(pr);
+  composer.setSize(innerWidth, innerHeight);
+  composer.addPass(new RenderPass(scene, camera));
+
+  gtaoPass = new GTAOPass(scene, camera, innerWidth, innerHeight);
+  gtaoPass.output = GTAOPass.OUTPUT.Default;
+  gtaoPass.blendIntensity = 0.52;
+  gtaoPass.updateGtaoMaterial({
+    radius: 0.55,
+    distanceExponent: 1.4,
+    thickness: 1.2,
+    scale: 1.0,
+    samples: 12,
+    distanceFallOff: 1.0,
+  });
+  gtaoPass.updatePdMaterial({
+    lumaPhi: 10,
+    depthPhi: 2,
+    normalPhi: 3,
+    radius: 3,
+    radiusExponent: 1,
+    rings: 2,
+    samples: 12,
+  });
+  composer.addPass(gtaoPass);
+  composer.addPass(new OutputPass());
+} catch (err) {
+  console.warn('GTAO nonaktif, fallback ke render standar:', err);
+  composer = null;
+  gtaoPass = null;
+}
+
+function renderFrame() {
+  if (composer && state.ao && !state.wireframe) composer.render();
+  else renderer.render(scene, camera);
+}
 
 // ---------- State ----------
 const isMobile = () => innerWidth <= 768;
@@ -68,6 +212,7 @@ const state = {
   autoRotate: false, // orbit otomatis mati secara default
   dockHidden: isMobile(),
   wireframe: false,
+  ao: true,
   pivots: false,
   sockets: false,
 };
@@ -187,6 +332,10 @@ function fitShadow() {
   sun.target.position.copy(center);
   sun.position.copy(center).add(new THREE.Vector3(0.7, 0.85, 0.45).normalize().multiplyScalar(r * 2.5));
   ground.position.y = Math.min(0, box.min.y) - 0.002;
+  if (gtaoPass) {
+    const aoRadius = Math.max(0.18, Math.min(2.2, Math.max(size.x, size.y, size.z) * 0.042));
+    gtaoPass.updateGtaoMaterial({ radius: aoRadius });
+  }
 }
 
 // Penanda pivot: sumbu warna (X merah, Y hijau, Z biru) + busur kuning berpanah = arah putar saat nilai joint naik.
@@ -411,6 +560,7 @@ function buildGui() {
 
   const fv = tf(gui.addFolder(''), 'eye', 'Tampilan', 'tampilan');
   t(fv.add(state, 'autoRotate').listen(), 'rotate-360', 'orbit', 'kamera berputar otomatis');
+  t(fv.add(state, 'ao'), 'shadow', 'bayangan sudut', 'bayangan kontak halus di sudut & celah (GTAO)');
   t(fv.add(state, 'wireframe').onChange(applyDisplay), 'grid-pattern', 'wireframe', 'lihat segitiga penyusun');
   t(fv.add(state, 'pivots').onChange(applyDisplay), 'axis-x', 'pivot', 'tampilkan pivot (titik engsel)');
   t(fv.add(state, 'sockets').onChange(applyDisplay), 'plug-connected', 'socket', 'tampilkan socket (titik sambung)');
@@ -451,7 +601,7 @@ function resetPose() {
 }
 
 function screenshot() {
-  renderer.render(scene, camera);
+  renderFrame();
   const a = document.createElement('a');
   a.download = `${state.mode === 'Galeri' ? 'galeri' : state.id}.png`;
   a.href = renderer.domElement.toDataURL('image/png');
@@ -520,12 +670,14 @@ function tick() {
   updateQc();
   controls.autoRotate = state.autoRotate;
   controls.update();
-  renderer.render(scene, camera);
+  renderFrame();
   requestAnimationFrame(tick);
 }
 
 addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
+  composer?.setSize(innerWidth, innerHeight);
+  gtaoPass?.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
   applyViewShift(panelPx());
 });
@@ -568,6 +720,6 @@ window.__viewer = {
     if (cam) camera.position.set(...cam);
     if (target) controls.target.set(...target);
     controls.update();
-    renderer.render(scene, camera);
+    renderFrame();
   },
 };

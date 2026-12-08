@@ -314,9 +314,42 @@ try {
         maxSupportGap = Math.max(maxSupportGap, gap);
       }
 
-      // 8. Cek batas superstructure (tidak boleh ada jendela/bagian nyasar ke tengah kapal!)
-      const supBox = boxOf(a.root.getObjectByName('superstructure'), a.root);
+      // 8. Cek batas superstructure + uji ruang bukaan pintu (doorClearanceOk) & ruang belakang (rearClearanceOk)
+      const supObj = a.root.getObjectByName('superstructure');
+      const supBox = boxOf(supObj, a.root);
       const superBoundsOk = supBox.max.x < -cfg.expectLoa * 0.30 && supBox.min.x > -cfg.expectLoa * 0.52;
+
+      const boxOverlap = (b1, b2) =>
+        Math.min(b1.max[0], b2.max[0]) - Math.max(b1.min[0], b2.min[0]) > 0.02 &&
+        Math.min(b1.max[1], b2.max[1]) - Math.max(b1.min[1], b2.min[1]) > 0.02 &&
+        Math.min(b1.max[2], b2.max[2]) - Math.max(b1.min[2], b2.min[2]) > 0.02;
+
+      const qcMeta = supObj?.userData?.qcMeta;
+      const doorBlocked = [];
+      const rearBlocked = [];
+      if (qcMeta) {
+        for (const d of qcMeta.doorChecks) {
+          for (const ob of qcMeta.obstacleBoxes) {
+            if (boxOverlap(d, ob)) doorBlocked.push(`${d.tag} vs ${ob.tag}`);
+          }
+        }
+        // Cek tangga servis belakang tidak menabrak saluran ventilasi casing
+        const rearSt = qcMeta.obstacleBoxes.find((o) => o.tag === 'rearServiceStair');
+        if (rearSt) {
+          for (const ob of qcMeta.obstacleBoxes) {
+            if (ob.tag.startsWith('ventTrunk_') && boxOverlap(rearSt, ob)) {
+              rearBlocked.push(`${rearSt.tag} vs ${ob.tag}`);
+            }
+          }
+        }
+        // Cek ramp sekoci free-fall bersih di belakang tepi aftDeckBack (gap >= 0,35 m)
+        if (qcMeta.freefallFrontX !== null) {
+          const ffGap = qcMeta.aftDeckBack - qcMeta.freefallFrontX;
+          if (ffGap < 0.35) rearBlocked.push(`freefallGap=${ffGap.toFixed(2)}m`);
+        }
+      }
+      const doorClearanceOk = Boolean(qcMeta) && doorBlocked.length === 0;
+      const rearClearanceOk = Boolean(qcMeta) && rearBlocked.length === 0;
 
       // 9. Cek proporsi bulbous bow (menonjol 1,5..6,0 m di depan linggi, bukan kerucut panjang!)
       const fcBox = boxOf(a.root.getObjectByName('forecastleDeck'), a.root);
@@ -355,6 +388,11 @@ try {
         maxSupportGap: +maxSupportGap.toFixed(4),
         endpointSupportOk: maxSupportGap <= 0.08,
         superBoundsOk,
+        doorClearanceOk,
+        rearClearanceOk,
+        doorBlocked,
+        rearBlocked,
+        superProfile: qcMeta ? `${qcMeta.tierCount}T · ${qcMeta.frontStyle} · ${qcMeta.provisionCraneCount}PC` : 'none',
         bulbOk,
         socketsOk: socketCount === expectedSockets,
         demoOk,
@@ -386,6 +424,8 @@ try {
         r.craneClearOk &&
         r.endpointSupportOk &&
         r.superBoundsOk &&
+        r.doorClearanceOk &&
+        r.rearClearanceOk &&
         r.bulbOk &&
         r.socketsOk &&
         r.demoOk

@@ -306,6 +306,7 @@ export default {
     compassBinnacle: 'Kompas magnetik (binnacle)',
     compassBinnacleDome: 'Kubah kompas magnetik',
     engineCasingLower: 'Casing kamar mesin bawah',
+    swedgedBulkheadRib: 'Alur tekan dinding belakang (swedged)',
     aftCasingDeck: 'Dek samping area cerobong',
     aftDeckColumn: 'Kolom penyangga dek belakang',
     engineVentTrunk: 'Saluran ventilasi kamar mesin',

@@ -151,3 +151,19 @@ REF-004  macgregor-hatch-covers-and-glb-deck-cranes
   dipakai di  : spek/bulk-carrier.md
   belum jelas : detail bentuk pengunci cleat individual & pompa hidrolik kecil (disederhanakan menjadi blok pengunci & rel utama agar hemat segitiga ❓)
 ```
+
+```text
+REF-005  bulk-carrier-superstructure-by-class-and-bulkheads
+  jenis       : referensi arsitektur perkapalan & kelas kapal curah (Handysize/Handymax/Supramax, Panamax/Kamsarmax, Post-Panamax, Capesize — dinding flat stiffened vs swedged, engine casing, bridge wings, pintu & tangga) | tanggal: 2026-12-08
+  menunjukkan : perbedaan jumlah dek, profil dinding depan (flush vertical vs stepped), konstruksi dinding belakang/casing (swedged/corrugated), ukuran engine casing & scrubber, lebar bridge wings, jumlah provision crane, serta ruang bukaan pintu kedap cuaca vs tangga luar
+  ukuran      :
+    - Handysize (38k DWT, geared): 4 tingkat (3 akomodasi + anjungan), dinding depan flush vertical, engine casing ramping menyatu, 1 provision crane [📐]
+    - Supramax (63k DWT, geared): 5 tingkat kompak, dinding depan minimal-step (lantai 1 maju, lantai 2–4 flush), engine casing kompak menyatu, 1 provision crane [📐]
+    - Panamax / Kamsarmax (82k DWT, gearless): 5 tingkat berundak sedang (moderately stepped), lebar sayap anjungan dalam batas kunci 32,31 m, engine casing 2 tingkat + boks scrubber/silencer + 2 provision crane [📐]
+    - Post-Panamax / Capesize (85k–400k DWT, gearless, catatan pembanding): 5–8 tingkat berundak aerodinamis, separated engine casing, enclosed bridge wings 45–50+ m [📐]
+  fitur wajib :
+    - [ ] Dinding samping kabin memakai flat stiffened bulkhead; dinding belakang casing memakai swedged ribs vertikal [📐]
+    - [ ] Pintu kedap cuaca (membuka ke luar, ambang ~12 cm) wajib memiliki ruang bebas >= 1,0–1,2 m dari jalur tangga luar & saluran ventilasi [📐]
+    - [ ] Ramp sekoci free-fall bebas celah dari tepi belakang dek casing di semua kelas kapal [📐]
+  dipakai di  : src/assets/kapal/bulk-carrier/superstructure.js, tools/qc/qc-bulk-carrier.mjs
+```

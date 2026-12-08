@@ -27,7 +27,7 @@
 import * as THREE from 'three';
 import { Asset } from '../../../core/asset.js';
 import { paint, paintedPlate } from '../../../core/materials.js';
-import { shadowAll } from '../../../core/helpers.js';
+import { shadowAll, canvasTexture } from '../../../core/helpers.js';
 import { hold } from '../../../core/anim.js';
 import { addSea } from '../../../komponen/sea.js';
 import { buildHullAssembly, buildWaterlineCutout } from './hull.js';
@@ -67,7 +67,7 @@ const SHIP_SPECS = {
     hatchType: 'folding',
     coamingH: 1.25,
     craneCount: 4,
-    craneBoomLen: 26.0,
+    craneBoomLen: 28.0, // 📐 REF-004 MacGregor GLB 30t outreach 24–28 m (duduk pas di boom crutch depan)
     superMaxX: -69.5,
     forecastleStartX: 75.5,
     cargoZoneMinX: -68.0,
@@ -86,7 +86,7 @@ const SHIP_SPECS = {
     hatchType: 'folding',
     coamingH: 1.2,
     craneCount: 4,
-    craneBoomLen: 26.0,
+    craneBoomLen: 25.0, // 📐 REF-004 MacGregor GLB 30t outreach 24–28 m (duduk pas di boom crutch depan)
     superMaxX: -62.5,
     forecastleStartX: 67.5,
     cargoZoneMinX: -61.5,
@@ -168,19 +168,21 @@ export default {
       showCargo: true,
       showSea: true,
     },
-    'Ultramax 63k DWT (Supramax · 4 Crane)': {
+    'Ultramax 63k DWT (Supramax · 4 Crane Grab)': {
       shipClass: 'Supramax',
       hullColor: 'Hijau Laut',
       grainType: 'Jagung',
       lifeboatType: 'davit',
+      craneAttachment: 'grab',
       showCargo: true,
       showSea: true,
     },
-    'Handysize 38k DWT (Pelabuhan Dangkal)': {
+    'Handysize 38k DWT (4 Crane Kait/Hook)': {
       shipClass: 'Handysize',
       hullColor: 'Merah Marun',
       grainType: 'Gandum',
       lifeboatType: 'davit',
+      craneAttachment: 'hook',
       showCargo: true,
       showSea: true,
     },
@@ -201,6 +203,11 @@ export default {
       label: 'Tipe sekoci',
       value: 'freefall',
       options: { 'Buritan (Free-fall)': 'freefall', 'Sisi anjungan (Davit)': 'davit' },
+    },
+    craneAttachment: {
+      label: 'Ujung crane dek',
+      value: 'grab',
+      options: { 'Capit curah (Grab)': 'grab', 'Blok kait (Hook)': 'hook' },
     },
     showCargo: { label: 'Tampilkan muatan biji', value: true },
     showSea: { label: 'Tampilkan permukaan air', value: true },
@@ -236,13 +243,22 @@ export default {
     chainStopper: 'Penghenti rantai jangkar',
     mainDeckGroup: 'Dek utama & ruang palka',
     mainDeck: 'Dek utama berlubang palka',
-    deckGunwale: 'Tepi pengaman samping dek',
+    deckGunwale: 'Pagar pipa samping dek',
+    deckRailPost: 'Tiang pagar samping dek',
     gunwaleCap: 'Bibir atas bulwark dek',
+    deckWalkway: 'Jalur pejalan kaki keselamatan',
     deckPipeLine: 'Jalur pipa hidrolik & pemadam dek',
+    firePipeLine: 'Pipa pemadam kebakaran dek',
+    fireHydrant: 'Katup hidran pemadam dek',
+    deckPipeDuct: 'Saluran pelindung pipa & kabel dek',
     deckPipeSupport: 'Penopang rak pipa dek',
+    pipeCrossover: 'Tangga pelintas pipa dek',
     deckVentStem: 'Pipa ventilator dek',
     deckVentCap: 'Topi ventilator jamur',
     holdAccessHatch: 'Palka akses tangga palka',
+    trackwayGusset: 'Braket penguat rel palka',
+    hatchNumber: 'Nomor palka muatan',
+    helipadMarking: 'Marka area winching helikopter',
     cargoHoldInterior: 'Ruang dalam palka',
     holdFloor: 'Dasar palka (tank top)',
     bilgeWellCover: 'Penutup sumur bilga palka',
@@ -408,28 +424,45 @@ export default {
     lifeboatDavitArm: 'Lengan davit sekoci',
     lifeboatCradle: 'Dudukan sekoci sisi',
     deckCranes: 'Crane dek kapal (30t)',
-    cranePedestals: 'Pedestal crane dek',
+    deckCrane_1: 'Crane dek #1 (depan)',
+    deckCrane_2: 'Crane dek #2',
+    deckCrane_3: 'Crane dek #3',
+    deckCrane_4: 'Crane dek #4 (belakang)',
     cranePedestalBase: 'Flens dasar pedestal crane',
     cranePedestal: 'Tiang pedestal crane',
     cranePedestalDoor: 'Pintu akses pedestal crane',
+    craneAccessLadder: 'Tangga akses pedestal crane',
+    craneServicePlatform: 'Platform servis pedestal crane',
+    cranePlatformRail: 'Pagar platform servis crane',
+    craneBoomCrutch: 'Sandaran boom crane (boom crutch)',
     craneSlewRing: 'Cincin putar crane',
     craneHouseBody: 'Rumah mesin crane GLB',
     craneVentLouver: 'Kisi ventilasi mesin crane',
+    craneCableReel: 'Gulungan kabel daya grab crane',
+    craneObstructionLight: 'Lampu penghalang puncak crane',
     craneCabin: 'Kabin operator crane',
     craneCabinGlass: 'Kaca kabin crane',
     craneCabinSupport: 'Konsol kabin crane',
     craneGantryHead: 'Kepala puli gantry crane',
     craneTopSheave: 'Puli atas gantry crane',
     craneBoomLug: 'Engsel pangkal boom',
+    craneBoomPin: 'Poros pin engsel boom',
     craneBoomBody: 'Lengan boom crane meruncing',
     craneBoomCollar: 'Cincin penguat boom',
+    craneBoomLadder: 'Tangga perawatan boom crane',
     craneBoomHead: 'Kepala puli ujung boom',
     craneTipSheave: 'Puli ujung boom',
     craneFloodlight: 'Lampu sorot boom',
-    craneLuffWire: 'Kabel luffing crane',
-    craneHoistWire: 'Kabel hoist crane',
+    craneFloodlightLens: 'Lensa lampu sorot boom',
+    craneWires: 'Kabel luffing, hoist & tie rod crane',
     craneHookBlock: 'Blok kait crane',
     craneHook: 'Kait angkat crane',
+    craneGrabHead: 'Kepala atas capit curah (clamshell grab)',
+    craneGrabLowerBeam: 'Balok engsel bawah capit grab',
+    craneGrabJaw: 'Rahang capit curah (clamshell grab)',
+    craneGrabCargo: 'Muatan curah biji di dalam capit',
+    craneGrabPour: 'Aliran tuang curah biji capit',
+    craneGrabStruts: 'Batang penggerak rahang grab',
     seaWater: 'Permukaan air laut',
     seaBed: 'Dasar perairan',
   },
@@ -439,14 +472,37 @@ export default {
     const R = a.root;
     const spec = SHIP_SPECS[p.shipClass] ?? SHIP_SPECS.Panamax;
 
+    // Tekstur prosedural jalur pejalan kaki keselamatan hijau bertepi garis kuning (📷 REF-008 Panamax deck)
+    const walkwayTex = canvasTexture(128, 128, (ctx, w, h) => {
+      ctx.fillStyle = '#2e884b';
+      ctx.fillRect(0, 0, w, h);
+      // Garis tepi kuning keselamatan di sisi kiri & kanan (sumbu V)
+      ctx.fillStyle = '#e8c628';
+      ctx.fillRect(0, 0, w, Math.round(h * 0.12));
+      ctx.fillRect(0, Math.round(h * 0.88), w, Math.round(h * 0.12));
+      // Tekstur anti-slip halus deterministik
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      for (let i = 0; i < 160; i++) {
+        const rx = (i * 37) % w;
+        const ry = Math.round(h * 0.14) + ((i * 53) % Math.round(h * 0.72));
+        ctx.fillRect(rx, ry, 2, 2);
+      }
+    });
+    walkwayTex.wrapS = THREE.RepeatWrapping;
+    walkwayTex.wrapT = THREE.ClampToEdgeWrapping;
+    walkwayTex.repeat.set(1, 1);
+
     // Material bersama khusus kapal (R-MAT-01: pelat baja besar pakai paintedPlate bergaris las halus)
     const mats = {
       topsides: paintedPlate(HULL_COLORS[p.hullColor] ?? HULL_COLORS['Biru Navy'], 0.46),
       antifouling: paintedPlate('#842b23', 0.62),
       boottop: paint('#1c1f23', 0.52),
-      deck: paint('#475c52', 0.72),
-      coaming: paintedPlate('#782e27', 0.54),
-      hatchCover: paintedPlate('#6a2923', 0.50),
+      deck: paintedPlate('#7e3b30', 0.62), // 📷 REF-008: dek utama merah bata / oxide red khas kapal curah
+      walkway: new THREE.MeshStandardMaterial({ map: walkwayTex, roughness: 0.78, metalness: 0.04 }),
+      fireRed: paint('#9c2622', 0.54), // 📷 REF-008: merah pemadam industri marinir (natural, tidak menyilaukan)
+      safetyYellow: paint('#e5c227', 0.48), // 📷 REF-008: marka kuning garis tengah & titik sudut tutup palka
+      coaming: paintedPlate('#742d26', 0.54),
+      hatchCover: paintedPlate('#7a322a', 0.52),
       holdInterior: paint('#565d66', 0.78),
       holdFloor: paint('#3e454d', 0.84),
       holdSlope: paint('#494f57', 0.80),
@@ -468,7 +524,7 @@ export default {
     R.add(shipBody);
 
     // 1. Lambung, dek berlubang palka, forecastle, kemudi/baling-baling, tambat, marka
-    const hull = buildHullAssembly(spec, holds, mats);
+    const hull = buildHullAssembly(spec, holds, mats, { lifeboatType: p.lifeboatType });
     shipBody.add(hull.group);
 
     // 2. Palka coaming, rel/tutup palka bergerak, dan volume curah oktagonal (R-BULK-01)
@@ -480,9 +536,20 @@ export default {
     const sup = buildSuperstructure(spec, p.lifeboatType, mats);
     shipBody.add(sup.group);
 
-    // 4. Crane dek 30t (hanya pada Supramax & Handysize)
-    const cranes = buildDeckCranes(spec, craneXs, mats);
+    // 4. Crane dek 30t mandiri (hanya pada Supramax & Handysize, opsi Grab / Hook + pagar anti-benturan & logika angkut biji!)
+    const useGrab = (p.craneAttachment ?? 'grab') !== 'hook';
+    const holdOpenState = new Map(holds.map((h) => [h.index, 0.4]));
+    const holdCargoState = new Map(holds.map((h) => [h.index, showCargo ? 0.85 : 0]));
+    const cranes = buildDeckCranes(spec, craneXs, mats, {
+      attachment: useGrab ? 'grab' : 'hook',
+      holds,
+      holdCavitySpec: hull.holdCavitySpec,
+      getHoldOpen: (holdIdx) => holdOpenState.get(holdIdx) ?? 0,
+      getHoldCargo: (holdIdx) => holdCargoState.get(holdIdx) ?? 0,
+      showCargo,
+    });
     if (cranes.group.children.length > 0) shipBody.add(cranes.group);
+    a.getGrabDropState = (idx1) => cranes.getGrabDropState(idx1);
 
     // 5. Permukaan air laut opsional di y = 0 dengan lubang kontur lambung (R-WATER-01: 0 air tembus ke palka!)
     if (p.showSea) {
@@ -508,9 +575,11 @@ export default {
       apply: (v) => {
         hatches.applyHatchOpen(v);
         for (const h of holds) {
+          holdOpenState.set(h.index, v);
           const hj = a.joints[`hatchHold${h.index}`];
           if (hj) hj.value = v;
         }
+        cranes.refreshAll();
       },
     });
 
@@ -523,7 +592,11 @@ export default {
         max: 1,
         value: 0.4,
         unit: '',
-        apply: (v) => hatches.applyHoldOpen(h.index, v),
+        apply: (v) => {
+          holdOpenState.set(h.index, v);
+          hatches.applyHoldOpen(h.index, v);
+          cranes.refreshAll();
+        },
       });
     }
 
@@ -543,6 +616,7 @@ export default {
       apply: (v) => {
         hatches.applyCargoLevel(v);
         for (const h of holds) {
+          holdCargoState.set(h.index, v);
           const cj = a.joints[`cargoHold${h.index}`];
           if (cj) cj.value = v;
         }
@@ -560,6 +634,7 @@ export default {
         value: showCargo ? 0.85 : 0,
         unit: '',
         apply: (v) => {
+          holdCargoState.set(h.index, v);
           hatches.applyHoldCargoLevel(h.index, v);
           const cjAll = a.joints.cargoLevel;
           if (cjAll) cjAll.value = hatches.getAverageCargoLevel();
@@ -569,27 +644,151 @@ export default {
     }
 
     if (spec.craneCount > 0) {
+      const defSlew = 75; // menghadap ke sisi dermaga (-Z / Port) saat pose kerja default
+      const defLuff = 52;
+      const defHoist = 9.0;
+      const defGrab = 0.25;
+
+      // Kontrol serempak seluruh crane dek (tetap tersedia untuk operasi cepat & QC)
       a.addJoint('craneSlew', {
-        label: 'Putar crane dek',
+        label: 'Putar semua crane',
         type: 'fn',
         min: -180,
         max: 180,
-        value: -65,
+        value: defSlew,
         unit: '°',
         pivots: cranes.pivotsSlew,
-        apply: (deg) => cranes.applySlew(deg),
+        apply: (deg) => {
+          cranes.applySlew(deg);
+          for (let c = 1; c <= cranes.count; c++) {
+            const j = a.joints[`crane${c}Slew`];
+            if (j) j.value = deg;
+          }
+        },
       });
 
       a.addJoint('craneLuff', {
-        label: 'Sudut lengan crane',
+        label: 'Sudut semua lengan',
         type: 'fn',
-        min: 15,
+        min: 0,
         max: 75,
-        value: 48,
+        value: defLuff,
         unit: '°',
         pivots: cranes.pivotsLuff,
-        apply: (deg) => cranes.applyLuff(deg),
+        apply: (deg) => {
+          cranes.applyLuff(deg);
+          for (let c = 1; c <= cranes.count; c++) {
+            const j = a.joints[`crane${c}Luff`];
+            if (j) j.value = deg;
+          }
+        },
       });
+
+      a.addJoint('craneHoist', {
+        label: 'Kabel hoist semua crane',
+        type: 'fn',
+        min: 1.8,
+        max: 54,
+        value: defHoist,
+        unit: 'm',
+        apply: (m) => {
+          cranes.applyHoist(m);
+          for (let c = 1; c <= cranes.count; c++) {
+            const j = a.joints[`crane${c}Hoist`];
+            if (j) j.value = m;
+          }
+        },
+      });
+
+      if (useGrab) {
+        a.addJoint('craneGrabOpen', {
+          label: 'Buka semua capit grab',
+          type: 'fn',
+          min: 0,
+          max: 1,
+          value: defGrab,
+          unit: '',
+          apply: (u) => {
+            cranes.applyGrab(u);
+            for (let c = 1; c <= cranes.count; c++) {
+              const j = a.joints[`crane${c}Grab`];
+              if (j) j.value = u;
+            }
+          },
+        });
+        a.addJoint('craneGrabPayload', {
+          label: 'Isi biji semua capit grab',
+          type: 'fn',
+          min: 0,
+          max: 1,
+          value: showCargo ? 0.85 : 0,
+          unit: '',
+          apply: (u) => {
+            cranes.applyPayload(u);
+            for (let c = 1; c <= cranes.count; c++) {
+              const j = a.joints[`crane${c}Payload`];
+              if (j) j.value = u;
+            }
+          },
+        });
+      }
+
+      // Kontrol per crane mandiri dalam sub-folder lipat (Crane #1 .. Crane #4)!
+      for (let c = 1; c <= cranes.count; c++) {
+        const grp = `Crane #${c}`;
+        a.addJoint(`crane${c}Slew`, {
+          label: 'Putar (Slew)',
+          group: grp,
+          type: 'fn',
+          min: -180,
+          max: 180,
+          value: defSlew,
+          unit: '°',
+          apply: (deg) => cranes.applyCranePose(c, { slew: deg }),
+        });
+        a.addJoint(`crane${c}Luff`, {
+          label: 'Sudut lengan (Luff)',
+          group: grp,
+          type: 'fn',
+          min: 0,
+          max: 75,
+          value: defLuff,
+          unit: '°',
+          apply: (deg) => cranes.applyCranePose(c, { luff: deg }),
+        });
+        a.addJoint(`crane${c}Hoist`, {
+          label: 'Kabel hoist',
+          group: grp,
+          type: 'fn',
+          min: 1.8,
+          max: 54,
+          value: defHoist,
+          unit: 'm',
+          apply: (m) => cranes.applyCranePose(c, { hoist: m }),
+        });
+        if (useGrab) {
+          a.addJoint(`crane${c}Grab`, {
+            label: 'Buka capit grab',
+            group: grp,
+            type: 'fn',
+            min: 0,
+            max: 1,
+            value: defGrab,
+            unit: '',
+            apply: (u) => cranes.applyCranePose(c, { grab: u }),
+          });
+          a.addJoint(`crane${c}Payload`, {
+            label: 'Isi biji capit',
+            group: grp,
+            type: 'fn',
+            min: 0,
+            max: 1,
+            value: showCargo ? 0.85 : 0,
+            unit: '',
+            apply: (u) => cranes.applyCranePose(c, { payload: u }),
+          });
+        }
+      }
     }
 
     a.addJoint('rudderAngle', {
@@ -617,9 +816,15 @@ export default {
     for (const [name, c] of Object.entries(hull.mooringSockets)) {
       a.addSocket(name, shipBody, c.x, c.y, c.z, { type: 'mooring_line' });
     }
+    if (spec.craneCount > 0 && useGrab) {
+      for (let c = 1; c <= cranes.count; c++) {
+        const grabObj = cranes.group.getObjectByName(`craneGrab_${c}`);
+        if (grabObj) a.addSocket(`crane_${c}_drop`, grabObj, 0, -2.75, 0, { type: 'grain_drop' });
+      }
+    }
 
     // --- Siklus Demo (t = 0..1): buka palka bergantian → bongkar bertahap (sebagian sampai 0 kosong) → tutup palka → pulih ---
-    a.demoDuration = 14;
+    a.demoDuration = 18;
     a.demo = (t) => {
       const nHolds = holds.length;
       let sumOpen = 0;
@@ -649,10 +854,179 @@ export default {
       updateDraftFromCargo();
 
       if (spec.craneCount > 0) {
-        const craneActive = hold(t, 0.12, 0.24, 0.60, 0.72);
-        a.set('craneLuff', THREE.MathUtils.lerp(24, 56, craneActive));
-        const swing = craneActive > 0.5 ? Math.sin(((t - 0.24) / 0.36) * Math.PI * 4) * 52 - 55 : 0;
-        a.set('craneSlew', swing * craneActive);
+        // Fungsi interpolasi mulus C1 (sstep) & versi lembut (gsstep, puncak kecepatan 1,18× agar gerak jauh tetap anggun tanpa lonjakan!)
+        const sstep = (e0, e1, x) => {
+          const u = THREE.MathUtils.clamp((x - e0) / Math.max(1e-5, e1 - e0), 0, 1);
+          return u * u * (3 - 2 * u);
+        };
+        const gsstep = (e0, e1, x) => {
+          const u = THREE.MathUtils.clamp((x - e0) / Math.max(1e-5, e1 - e0), 0, 1);
+          return THREE.MathUtils.lerp(u, u * u * (3 - 2 * u), 0.35);
+        };
+        const hingeX = 2.68;
+        let sumSlew = 0, sumLuff = 0, sumHoist = 0, sumGrab = 0, sumPayload = 0;
+
+        for (let ci = 0; ci < cranes.count; ci++) {
+          const meta = cranes.cranesMeta[ci];
+          const cNum = meta.idx;
+          const hTarget = holds[ci]; // tiap crane #1..#4 melayani palka di depannya (#1..#4)
+          const hasHoldGrain = showCargo && (holdCargoState.get(hTarget.index) ?? 0) > 0.02;
+          const dxHold = Math.max(8.0, hTarget.x - meta.cx);
+          const luffHold = THREE.MathUtils.clamp(
+            (Math.acos(THREE.MathUtils.clamp((dxHold - hingeX - 0.33) / (meta.boomLen + 0.62), 0.15, 0.92)) * 180) / Math.PI,
+            45,
+            70
+          );
+          const luffQuay = 48; // outreach ke sisi dermaga (-Z / Port)
+          const slewQuay = 88; // +88° memutar +X ke -Z (dermaga!)
+          const slewStow = meta.slewStowedDeg;
+          const luffStow = meta.luffStowedDeg; // 0° horizontal di sadel crutch!
+          const luffLiftClear = 20; // angkat tegak +3 m keluar dari sadel U sebelum berputar (0 tabrak crutch!)
+          const hoistStow = 2.2;
+          const hoistCarry = spec.depth > 17 ? 18.0 : 15.0; // tetap +13 m di atas dek & bebas tutup palka lipat!
+          // Mengeruk sampai dasar palka (tank top: ~47,8 m Supramax, ~41,8 m Handysize; otomatis ditahan clearance guard 8 cm di atas lantai baja!)
+          const hoistHold = spec.depth > 17 ? 47.8 : 41.8;
+          const hoistQuay = 19.5; // turun di atas hopper dermaga
+
+          // Pergeseran fase alami antar-crane agar 4 crane bekerja hidup (staggered),
+          // dengan urutan 2 tahap anti-tabrak crutch: ANGKAT dulu baru PUTAR saat keluar parkir, PUTAR dulu baru TURUN saat kembali parkir!
+          const shift = ci * 0.008;
+          const tUnstow0 = 0.01 + shift;
+          const tUnstow1 = 0.22 + shift;
+          const tWork0 = tUnstow1;
+          const tWork1 = 0.76 + shift * 0.4;
+          const tStow0 = tWork1;
+          const tStow1 = 0.97 + shift * 0.4;
+
+          let slew = slewStow;
+          let luff = luffStow;
+          let hoist = hoistStow;
+          let grab = 0;
+          let payload = 0;
+
+          if (t < tUnstow0 || t >= tStow1) {
+            // Duduk rapi horizontal (0°) di sadel boom crutch (posisi berlayar, capit tinggi & kosong!)
+            slew = slewStow;
+            luff = luffStow;
+            hoist = hoistStow;
+            grab = 0;
+            payload = 0;
+          } else if (t < tUnstow1) {
+            // 2 tahap anti-tabrak sandaran: 0..22% angkat luff keluar dari sadel U (slew DIAM), 22..100% putar ke palka sambil naik ke luffHold!
+            const u = THREE.MathUtils.clamp((t - tUnstow0) / Math.max(0.05, tUnstow1 - tUnstow0), 0, 1);
+            if (u < 0.22) {
+              const k = gsstep(0.0, 0.22, u);
+              slew = slewStow;
+              luff = THREE.MathUtils.lerp(luffStow, luffLiftClear, k);
+              hoist = THREE.MathUtils.lerp(hoistStow, hoistStow + 2.5, k);
+            } else {
+              const k = gsstep(0.22, 1.0, u);
+              slew = THREE.MathUtils.lerp(slewStow, 0, k);
+              luff = THREE.MathUtils.lerp(luffLiftClear, luffHold, k);
+              hoist = THREE.MathUtils.lerp(hoistStow + 2.5, hoistCarry, k);
+            }
+            grab = THREE.MathUtils.lerp(0, 0.85, sstep(0.45, 1.0, u));
+            payload = 0;
+          } else if (t < tWork1) {
+            // 1 siklus bongkar penuh: turun sampai dasar palka → tutup grab & sendok biji → angkat penuh → ayun dermaga → buka & tumpah biji → angkat kosong → kembali!
+            const u = THREE.MathUtils.clamp((t - tWork0) / Math.max(0.05, tWork1 - tWork0), 0, 1);
+
+            if (u < 0.24) {
+              // Turun mulus sampai dasar palka terbuka (grab terbuka, masih kosong)
+              const k = gsstep(0.00, 0.24, u);
+              slew = 0;
+              luff = luffHold;
+              hoist = THREE.MathUtils.lerp(hoistCarry, hoistHold, k);
+              grab = 0.85;
+              payload = 0;
+            } else if (u < 0.31) {
+              // Tutup grab menggenggam & menyendok biji curah dari dasar palka!
+              const k = sstep(0.24, 0.31, u);
+              slew = 0;
+              luff = luffHold;
+              hoist = hoistHold;
+              grab = THREE.MathUtils.lerp(0.85, 0.0, k);
+              payload = hasHoldGrain ? k : 0;
+            } else if (u < 0.55) {
+              // Angkat muatan biji penuh dari dasar palka sampai tinggi bersih di atas coaming & panel lipat
+              const k = gsstep(0.31, 0.55, u);
+              slew = 0;
+              luff = luffHold;
+              hoist = THREE.MathUtils.lerp(hoistHold, hoistCarry, k);
+              grab = 0.0;
+              payload = hasHoldGrain ? 1.0 : 0;
+            } else if (u < 0.72) {
+              // Putar anggun ke sisi dermaga (-Z) membawa biji curah di dalam capit tertutup (tinggi di atas seluruh crutch!)
+              const k = gsstep(0.55, 0.72, u);
+              slew = THREE.MathUtils.lerp(0, slewQuay, k);
+              luff = THREE.MathUtils.lerp(luffHold, luffQuay, k);
+              hoist = THREE.MathUtils.lerp(hoistCarry, hoistCarry + 1.0, k);
+              grab = 0.0;
+              payload = hasHoldGrain ? 1.0 : 0;
+            } else if (u < 0.80) {
+              // Turun di atas hopper dermaga, buka grab & tumpahkan aliran biji curah!
+              const k = sstep(0.72, 0.80, u);
+              const dumpU = sstep(0.73, 0.79, u);
+              slew = slewQuay;
+              luff = luffQuay;
+              hoist = THREE.MathUtils.lerp(hoistCarry + 1.0, hoistQuay, k);
+              grab = THREE.MathUtils.lerp(0.0, 0.95, dumpU);
+              payload = hasHoldGrain ? (1.0 - dumpU) : 0;
+            } else if (u < 0.86) {
+              // Angkat hoist kosong aman sebelum putar balik
+              const k = sstep(0.80, 0.86, u);
+              slew = slewQuay;
+              luff = luffQuay;
+              hoist = THREE.MathUtils.lerp(hoistQuay, hoistCarry, k);
+              grab = THREE.MathUtils.lerp(0.95, 0.85, k);
+              payload = 0;
+            } else {
+              // Putar balik mulus kosong ke atas palka
+              const k = gsstep(0.86, 1.00, u);
+              slew = THREE.MathUtils.lerp(slewQuay, 0, k);
+              luff = THREE.MathUtils.lerp(luffQuay, luffHold, k);
+              hoist = hoistCarry;
+              grab = 0.85;
+              payload = 0;
+            }
+          } else {
+            // 2 tahap anti-tabrak sandaran: 0..78% putar dulu ke atas crutch pada sudut luff tinggi (≥20°), 78..100% turunkan lurus ke sadel U (slew DIAM)!
+            const u = THREE.MathUtils.clamp((t - tStow0) / Math.max(0.05, tStow1 - tStow0), 0, 1);
+            if (u < 0.78) {
+              const k = gsstep(0.0, 0.78, u);
+              slew = THREE.MathUtils.lerp(0, slewStow, k);
+              luff = THREE.MathUtils.lerp(luffHold, luffLiftClear, k);
+              hoist = THREE.MathUtils.lerp(hoistCarry, hoistStow + 2.5, k);
+              grab = THREE.MathUtils.lerp(0.85, 0, k);
+            } else {
+              const k = gsstep(0.78, 1.0, u);
+              slew = slewStow;
+              luff = THREE.MathUtils.lerp(luffLiftClear, luffStow, k);
+              hoist = THREE.MathUtils.lerp(hoistStow + 2.5, hoistStow, k);
+              grab = 0;
+            }
+            payload = 0;
+          }
+
+          a.set(`crane${cNum}Slew`, slew);
+          a.set(`crane${cNum}Luff`, luff);
+          a.set(`crane${cNum}Hoist`, hoist);
+          if (useGrab) {
+            a.set(`crane${cNum}Grab`, grab);
+            a.set(`crane${cNum}Payload`, payload);
+          }
+          sumSlew += slew;
+          sumLuff += luff;
+          sumHoist += hoist;
+          sumGrab += grab;
+          sumPayload += payload;
+        }
+
+        if (a.joints.craneSlew) a.joints.craneSlew.value = sumSlew / cranes.count;
+        if (a.joints.craneLuff) a.joints.craneLuff.value = sumLuff / cranes.count;
+        if (a.joints.craneHoist) a.joints.craneHoist.value = sumHoist / cranes.count;
+        if (a.joints.craneGrabOpen) a.joints.craneGrabOpen.value = sumGrab / cranes.count;
+        if (a.joints.craneGrabPayload) a.joints.craneGrabPayload.value = sumPayload / cranes.count;
       }
       a.set('rudderAngle', Math.sin(t * Math.PI * 2) * 18);
     };

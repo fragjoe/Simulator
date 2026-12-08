@@ -27,7 +27,7 @@ const SIZES = {
 const W = 2.438; // 📐 ISO 668
 
 // Dinding bergelombang (corrugated). Profil trapesium di bidang datar, lalu ditarik setinggi h.
-// ❓ asumsi: tanpa bevel (pengecualian pelat tipis masih menunggu keputusan standar bevel).
+// 📐 R-BEVEL-01: pengecualian resmi pelat tipis/corrugated tanpa bevel agar tepi baja tipis tetap akurat.
 function corrugated(len, h, mat, { pitch = 0.278, depth = 0.036, thick = 0.004 } = {}) {
   const n = Math.max(1, Math.round(len / pitch));
   const p = len / n;
@@ -143,8 +143,12 @@ export default {
       R.add(nm('topSideRail', at(rbox(L - 2 * post, topRail, 0.08, frame), 0, H - topRail / 2, sz * (W / 2 - 0.04))));
     }
     for (const sx of [-1, 1]) {
-      R.add(nm('bottomSill', at(rbox(0.14, 0.2, W - 2 * post, frame), sx * (L / 2 - 0.07), 0.1, 0)));
-      R.add(nm('topHeader', at(rbox(0.14, 0.22, W - 2 * post, frame), sx * (L / 2 - 0.07), H - 0.11, 0)));
+      // Di ujung pintu (+X), ambang bawah & balok atas mundur 6 cm membentuk ceruk rangka (📐 ISO 1496-1)
+      // agar daun pintu, cam keeper, dan batang pengunci terlindungi dalam panjang L.
+      const endDepth = sx > 0 ? 0.10 : 0.14;
+      const endX = sx > 0 ? L / 2 - 0.06 - endDepth / 2 : -L / 2 + endDepth / 2;
+      R.add(nm('bottomSill', at(rbox(endDepth, 0.2, W - 2 * post, frame), endX, 0.1, 0)));
+      R.add(nm('topHeader', at(rbox(endDepth, 0.22, W - 2 * post, frame), endX, H - 0.11, 0)));
     }
 
     // Corner casting (8 titik) + lubang oval gelap
@@ -210,18 +214,19 @@ export default {
     a.addJoint('lockBars', {
       label: 'Kunci pintu',
       type: 'fn', min: 0, max: 90, unit: '°',
-      apply: (v) => bars.forEach(({ bar, side }) => (bar.rotation.y = side * v * (Math.PI / 180))),
-      pivots: bars.map(({ bar, side }) => ({ obj: bar, axis: 'y', sign: side })),
+      // Arah putar berlawanan tanda `side` agar pegangan & cam mengayun ke +X keluar menjauhi panel (§17)
+      apply: (v) => bars.forEach(({ bar, side }) => (bar.rotation.y = -side * v * (Math.PI / 180))),
+      pivots: bars.map(({ bar, side }) => ({ obj: bar, axis: 'y', sign: -side })),
     });
     a.addJoint('rightDoor', {
       label: 'Pintu kanan',
-      type: 'fn', min: 0, max: 265, unit: '°',
+      type: 'fn', min: 0, max: 270, unit: '°',
       apply: (v) => (doorR.rotation.y = v * (Math.PI / 180)),
       pivots: [{ obj: doorR, axis: 'y', sign: 1 }],
     });
     a.addJoint('leftDoor', {
       label: 'Pintu kiri',
-      type: 'fn', min: 0, max: 265, unit: '°',
+      type: 'fn', min: 0, max: 270, unit: '°',
       apply: (v) => (doorL.rotation.y = -v * (Math.PI / 180)),
       pivots: [{ obj: doorL, axis: 'y', sign: -1 }],
     });
@@ -238,10 +243,13 @@ export default {
 
     a.demoDuration = 9;
     a.demo = (t) => {
-      const unlock = hold(t, 0.02, 0.1, 0.86, 0.95);
-      a.set('lockBars', 90 * unlock);
-      a.set('rightDoor', 250 * hold(t, 0.1, 0.38, 0.6, 0.85));
-      a.set('leftDoor', 250 * hold(t, 0.14, 0.42, 0.58, 0.83));
+      // Urutan realistis: buka kunci (0°→90°) → pintu mulai terbuka lepas camKeeper → pegangan dilipat sejajar
+      // saat pintu melipat 270° ke dinding samping → saat menutup pegangan buka lagi sebelum mengunci.
+      const unlockOpen = hold(t, 0.02, 0.09, 0.16, 0.24);
+      const unlockClose = hold(t, 0.74, 0.81, 0.88, 0.96);
+      a.set('lockBars', 90 * Math.max(unlockOpen, unlockClose));
+      a.set('rightDoor', 270 * hold(t, 0.10, 0.38, 0.60, 0.85));
+      a.set('leftDoor', 270 * hold(t, 0.14, 0.42, 0.58, 0.83));
     };
 
     a.info = { length: L, width: W, height: H };

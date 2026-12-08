@@ -32,8 +32,8 @@
 
 | Jenis | Tipe / Kelas | Tutup Palka (*Hatch Cover*) [👤] | Ukuran & Kapasitas Acuan (`📐`) |
 |---|---|---|---|
-| **Tongkang (*Barge*)** | Tongkang sungai/pesisir | Penutup ponton / terpal geser [❓] | LOA `60–90 m`, lebar `10,7–16,5 m`, sarat `2,7–3,6 m`, *gearless* |
-| **Tongkang (*Barge*)** | Tongkang laut (*Seagoing*) | Penutup ponton baja [❓] | LOA `76–122 m`, lebar `22–30+ m`, sarat `4,5–6+ m`, *gearless* |
+| **Tongkang (*Barge*)** | Tongkang sungai/pesisir *(populer `270–300 ft`)* | Penutup ponton / terpal geser [❓] | LOA `60–90 m` (`270 ft` `±5k–6k t`, `300 ft` `±7,5k–8k t` [📷 `REF-012`]), lebar `10,7–16,5 m`, sarat `2,7–3,6 m`, *gearless* + *tugboat* (`BHP` & `Bollard Pull`) |
+| **Tongkang (*Barge*)** | Tongkang laut (*Seagoing*, populer `330 ft`) | Penutup ponton baja [❓] | LOA `76–122 m` (`330 ft` `±10k–12k t` [📷 `REF-012`]), lebar `22–30+ m`, sarat `4,5–6+ m`, *gearless* + *tugboat* |
 | **Kapal Curah (*Bulk Carrier*)** | *Handysize* | Lipat depan-belakang (*folding*) [👤] | `10k–40k DWT`, LOA `130–180 m`, lebar `22–28 m`, sarat `8–11 m`, umumnya *geared* |
 | **Kapal Curah (*Bulk Carrier*)** | *Supramax / Ultramax* | Lipat depan-belakang (*folding*) [👤] | `50k–65k DWT`, LOA `190–200 m`, lebar `32–34 m`, sarat `12–13 m`, 4 crane (`30–40 t`) |
 | **Kapal Curah (*Bulk Carrier*)** | *Panamax / Kamsarmax* | Geser kiri-kanan (*side-rolling*) [👤] | `65k–90k DWT`, LOA `225–229 m`, lebar maks `32,32 m`, sarat `12–14,5 m`, *gearless* |

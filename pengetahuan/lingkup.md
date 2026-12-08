@@ -45,3 +45,7 @@
 | **Silo** | Tabung penyimpan raksasa (baja bergelombang atau beton) dengan pengatur suhu dan sirkulasi udara. |
 | ***Angle of repose*** | Sudut kemiringan alami tumpukan biji saat dituang (tidak bisa menumpuk terlalu curam). |
 | ***Draft* (sarat kapal)** | Kedalaman bagian kapal yang terendam air (berubah antara saat muatan penuh dan kosong). |
+| ***DWT* (*Deadweight Tonnage*)** | Total bobot maksimum yang bisa dibawa kapal (muatan, bahan bakar, air tawar, awak, dan perbekalan); menjadi patokan kelas ukuran kapal curah. |
+| ***Geared*** | Kapal curah yang memiliki crane sendiri di atas dek sehingga bisa bongkar muat mandiri tanpa alat dermaga. |
+| ***Gearless*** | Kapal curah tanpa crane di dek; bongkar muatnya sepenuhnya mengandalkan alat di dermaga. |
+| ***Self-unloader*** | Kapal curah dengan sistem *conveyor* dan lengan penuang sendiri untuk membongkar muatan ke darat tanpa crane atau *grab*. |

@@ -422,10 +422,86 @@ function buildFairedForecastleWall(spec, uList, mat) {
   }
 
   const mesh = buildIndexedBand(fcGrid, nStbd, nPort, 0, uFc.length - 1, 0, vFracs.length - 1, mat, 'forecastleHull');
+
+  // Kulit dalam (inner skin) + bibir penutup atas (top coping) agar forecastleHull 100% padat dan TIDAK tembus pandang dari sisi dalam!
+  const wallThick = 0.16;
+  const inPos = [];
+  const inIdx = [];
+  const uLen = uFc.length;
+  const vLen = vFracs.length;
+  const fcInGrid = fcGrid.map((row, i) =>
+    row.map((pt) => ({
+      x: pt.x - (i === uLen - 1 ? wallThick : 0),
+      y: pt.y,
+      zHalf: Math.max(0, pt.zHalf - wallThick),
+    }))
+  );
+  // Sisi dalam Starboard (normal menghadap -Z ke dalam dek)
+  const stbdInOff = 0;
+  for (let i = 0; i < uLen; i++) {
+    for (let j = 0; j < vLen; j++) {
+      const p = fcInGrid[i][j];
+      inPos.push(p.x, p.y, +p.zHalf);
+    }
+  }
+  for (let i = 0; i < uLen - 1; i++) {
+    for (let j = 0; j < vLen - 1; j++) {
+      const a = stbdInOff + i * vLen + j;
+      const b = stbdInOff + (i + 1) * vLen + j;
+      const c = stbdInOff + (i + 1) * vLen + (j + 1);
+      const d = stbdInOff + i * vLen + (j + 1);
+      inIdx.push(a, c, b, a, d, c);
+    }
+  }
+  // Sisi dalam Port (normal menghadap +Z ke dalam dek)
+  const portInOff = inPos.length / 3;
+  for (let i = 0; i < uLen; i++) {
+    for (let j = 0; j < vLen; j++) {
+      const p = fcInGrid[i][j];
+      inPos.push(p.x, p.y, -p.zHalf);
+    }
+  }
+  for (let i = 0; i < uLen - 1; i++) {
+    for (let j = 0; j < vLen - 1; j++) {
+      const a = portInOff + i * vLen + j;
+      const b = portInOff + (i + 1) * vLen + j;
+      const c = portInOff + (i + 1) * vLen + (j + 1);
+      const d = portInOff + i * vLen + (j + 1);
+      inIdx.push(a, b, c, a, c, d);
+    }
+  }
+  // Bibir penutup atas antara kulit luar & kulit dalam di sepanjang puncak & lengkung sheer break
+  for (const s of [1, -1]) {
+    const capOff = inPos.length / 3;
+    for (let i = 0; i < uLen; i++) {
+      const po = fcGrid[i][vLen - 1];
+      const pi = fcInGrid[i][vLen - 1];
+      inPos.push(po.x, po.y, s * po.zHalf);
+      inPos.push(pi.x, pi.y, s * pi.zHalf);
+    }
+    for (let i = 0; i < uLen - 1; i++) {
+      const o0 = capOff + i * 2;
+      const i0 = o0 + 1;
+      const o1 = capOff + (i + 1) * 2;
+      const i1 = o1 + 1;
+      if (s > 0) inIdx.push(o0, i0, i1, o0, i1, o1);
+      else inIdx.push(o0, i1, i0, o0, o1, i1);
+    }
+  }
+  const inGeo = new THREE.BufferGeometry();
+  inGeo.setAttribute('position', new THREE.Float32BufferAttribute(inPos, 3));
+  inGeo.setIndex(inIdx);
+  inGeo.computeVertexNormals();
+  applyBoxUV(inGeo, 7.5);
+  const innerMesh = new THREE.Mesh(inGeo, mat);
+  innerMesh.castShadow = true;
+  innerMesh.receiveShadow = true;
+  nm('forecastleHull', innerMesh);
+
   const fcTopOutline = uFc
     .filter((u) => u >= uFcFull - 1e-4)
     .map((u) => hullPoint(spec, u, forecastleTopV(spec)));
-  return { mesh, fcTopOutline, uFcFull, uDropStart };
+  return { mesh, innerMesh, fcTopOutline, uFcFull, uDropStart };
 }
 
 function buildLoftedHull(spec, mats) {
@@ -469,12 +545,13 @@ function buildLoftedHull(spec, mats) {
     uList,
     deckOutline: uList.map((u) => hullPoint(spec, u, 1.0)),
     fcTopOutline: fcWall.fcTopOutline,
+    fcInnerMesh: fcWall.innerMesh,
     uFcDropStart: fcWall.uDropStart,
   };
 }
 
 // Dek utama dengan lubang palka nyata + dinding ruang palka bergelombang + rak pipa dek + ventilasi/booby hatch.
-function buildMainDeckAndHolds(spec, holds, deckOutline, mats) {
+function buildMainDeckAndHolds(spec, holds, deckOutline, mats, { lifeboatType = 'freefall' } = {}) {
   const g = new THREE.Group();
   g.name = 'mainDeckGroup';
   const { loa, depth, forecastleStartX } = spec;
@@ -496,9 +573,19 @@ function buildMainDeckAndHolds(spec, holds, deckOutline, mats) {
   deckPts.push({ x: maxDeckX, zHalf: Math.max(0.2, zEndSafe) });
 
   const shape = new THREE.Shape();
-  shape.moveTo(deckPts[0].x + 0.10, -deckPts[0].zHalf);
-  for (let i = 1; i < deckPts.length; i++) shape.lineTo(deckPts[i].x, -deckPts[i].zHalf);
-  for (let i = deckPts.length - 1; i >= 0; i--) shape.lineTo(deckPts[i].x, +deckPts[i].zHalf);
+  // Ujung belakang (transom): ambil posisi x sisi bawah transom (vBotDeck) + inset 0,16 m agar 0% menyembul keluar di buritan!
+  const aftSafeX = hullPoint(spec, 0, vBotDeck).x + 0.16;
+  const aftSafeZ = Math.min(deckPts[0].zHalf, hullPoint(spec, 0, vBotDeck).zHalf - 0.12);
+  shape.moveTo(aftSafeX, -aftSafeZ);
+  for (let i = 1; i < deckPts.length; i++) {
+    if (deckPts[i].x <= aftSafeX + 0.05) continue;
+    shape.lineTo(deckPts[i].x, -deckPts[i].zHalf);
+  }
+  for (let i = deckPts.length - 1; i >= 1; i--) {
+    if (deckPts[i].x <= aftSafeX + 0.05) continue;
+    shape.lineTo(deckPts[i].x, +deckPts[i].zHalf);
+  }
+  shape.lineTo(aftSafeX, +aftSafeZ);
   shape.closePath();
 
   // Lubangi dek untuk setiap palka
@@ -533,78 +620,285 @@ function buildMainDeckAndHolds(spec, holds, deckOutline, mats) {
   deckMesh.receiveShadow = true;
   g.add(nm('mainDeck', deckMesh));
 
-  // Tepi pengaman dek (bulwark / gunwale) sepanjang sisi kiri-kanan dari buritan sampai pangkal transisi melandai forecastle
-  const gunwaleH = 0.92;
-  const gunwaleT = 0.22;
+  // Pagar pengaman samping dek utama (deck railing 3 tingkat + tiang stanchion tegas 9 cm + toe-board rendah, sewarna lambung atas 📷 MV MEDI SYDNEY!)
+  // Semua komponen bermaterial mats.topsides di-merge ke mainDeckGroup (0 draw call tambahan!).
+  const toeH = 0.20;
+  const railH = 1.08;
+  const pushDeckPost = (px, pz) => {
+    g.add(nm('deckRailPost', at(new THREE.Mesh(new THREE.BoxGeometry(0.09, railH, 0.09), mats.topsides), px, depth + railH * 0.5, pz)));
+    g.add(nm('deckRailPost', at(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.16), mats.topsides), px, depth + 0.03, pz)));
+  };
+
   for (const side of [-1, 1]) {
     const pts = deckOutline.filter((pt) => pt.x <= spec.forecastleStartX - 2.6);
     for (let i = 0; i < pts.length - 1; i++) {
       const p0 = pts[i];
       const p1 = pts[i + 1];
-      const z0 = side * (p0.zHalf - gunwaleT * 0.5);
-      const z1 = side * (p1.zHalf - gunwaleT * 0.5);
+      const z0 = side * (p0.zHalf - 0.12);
+      const z1 = side * (p1.zHalf - 0.12);
       const dx = p1.x - p0.x;
       const dz = z1 - z0;
       const segLen = Math.hypot(dx, dz);
       if (segLen < 0.2) continue;
-      const rail = rbox(segLen + 0.08, gunwaleH, gunwaleT, mats.topsides, { bevel: 0.03, seg: 1 });
-      rail.position.set((p0.x + p1.x) / 2, depth + gunwaleH / 2 - 0.03, (z0 + z1) / 2);
-      rail.rotation.y = -Math.atan2(dz, dx);
-      g.add(nm('deckGunwale', rail));
-      // Bibir atas putih membulat di tepi bulwark (khas kapal curah modern)
-      const cap = rbox(segLen + 0.08, 0.12, gunwaleT + 0.06, mats.white, { bevel: 0.025, seg: 1 });
-      cap.position.set((p0.x + p1.x) / 2, depth + gunwaleH - 0.02, (z0 + z1) / 2);
-      cap.rotation.y = -Math.atan2(dz, dx);
-      g.add(nm('gunwaleCap', cap));
+      // Pelat dasar rendah (toe-board / sheer strake 20 cm) sewarna lambung
+      const toe = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.06, toeH, 0.14), mats.topsides);
+      toe.position.set((p0.x + p1.x) / 2, depth + toeH / 2 - 0.02, (z0 + z1) / 2);
+      toe.rotation.y = -Math.atan2(dz, dx);
+      g.add(nm('deckGunwale', toe));
+
+      // 3 susun pipa pagar horizontal tegas sewarna lambung atas (📷 MV MEDI SYDNEY, 5 segmen hemat tris!)
+      for (const [ry, rad] of [[0.46, 0.032], [0.77, 0.032], [railH, 0.045]]) {
+        g.add(pipeBetween(
+          new THREE.Vector3(p0.x, depth + ry, z0),
+          new THREE.Vector3(p1.x, depth + ry, z1),
+          rad,
+          mats.topsides,
+          'deckGunwale',
+          5
+        ));
+      }
+
+      // Tiang pagar (stanchions) setiap ~2,8 m
+      const nPosts = Math.max(1, Math.round(segLen / 2.8));
+      for (let k = 0; k < nPosts; k++) {
+        const f = k / nPosts;
+        pushDeckPost(THREE.MathUtils.lerp(p0.x, p1.x, f), THREE.MathUtils.lerp(z0, z1, f));
+      }
+      if (i === pts.length - 2) pushDeckPost(p1.x, z1);
     }
   }
 
-  // Jalur pipa hidrolik & pemadam dek ganda (deckPipeLine) + penopang rak pipa (deckPipeSupport, R-MATE-01 & R-COLL-02)!
-  // Ditempatkan di koridor aman antara stiffener coaming & kaki rel trackway Palka #1 (z = holdStd.wid/2 + 1,35 m) → 0 melayang, 0 tembus rel, 0 keluar lambung!
+  // Pagar pipa dek paling belakang melintang sepanjang tepi transom (sewarna lambung atas):
+  // menyisakan celah bukaan resmi ±2,35 m di tengah untuk lintasan luncur sekoci free-fall!
+  const pAft = deckOutline[0];
+  const aftRailX = pAft.x + 0.18;
+  const aftRailHalfZ = Math.max(2.6, pAft.zHalf - 0.14);
+  const addAftRailSeg = (zA, zB) => {
+    const segLen = Math.abs(zB - zA);
+    if (segLen < 0.25) return;
+    const zMid = (zA + zB) * 0.5;
+    g.add(nm('deckGunwale', at(new THREE.Mesh(new THREE.BoxGeometry(0.14, toeH, segLen + 0.04), mats.topsides), aftRailX, depth + toeH / 2 - 0.02, zMid)));
+    for (const [ry, rad] of [[0.46, 0.032], [0.77, 0.032], [railH, 0.045]]) {
+      g.add(pipeBetween(
+        new THREE.Vector3(aftRailX, depth + ry, zA),
+        new THREE.Vector3(aftRailX, depth + ry, zB),
+        rad,
+        mats.topsides,
+        'deckGunwale',
+        5
+      ));
+    }
+    const nPosts = Math.max(2, Math.round(segLen / 2.2) + 1);
+    for (let k = 0; k < nPosts; k++) {
+      pushDeckPost(aftRailX, THREE.MathUtils.lerp(zA, zB, k / (nPosts - 1)));
+    }
+  };
+  if (lifeboatType === 'freefall') {
+    const ffGapHalf = 2.35; // celah luncur sekoci penyelamat free-fall (lebar total 4,70 m!)
+    addAftRailSeg(-aftRailHalfZ, -ffGapHalf);
+    addAftRailSeg(+ffGapHalf, +aftRailHalfZ);
+  } else {
+    addAftRailSeg(-aftRailHalfZ, +aftRailHalfZ);
+  }
+
+  // Jalur pejalan kaki keselamatan hijau bertepi kuning (green safety walkway 📷 REF-008) di KEDUA SISI dek!
+  // Mengikuti kontur tepi dek dengan lembut di haluan, melintas bersih di bawah rel palka & di luar rak pipa (0 z-fighting!).
   const pipeStartX = spec.superMaxX + 0.08;
   const pipeEndX = spec.forecastleStartX + 0.05;
   const pipeLen = pipeEndX - pipeStartX;
   const pipeMidX = (pipeStartX + pipeEndX) * 0.5;
-  const pipeZ = spec.holdStd.wid / 2 + 1.35;
+  const pipeZAbs = spec.holdStd.wid / 2 + 1.35;
 
-  const mainPipe = cyl(0.10, 0.10, pipeLen, M.steel, 8);
-  mainPipe.rotation.z = Math.PI / 2;
-  g.add(nm('deckPipeLine', at(mainPipe, pipeMidX, depth + 0.285, pipeZ - 0.14)));
+  const buildDeckWalkways = () => {
+    const xStart = spec.superMaxX + 0.45;
+    const xEnd = spec.forecastleStartX - 2.65;
+    const nSeg = 26;
+    const wHalf = 0.52;
+    const yWalk = depth + 0.015;
+    const positions = [];
+    const uvs = [];
+    const indices = [];
+    const nominalZ = Math.min(spec.beam / 2 - 2.65, pipeZAbs + 3.05);
 
-  const auxPipe = cyl(0.08, 0.08, pipeLen, M.darkSteel, 8);
-  auxPipe.rotation.z = Math.PI / 2;
-  g.add(nm('deckPipeLine', at(auxPipe, pipeMidX, depth + 0.265, pipeZ + 0.14)));
+    for (const side of [-1, 1]) {
+      const baseV = positions.length / 3;
+      for (let i = 0; i <= nSeg; i++) {
+        const f = i / nSeg;
+        const x = THREE.MathUtils.lerp(xStart, xEnd, f);
+        const u = THREE.MathUtils.clamp((x + loa / 2) / loa, 0.01, 0.99);
+        const zHull = hullPoint(spec, u, 1.0).zHalf;
+        const zSafeOuter = zHull - 1.55;
+        const zC = Math.max(pipeZAbs + 1.02, Math.min(nominalZ, zSafeOuter));
+        const zIn = side * (zC - wHalf);
+        const zOut = side * (zC + wHalf);
+        positions.push(x, yWalk, zIn, x, yWalk, zOut);
+        uvs.push(f * 32, 0, f * 32, 1);
+      }
+      for (let i = 0; i < nSeg; i++) {
+        const a = baseV + i * 2;
+        const b = a + 1;
+        const c = a + 2;
+        const d = a + 3;
+        if (side > 0) {
+          indices.push(a, c, b, b, c, d);
+        } else {
+          indices.push(a, b, c, b, d, c);
+        }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, mats.walkway);
+    m.receiveShadow = true;
+    return nm('deckWalkway', m);
+  };
+  g.add(buildDeckWalkways());
 
-  // Penopang rak pipa (pipe rack saddles) menancap kokoh ke mainDeck setiap ~10 m (0 celah melayang!)
-  const nSaddles = Math.max(10, Math.round(pipeLen / 10.5));
-  for (let k = 0; k < nSaddles; k++) {
-    const sx = pipeStartX + 1.4 + (k / (nSaddles - 1)) * (pipeLen - 2.8);
-    g.add(nm('deckPipeSupport', at(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.19, 0.58), M.darkSteel), sx, depth + 0.095, pipeZ)));
-    g.add(nm('deckPipeSupport', at(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.66), M.darkSteel), sx, depth + 0.20, pipeZ)));
+  // Rak pipa dek lengkap (📷 REF-008): saluran pelindung kabel/pipa rendah + pipa hidrolik gelap + pipa pemadam merah + hidran + penopang!
+  // Ujung belakang berbelok rapi masuk ke dinding depan lantai 1 rumah akomodasi (kamar mesin/panel listrik 📐) di SEMUA kelas kapal,
+  // dan ujung depan menyambung masuk ber-flens ke dinding belakang forecastle (bosun store & windlass 📐) — 0 terputus di dek!
+  const isHandy = loa < 190;
+  const isSupra = loa >= 190 && loa < 215;
+  const t1HalfW = (isHandy ? 16.4 : isSupra ? 19.0 : 19.8) * 0.5;
+  const xAftWall = spec.superMaxX;
+  const xFwdWall = spec.forecastleStartX + 0.12;
+  const xTurnAft = xAftWall + 1.35; // di belakang palka terakhir (berjarak ~4 m dari coaming) & di depan dinding akomodasi
+  const uFcBack = THREE.MathUtils.clamp((xFwdWall + loa / 2) / loa, 0.72, 0.94);
+  const fcWallHalfW = Math.max(2.0, hullPoint(spec, uFcBack, forecastleTopV(spec)).zHalf - 0.14);
+  const xTurnFwd = xFwdWall - 1.05;
+
+  const pipeRunStartX = xTurnAft;
+  const pipeRunEndX = xTurnFwd;
+  const pipeRunLen = pipeRunEndX - pipeRunStartX;
+  const pipeRunMidX = (pipeRunStartX + pipeRunEndX) * 0.5;
+  const nSaddles = Math.max(10, Math.round(pipeRunLen / 10.5));
+
+  // Helper sambungan pipa berbelok siku 90° + flens penetrasi dinding kedap cuaca (0 terputus, 0 melayang!)
+  const connectPipeToBulkhead = (xFrom, xWall, zFrom, zTarget, yPipe, rad, mat, name, supportName = 'deckPipeSupport') => {
+    const wallDir = xWall > xFrom ? 1 : -1;
+    const xPenetrate = xWall + wallDir * 0.06; // tertanam 6 cm ke dinding
+    if (Math.abs(zTarget - zFrom) < 0.08) {
+      g.add(pipeBetween(new THREE.Vector3(xFrom, yPipe, zFrom), new THREE.Vector3(xPenetrate, yPipe, zFrom), rad, mat, name, 8));
+    } else {
+      const p0 = new THREE.Vector3(xFrom, yPipe, zFrom);
+      const p1 = new THREE.Vector3(xFrom, yPipe, zTarget);
+      const p2 = new THREE.Vector3(xPenetrate, yPipe, zTarget);
+      g.add(pipeBetween(p0, p1, rad, mat, name, 8));
+      g.add(pipeBetween(p1, p2, rad, mat, name, 8));
+      // Siku penyambung bulat (elbow) di kedua belokan agar 0 celah di sudut 90°
+      g.add(nm(name, at(new THREE.Mesh(new THREE.SphereGeometry(rad * 1.15, 6, 5), mat), xFrom, yPipe, zFrom)));
+      g.add(nm(name, at(new THREE.Mesh(new THREE.SphereGeometry(rad * 1.15, 6, 5), mat), xFrom, yPipe, zTarget)));
+      // Penopang dek di tengah segmen belok
+      g.add(nm(supportName, at(new THREE.Mesh(new THREE.BoxGeometry(0.14, yPipe - depth, 0.16), M.darkSteel), xFrom, depth + (yPipe - depth) * 0.5, (zFrom + zTarget) * 0.5)));
+    }
+    // Flens penetrasi dinding (bulkhead penetration collar) menempel rapat di permukaan dinding
+    const flg = cyl(rad * 1.9, rad * 1.9, 0.10, M.darkSteel, 8);
+    flg.rotation.z = Math.PI / 2;
+    g.add(nm(supportName, at(flg, xWall - wallDir * 0.03, yPipe, zTarget)));
+  };
+
+  for (const side of [-1, 1]) {
+    const pz = side * pipeZAbs;
+    const zDuct = pz - side * 0.24;
+    const zAux = pz + side * 0.08;
+    const zFire = pz + side * 0.28;
+
+    // 1. Saluran pelindung pipa/kabel kotak rendah (deckPipeDuct) + belokan masuk ke dinding akomodasi & forecastle
+    g.add(nm('deckPipeDuct', at(new THREE.Mesh(new THREE.BoxGeometry(pipeRunLen, 0.16, 0.42), mats.deck), pipeRunMidX, depth + 0.08, zDuct)));
+    // 2. Pipa hidrolik/udara baja gelap (deckPipeLine)
+    const auxPipe = cyl(0.08, 0.08, pipeRunLen, M.darkSteel, 8);
+    auxPipe.rotation.z = Math.PI / 2;
+    g.add(nm('deckPipeLine', at(auxPipe, pipeRunMidX, depth + 0.265, zAux)));
+    // 3. Pipa pemadam kebakaran merah marinir (firePipeLine)
+    const firePipe = cyl(0.095, 0.095, pipeRunLen, mats.fireRed, 8);
+    firePipe.rotation.z = Math.PI / 2;
+    g.add(nm('firePipeLine', at(firePipe, pipeRunMidX, depth + 0.285, zFire)));
+
+    // Sambungan ujung BELAKANG ke dinding depan lantai 1 rumah akomodasi (kamar mesin & panel listrik 📐)
+    const aftMaxZ = t1HalfW - 0.55;
+    const zFireAft = side * Math.min(Math.abs(zFire), aftMaxZ);
+    const zAuxAft = side * Math.min(Math.abs(zAux), aftMaxZ - 0.24);
+    const zDuctAft = side * Math.min(Math.abs(zDuct), aftMaxZ - 0.58);
+    connectPipeToBulkhead(pipeRunStartX, xAftWall, zFire, zFireAft, depth + 0.285, 0.095, mats.fireRed, 'firePipeLine');
+    connectPipeToBulkhead(pipeRunStartX, xAftWall, zAux, zAuxAft, depth + 0.265, 0.08, M.darkSteel, 'deckPipeLine');
+    // Sambungan duct kotak ke dinding akomodasi + bulkhead penetration box
+    if (Math.abs(zDuctAft - zDuct) >= 0.08) {
+      const spanZ = Math.abs(zDuctAft - zDuct) + 0.42;
+      g.add(nm('deckPipeDuct', at(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, spanZ), mats.deck), pipeRunStartX + 0.18, depth + 0.08, (zDuct + zDuctAft) * 0.5)));
+    }
+    const aftDuctLen = Math.abs(pipeRunStartX - (xAftWall - 0.06)) + 0.22;
+    g.add(nm('deckPipeDuct', at(new THREE.Mesh(new THREE.BoxGeometry(aftDuctLen, 0.16, 0.42), mats.deck), (pipeRunStartX + xAftWall) * 0.5, depth + 0.08, zDuctAft)));
+    g.add(nm('deckPipeSupport', at(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.54), M.darkSteel), xAftWall + 0.05, depth + 0.13, zDuctAft)));
+
+    // Sambungan ujung DEPAN ke dinding belakang forecastle (bosun store & windlass 📐)
+    const fwdMaxZ = fcWallHalfW - 0.48;
+    const zFireFwd = side * Math.min(Math.abs(zFire), fwdMaxZ);
+    const zAuxFwd = side * Math.min(Math.abs(zAux), fwdMaxZ - 0.24);
+    const zDuctFwd = side * Math.min(Math.abs(zDuct), fwdMaxZ - 0.58);
+    connectPipeToBulkhead(pipeRunEndX, xFwdWall, zFire, zFireFwd, depth + 0.285, 0.095, mats.fireRed, 'firePipeLine');
+    connectPipeToBulkhead(pipeRunEndX, xFwdWall, zAux, zAuxFwd, depth + 0.265, 0.08, M.darkSteel, 'deckPipeLine');
+    if (Math.abs(zDuctFwd - zDuct) >= 0.08) {
+      const spanZ = Math.abs(zDuctFwd - zDuct) + 0.42;
+      g.add(nm('deckPipeDuct', at(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, spanZ), mats.deck), pipeRunEndX - 0.18, depth + 0.08, (zDuct + zDuctFwd) * 0.5)));
+    }
+    const fwdDuctLen = Math.abs((xFwdWall + 0.06) - pipeRunEndX) + 0.22;
+    g.add(nm('deckPipeDuct', at(new THREE.Mesh(new THREE.BoxGeometry(fwdDuctLen, 0.16, 0.42), mats.deck), (pipeRunEndX + xFwdWall) * 0.5, depth + 0.08, zDuctFwd)));
+    g.add(nm('deckPipeSupport', at(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.54), M.darkSteel), xFwdWall - 0.05, depth + 0.13, zDuctFwd)));
+
+    // 4. Penopang rak pipa (pipe rack saddles) menancap kokoh ke mainDeck setiap ~10 m (0 celah melayang!)
+    for (let k = 0; k < nSaddles; k++) {
+      const sx = pipeRunStartX + 1.4 + (k / (nSaddles - 1)) * (pipeRunLen - 2.8);
+      g.add(nm('deckPipeSupport', at(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.19, 0.56), M.darkSteel), sx, depth + 0.095, pz + side * 0.16)));
+      g.add(nm('deckPipeSupport', at(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.64), M.darkSteel), sx, depth + 0.20, pz + side * 0.16)));
+    }
   }
 
-  // Ventilator jamur (mushroom vents) & booby hatch akses tangga palka di cross-deck (R-FORM-01 & R-DETAIL-01)
+  // Ruang antar-palka (cross-deck 📷 REF-008): ventilator jamur serasi warna dek/coaming, booby hatch akses berpagar putih,
+  // katup hidran merah pemadam, & tangga pelintas pipa (pipe crossover steps)!
   for (let i = 0; i < holds.length - 1; i++) {
     const midX = ((holds[i].x - holds[i].len / 2) + (holds[i + 1].x + holds[i + 1].len / 2)) / 2;
-    const zVent = spec.beam / 2 - 2.3;
+    // Ventilator jamur di ruang cross-deck antar-coaming (persis foto 2 REF-008, bersih dari jalur hijau & pipa!)
+    const zVent = spec.holdStd.wid * 0.34;
     for (const side of [-1, 1]) {
       const zv = side * zVent;
-      // Flens dasar di dek + pipa ventilator + leher kisi gelap + topi jamur kubah lathe + roda pengatur puncak 📐
+      // Flens dasar + pipa ventilator serasi dek merah bata + leher kisi gelap + topi jamur kubah lathe + roda pengatur 📐
       g.add(nm('deckVentStem', at(cyl(0.35, 0.38, 0.08, M.darkSteel, 8), midX, depth + 0.04, zv)));
-      g.add(nm('deckVentStem', at(cyl(0.24, 0.26, 1.12, mats.white, 8), midX, depth + 0.62, zv)));
+      g.add(nm('deckVentStem', at(cyl(0.24, 0.26, 1.12, mats.deck, 8), midX, depth + 0.62, zv)));
       g.add(nm('deckVentStem', at(cyl(0.29, 0.29, 0.20, M.darkSteel, 8), midX, depth + 1.24, zv)));
-      g.add(nm('deckVentCap', at(buildMushroomVentCap(mats.white), midX, depth + 1.28, zv)));
+      g.add(nm('deckVentCap', at(buildMushroomVentCap(mats.deck), midX, depth + 1.28, zv)));
       g.add(nm('deckVentCap', at(cyl(0.035, 0.035, 0.14, M.darkSteel, 6), midX, depth + 1.63, zv)));
       g.add(nm('deckVentCap', at(cyl(0.14, 0.14, 0.035, M.darkSteel, 8), midX, depth + 1.70, zv)));
+
+      // Katup hidran pemadam kebakaran merah di tiap antar-palka (📷 REF-008 foto 1)
+      const hyZ = side * (pipeZAbs + 0.28);
+      g.add(nm('fireHydrant', at(cyl(0.055, 0.06, 0.46, mats.fireRed, 8), midX - 0.55, depth + 0.52, hyZ)));
+      g.add(nm('fireHydrant', at(cyl(0.11, 0.11, 0.03, mats.fireRed, 8), midX - 0.55, depth + 0.76, hyZ)));
+
+      // Tangga pelintas pipa (pipe crossover step 📷 REF-008) melangkahi rak pipa di ruang antar-palka!
+      const coX = midX + 0.55;
+      const coZ = side * (pipeZAbs + 0.02);
+      g.add(nm('pipeCrossover', at(new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.06, 1.06), M.darkSteel), coX, depth + 0.48, coZ)));
+      for (const dz of [-0.54, 0.54]) {
+        g.add(nm('pipeCrossover', at(new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.46, 0.06), M.darkSteel), coX, depth + 0.23, coZ + dz)));
+        g.add(nm('pipeCrossover', at(new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.05, 0.24), M.darkSteel), coX, depth + 0.24, coZ + dz * 1.24)));
+      }
+      // Pegangan pengaman putih kecil di kedua sisi jembatan pelintas pipa
+      for (const ox of [-0.36, 0.36]) {
+        g.add(nm('pipeCrossover', at(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 1.12), mats.white), coX + ox, depth + 1.22, coZ)));
+        for (const dz of [-0.52, 0.52]) {
+          g.add(nm('pipeCrossover', at(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.76, 0.04), mats.white), coX + ox, depth + 0.84, coZ + dz)));
+        }
+      }
     }
-    // Booby hatch (akses tangga palka berlapis: flens dasar + coaming + seal + tutup berengsel + roda kunci + klip) 📐
-    // Pada Panamax (tanpa crane) di tengah (z = 0); pada Supramax/Handysize digeser ke sisi kiri pedestal crane (z = -3,4 m)!
+    // Booby hatch (akses tangga palka berlapis + pagar inspeksi putih 📷 REF-008 foto 2)
     const bhZ = spec.craneCount === 0 ? 0 : -3.4;
     g.add(nm('holdAccessHatch', at(new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.08, 1.28), M.darkSteel), midX, depth + 0.04, bhZ)));
-    g.add(nm('holdAccessHatch', at(rbox(1.12, 0.70, 1.12, mats.white, { bevel: 0.03, seg: 1 }), midX, depth + 0.42, bhZ)));
+    g.add(nm('holdAccessHatch', at(rbox(1.12, 0.70, 1.12, mats.deck, { bevel: 0.03, seg: 1 }), midX, depth + 0.42, bhZ)));
     g.add(nm('holdAccessHatch', at(new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.05, 1.18), M.darkSteel), midX, depth + 0.78, bhZ)));
-    g.add(nm('holdAccessHatch', at(rbox(1.26, 0.13, 1.26, mats.white, { bevel: 0.025, seg: 1 }), midX, depth + 0.87, bhZ)));
-    // 2 engsel silinder di sisi belakang (-X) + roda kunci sentral di puncak tutup + 2 klip pengunci samping
+    g.add(nm('holdAccessHatch', at(rbox(1.26, 0.13, 1.26, mats.deck, { bevel: 0.025, seg: 1 }), midX, depth + 0.87, bhZ)));
     for (const hz of [-0.36, 0.36]) {
       const hg = cyl(0.045, 0.045, 0.18, M.darkSteel, 6);
       hg.rotation.x = Math.PI / 2;
@@ -614,6 +908,11 @@ function buildMainDeckAndHolds(spec, holds, deckOutline, mats) {
     g.add(nm('holdAccessHatch', at(cyl(0.18, 0.18, 0.04, M.darkSteel, 8), midX, depth + 1.05, bhZ)));
     for (const sz of [-0.63, 0.63]) {
       g.add(nm('holdAccessHatch', at(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.07), M.darkSteel), midX + 0.20, depth + 0.80, bhZ + sz)));
+      // Pagar pengaman putih samping booby hatch (📷 REF-008 foto 2)
+      g.add(nm('holdAccessHatch', at(new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.04, 0.04), mats.white), midX, depth + 1.10, bhZ + sz * 1.28)));
+      for (const px of [-0.68, 0.68]) {
+        g.add(nm('holdAccessHatch', at(new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.10, 0.04), mats.white), midX + px, depth + 0.55, bhZ + sz * 1.28)));
+      }
     }
   }
 
@@ -749,6 +1048,9 @@ function buildBowAndForecastle(spec, loft, mats) {
   const fcH = FC_HEIGHT;
   const fcPts = loft.fcTopOutline;
 
+  // 0. Lapisan kulit dalam & bibir penutup atas forecastleHull agar 100% padat dilihat dari sisi dalam dek haluan!
+  if (loft.fcInnerMesh) g.add(loft.fcInnerMesh);
+
   // 1. Dinding belakang forecastle (breakwater melintang) + 2 tangga akses (forecastleStair) berpegangan & pagar belakang!
   const zBackHalf = Math.max(2.0, fcPts[0].zHalf - 0.14);
   const aftWall = rbox(0.28, fcH + 0.10, zBackHalf * 2, mats.topsides, { bevel: 0.03, seg: 1 });
@@ -765,10 +1067,10 @@ function buildBowAndForecastle(spec, loft, mats) {
       str.position.set((stX0 + stX1) * 0.5, depth + fcH * 0.5, stZ + dz);
       str.rotation.z = ang;
       g.add(nm('forecastleStair', str));
-      // Pegangan pipa tangga naik forecastle + tiang pangkal/ujung
-      g.add(pipeBetween(new THREE.Vector3(stX0, depth + 0.96, stZ + dz), new THREE.Vector3(stX1, depth + fcH + 0.96, stZ + dz), 0.025, mats.white, 'forecastleStair', 6));
-      g.add(nm('forecastleStair', at(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.96, 0.05), mats.white), stX0, depth + 0.48, stZ + dz)));
-      g.add(nm('forecastleStair', at(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.96, 0.05), mats.white), stX1, depth + fcH + 0.48, stZ + dz)));
+      // Pegangan pipa tangga naik forecastle + tiang pangkal/ujung (baja serasi haluan, hemat draw call)
+      g.add(pipeBetween(new THREE.Vector3(stX0, depth + 0.96, stZ + dz), new THREE.Vector3(stX1, depth + fcH + 0.96, stZ + dz), 0.025, M.darkSteel, 'forecastleStair', 6));
+      g.add(nm('forecastleStair', at(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.96, 0.05), M.darkSteel), stX0, depth + 0.48, stZ + dz)));
+      g.add(nm('forecastleStair', at(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.96, 0.05), M.darkSteel), stX1, depth + fcH + 0.48, stZ + dz)));
     }
     const nSt = 7;
     for (let k = 1; k < nSt; k++) {
@@ -817,11 +1119,11 @@ function buildBowAndForecastle(spec, loft, mats) {
     const len = Math.abs(zB - zA);
     if (len < 0.2) return;
     const rx = fcStartX + 0.18;
-    g.add(pipeBetween(new THREE.Vector3(rx, fcY + 1.02, zA), new THREE.Vector3(rx, fcY + 1.02, zB), 0.030, mats.white, 'forecastleRearRail', 6));
-    g.add(pipeBetween(new THREE.Vector3(rx, fcY + 0.52, zA), new THREE.Vector3(rx, fcY + 0.52, zB), 0.022, mats.white, 'forecastleRearRail', 6));
+    g.add(pipeBetween(new THREE.Vector3(rx, fcY + 1.02, zA), new THREE.Vector3(rx, fcY + 1.02, zB), 0.030, M.darkSteel, 'forecastleRearRail', 6));
+    g.add(pipeBetween(new THREE.Vector3(rx, fcY + 0.52, zA), new THREE.Vector3(rx, fcY + 0.52, zB), 0.022, M.darkSteel, 'forecastleRearRail', 6));
     const np = Math.max(2, Math.round(len / 2.2) + 1);
     for (let i = 0; i < np; i++) {
-      g.add(nm('forecastleRearRail', at(new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.02, 0.05), mats.white), rx, fcY + 0.51, THREE.MathUtils.lerp(zA, zB, i / (np - 1)))));
+      g.add(nm('forecastleRearRail', at(new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.02, 0.05), M.darkSteel), rx, fcY + 0.51, THREE.MathUtils.lerp(zA, zB, i / (np - 1)))));
     }
   };
   addFcRearRail(-(stairZAbs - 0.42), +(stairZAbs - 0.42));
@@ -829,22 +1131,73 @@ function buildBowAndForecastle(spec, loft, mats) {
     addFcRearRail(side * (stairZAbs + 0.42), side * (zBackHalf - 0.15));
   }
 
-  // 3. Pagar bulwark depan forecastle SEWARNA lambung atas + rusuk pengaku dalam & bingkai lubang tambat (📷 MV MEDI SYDNEY REF-007!)
+  // Helper Panama Chock oval BOLONG NYATA (tanpa pelat penambal coreGeo!) agar tali tambat dapat melintas menembus lubang bulwark (📷 REF-007 & 📐)!
+  const CHOCK_IW = 0.24;
+  const CHOCK_IH = 0.12;
+  const CHOCK_OW = 0.36;
+  const CHOCK_OH = 0.22;
+  const makePanamaChock = () => {
+    const depthCh = 0.28; // sedikit menonjol 3 cm di sisi luar & dalam bulwark 22 cm
+    const outer = new THREE.Shape();
+    outer.absellipse(0, 0, CHOCK_OW, CHOCK_OH, 0, Math.PI * 2, false, 0);
+    const hole = new THREE.Path();
+    hole.absellipse(0, 0, CHOCK_IW, CHOCK_IH, 0, Math.PI * 2, true, 0);
+    outer.holes.push(hole);
+    const ringGeo = new THREE.ExtrudeGeometry(outer, { depth: depthCh, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.015, bevelSegments: 1, curveSegments: 10 });
+    ringGeo.translate(0, 0, -depthCh / 2);
+    return nm('forecastleBulwarkChock', new THREE.Mesh(ringGeo, M.darkSteel));
+  };
+
+  // Helper segmen dinding bulwark: jika hasChock = true, dinding pelat dilubangi oval tembus pandang sungguhan!
+  const makeBulwarkWall = (len, h, thick, hasChock, holeOffsetY) => {
+    if (!hasChock) {
+      return rbox(len, h, thick, mats.topsides, { bevel: 0.025, seg: 1 });
+    }
+    const hw = len / 2;
+    const hh = h / 2;
+    const wall = new THREE.Shape();
+    wall.moveTo(-hw, -hh);
+    wall.lineTo(+hw, -hh);
+    wall.lineTo(+hw, +hh);
+    wall.lineTo(-hw, +hh);
+    wall.closePath();
+    const hole = new THREE.Path();
+    hole.absellipse(0, holeOffsetY, CHOCK_IW + 0.01, CHOCK_IH + 0.01, 0, Math.PI * 2, true, 0);
+    wall.holes.push(hole);
+    const m = extrude(wall, thick, mats.topsides, { bevel: 0.02, curveSegments: 10, bevelSegments: 1 });
+    m.geometry.translate(0, 0, -thick / 2);
+    return m;
+  };
+
+  // 3. Pagar bulwark depan forecastle SEWARNA lambung atas + rusuk pengaku dalam & 9 lubang tambat oval Panama Chock BOLONG NYATA (4 pasang kiri-kanan + 1 hidung 📷 REF-007!)
   const bulH = 1.15;
+  const chockLocalY = bulH * 0.06; // pusat lubang pada fcY + bulH*0.56 - 0.06
+  const bowChockSockets = []; // kumpulkan koordinat lubang chock sisi Port (-Z) untuk mooring socket!
+  const pBowTip = fcPts[fcPts.length - 1];
+  const noseHalfZ = 0.52;
+
   for (const side of [-1, 1]) {
+    let chockCountSide = 0;
     for (let i = 0; i < fcPts.length - 1; i++) {
       const p0 = fcPts[i];
       const p1 = fcPts[i + 1];
+      const isLast = i === fcPts.length - 2;
       const z0 = side * Math.max(0.08, p0.zHalf - 0.13);
-      const z1 = side * Math.max(0.08, p1.zHalf - 0.13);
-      const dx = p1.x - p0.x;
+      // Hentikan segmen terakhir di ±noseHalfZ agar ujung hidung ditutup pelat hidung berlubang nyata (bukan ditumpuk!)
+      const z1 = isLast ? side * noseHalfZ : side * Math.max(noseHalfZ, p1.zHalf - 0.13);
+      const x1 = isLast ? p1.x - 0.14 : p1.x;
+      const dx = x1 - p0.x;
       const dz = z1 - z0;
       const segLen = Math.hypot(dx, dz);
       if (segLen < 0.18) continue;
       const yaw = -Math.atan2(dz, dx);
-      const mx = (p0.x + p1.x) / 2;
+      const mx = (p0.x + x1) / 2;
       const mz = (z0 + z1) / 2;
-      const bw = rbox(segLen + 0.12, bulH, 0.22, mats.topsides, { bevel: 0.025, seg: 1 });
+      // Pasang 4 lubang Panama chock bolong nyata per sisi pada segmen bahu & sisi haluan (segLen >= 1,10 m)
+      const hasChock = chockCountSide < 4 && segLen >= 1.10;
+      if (hasChock) chockCountSide++;
+
+      const bw = makeBulwarkWall(segLen + 0.10, bulH, 0.22, hasChock, chockLocalY);
       bw.position.set(mx, fcY + bulH / 2 - 0.06, mz);
       bw.rotation.y = yaw;
       g.add(nm('forecastleBulwark', bw));
@@ -852,21 +1205,42 @@ function buildBowAndForecastle(spec, loft, mats) {
       cap.position.set(mx, fcY + bulH - 0.04, mz);
       cap.rotation.y = yaw;
       g.add(nm('forecastleBulwark', cap));
-      // Rusuk pengaku dalam pagar (bulwark stay brackets) & bingkai chock bulwark (📷 MV MEDI SYDNEY close-up!)
+      // Rusuk pengaku dalam pagar (digeser menjauhi lubang jika segmen ber-chock agar tidak menutupi lubang!)
       if (segLen >= 1.1) {
-        const brk = new THREE.Mesh(new THREE.BoxGeometry(0.10, bulH * 0.72, 0.42), mats.topsides);
-        brk.position.set(mx, fcY + bulH * 0.36, mz - side * 0.24);
-        brk.rotation.y = yaw;
-        g.add(nm('forecastleBulwark', brk));
+        const brkOffsets = hasChock ? [-segLen * 0.34, +segLen * 0.34] : [0];
+        for (const bo of brkOffsets) {
+          const brk = new THREE.Mesh(new THREE.BoxGeometry(0.10, bulH * 0.72, 0.42), mats.topsides);
+          const bx = mx + Math.cos(-yaw) * bo;
+          const bz = mz + Math.sin(-yaw) * bo;
+          brk.position.set(bx, fcY + bulH * 0.36, bz - side * 0.24);
+          brk.rotation.y = yaw;
+          g.add(nm('forecastleBulwark', brk));
+        }
       }
-      if (i % 2 === 1 && segLen >= 1.35) {
-        const chFrame = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.56, 0.32), M.darkSteel);
-        chFrame.position.set(mx, fcY + bulH * 0.62, mz);
-        chFrame.rotation.y = yaw;
-        g.add(nm('forecastleBulwarkChock', chFrame));
+      if (hasChock) {
+        const ch = makePanamaChock();
+        ch.position.set(mx, fcY + bulH / 2 - 0.06 + chockLocalY, mz);
+        ch.rotation.y = yaw;
+        g.add(ch);
+        if (side < 0) bowChockSockets.push({ x: mx, y: fcY + bulH / 2 - 0.06 + chockLocalY, z: mz });
       }
     }
   }
+  // Pelat hidung haluan melintang (z = -noseHalfZ..+noseHalfZ) dengan 1 lubang Centerline Panama Chock BOLONG NYATA (📷 MV MEDI SYDNEY close-up!)
+  const noseX = pBowTip.x - 0.14;
+  const noseWall = makeBulwarkWall(noseHalfZ * 2 + 0.14, bulH, 0.22, true, chockLocalY);
+  noseWall.position.set(noseX, fcY + bulH / 2 - 0.06, 0);
+  noseWall.rotation.y = Math.PI / 2;
+  g.add(nm('forecastleBulwark', noseWall));
+  const noseCap = new THREE.Mesh(new THREE.BoxGeometry(noseHalfZ * 2 + 0.18, 0.07, 0.28), M.darkSteel);
+  noseCap.position.set(noseX, fcY + bulH - 0.04, 0);
+  noseCap.rotation.y = Math.PI / 2;
+  g.add(nm('forecastleBulwark', noseCap));
+  const bowChock = makePanamaChock();
+  bowChock.position.set(noseX, fcY + bulH / 2 - 0.06 + chockLocalY, 0);
+  bowChock.rotation.y = Math.PI / 2;
+  g.add(bowChock);
+  g.userData.bowChockSockets = bowChockSockets;
 
   // 4. Dua unit Combined Anchor Windlass & Mooring Winch lengkap (📷 MV MEDI SYDNEY REF-007: 2 drum tali merah-cokelat + gypsy + rantai + stopper + spurling pipe!)
   const ropeMat = mats.hatchCover ?? M.castIron;
@@ -902,67 +1276,143 @@ function buildBowAndForecastle(spec, loft, mats) {
     warp.rotation.x = Math.PI / 2;
     wg.add(nm('anchorWindlassDrum', at(warp, 0.10, 1.02, side * 1.82)));
     for (const dz of [-0.78, 0.70]) {
-      wg.add(nm('anchorWindlass', at(cyl(0.03, 0.03, 0.32, M.steel, 6), -0.45, 1.56, dz)));
-      wg.add(nm('anchorWindlass', at(cyl(0.22, 0.22, 0.04, M.steel, 8), -0.45, 1.73, dz)));
+      wg.add(nm('anchorWindlass', at(cyl(0.03, 0.03, 0.32, M.darkSteel, 6), -0.45, 1.56, dz)));
+      wg.add(nm('anchorWindlass', at(cyl(0.22, 0.22, 0.04, M.darkSteel, 8), -0.45, 1.73, dz)));
     }
     g.add(wg);
 
-    // Chain stopper ber-roller + pipa rantai (spurling pipe) di dek + rantai jangkar miring turun ke hawsepipe!
+    // Chain stopper detail (roller bow stopper + dinding pipi ber-gusset + roller + palang pengunci guillotine & tuas 📷 REF-007!)
     const stopX = wx + 2.65;
     const stopZ = wz - side * 0.72;
-    g.add(nm('chainStopper', at(rbox(1.55, 0.54, 0.78, M.castIron, { bevel: 0.035, seg: 1 }), stopX, fcY + 0.27, stopZ)));
-    g.add(nm('chainStopper', at(cyl(0.32, 0.38, 0.36, M.darkSteel, 10), stopX + 1.15, fcY + 0.18, stopZ)));
-    g.add(pipeBetween(new THREE.Vector3(wx + 0.95, fcY + 0.92, stopZ), new THREE.Vector3(stopX + 1.12, fcY + 0.28, stopZ), 0.11, M.castIron, 'anchorChain', 6));
+    // Pelat alas lebar menancap kokoh ke dek
+    g.add(nm('chainStopper', at(new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.10, 0.92), M.darkSteel), stopX, fcY + 0.05, stopZ)));
+    // 2 dinding pipi samping membentuk alur tengah tempat rantai melintas + gusset luar
+    for (const dz of [-0.30, 0.30]) {
+      g.add(nm('chainStopper', at(rbox(1.48, 0.50, 0.16, M.castIron, { bevel: 0.025, seg: 1 }), stopX, fcY + 0.34, stopZ + dz)));
+      g.add(nm('chainStopper', at(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.32, 0.16), M.darkSteel), stopX, fcY + 0.24, stopZ + dz * 1.42)));
+    }
+    // Roller pengarah rantai silinder di ujung depan + palang pengunci guillotine/pawl + gagang tuas samping
+    const roller = cyl(0.18, 0.18, 0.46, M.darkSteel, 10);
+    roller.rotation.x = Math.PI / 2;
+    g.add(nm('chainStopper', at(roller, stopX + 0.44, fcY + 0.34, stopZ)));
+    const pawl = rbox(0.46, 0.16, 0.56, M.darkSteel, { bevel: 0.02, seg: 1 });
+    pawl.position.set(stopX - 0.16, fcY + 0.54, stopZ);
+    pawl.rotation.z = -0.32;
+    g.add(nm('chainStopper', pawl));
+    g.add(nm('chainStopper', at(cyl(0.03, 0.03, 0.42, M.darkSteel, 6), stopX - 0.16, fcY + 0.62, stopZ + side * 0.44)));
 
-    // Tabung hawsepipe bolster miring keluar-bawah tertanam di permukaan bow flare + jangkar Hall di mulut bawahnya (📷 REF-007)!
+    // Corong bibir deck hawsepipe (chainStopper#3 detail: flens dasar + corong miring bertingkat + penutup cuaca berengsel!)
+    const hpDeckX = stopX + 1.24;
+    g.add(nm('chainStopper', at(cyl(0.46, 0.52, 0.10, M.darkSteel, 12), hpDeckX, fcY + 0.05, stopZ)));
+    const hpNeck = cyl(0.32, 0.40, 0.34, M.castIron, 12);
+    hpNeck.position.set(hpDeckX + 0.04, fcY + 0.24, stopZ);
+    hpNeck.rotation.z = -0.22;
+    g.add(nm('chainStopper', hpNeck));
+    const hpLip = cyl(0.38, 0.36, 0.09, M.darkSteel, 12);
+    hpLip.position.set(hpDeckX + 0.08, fcY + 0.40, stopZ);
+    hpLip.rotation.z = -0.22;
+    g.add(nm('chainStopper', hpLip));
+    // Penutup cuaca (chain cover) berengsel terbuka di sisi depan corong
+    const hpCov = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.05, 0.48), M.darkSteel);
+    hpCov.position.set(hpDeckX + 0.30, fcY + 0.48, stopZ);
+    hpCov.rotation.z = 0.65;
+    g.add(nm('chainStopper', hpCov));
+
+    // Deretan mata rantai jangkar stud-link bergantian 90° (anchorChain detail 📷 REF-007: gypsy → chain stopper → mulut hawsepipe!)
+    const addStudLinkChain = (pA, pB, nLinks) => {
+      const dir = new THREE.Vector3().subVectors(pB, pA);
+      const unit = dir.clone().normalize();
+      const baseQ = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), unit);
+      for (let lk = 0; lk < nLinks; lk++) {
+        const f = (lk + 0.5) / nLinks;
+        const pos = new THREE.Vector3().lerpVectors(pA, pB, f);
+        // Sedikit lengkungan gravitasi alami pada rentang rantai
+        pos.y -= Math.sin(f * Math.PI) * 0.06;
+        const linkG = new THREE.Group();
+        linkG.position.copy(pos);
+        linkG.quaternion.copy(baseQ);
+        if (lk % 2 === 1) linkG.rotateX(Math.PI / 2);
+        const tor = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.036, 5, 8), M.castIron);
+        tor.scale.set(1.45, 0.88, 1.0);
+        linkG.add(nm('anchorChain', tor));
+        linkG.add(nm('anchorChain', new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.16, 0.055), M.castIron)));
+        g.add(linkG);
+      }
+    };
+    const pGypsy = new THREE.Vector3(wx + 0.92, fcY + 0.90, stopZ);
+    const pStopMid = new THREE.Vector3(stopX + 0.25, fcY + 0.44, stopZ);
+    const pHawseIn = new THREE.Vector3(hpDeckX + 0.06, fcY + 0.36, stopZ);
+    addStudLinkChain(pGypsy, pStopMid, 8);
+    addStudLinkChain(pStopMid, pHawseIn, 5);
+
+    // Tabung hawsepipe bolster miring keluar-bawah tertanam di permukaan bow flare + jangkar Hall menyambung lurus ke lubang mulut (📷 REF-007)!
+    // Semua komponen (bolster, lip, shank) memakai 1 sumbu vektor pTop → pBot agar MUSTAHIL terbalik atau terpisah!
     const uAnc = 0.942;
     const vAnc = 0.92;
     const ptAnc = hullPoint(spec, uAnc, vAnc);
     const ptAncFwd = hullPoint(spec, Math.min(0.99, uAnc + 0.015), vAnc);
-    const ptAncUp = hullPoint(spec, uAnc, vAnc + 0.08);
     const yaw = -Math.atan2(side * (ptAncFwd.zHalf - ptAnc.zHalf), ptAncFwd.x - ptAnc.x);
-    const flareTilt = Math.atan2(ptAncUp.zHalf - ptAnc.zHalf, ptAncUp.y - ptAnc.y);
 
     const ancG = new THREE.Group();
-    ancG.position.set(ptAnc.x, ptAnc.y, side * (ptAnc.zHalf - 0.10));
+    ancG.position.set(ptAnc.x, ptAnc.y, side * ptAnc.zHalf);
     ancG.rotation.y = yaw;
-    ancG.rotation.x = side * -flareTilt;
 
-    const bolster = cyl(0.62, 0.72, 2.55, mats.topsides, 12);
-    bolster.position.set(0, 0.35, side * 0.38);
-    bolster.rotation.x = side * 0.52;
+    // pTop tertanam 55 cm ke dalam kulit lambung di atas; pBot menonjol keluar 78 cm di bawah!
+    const pTop = new THREE.Vector3(0, 1.15, -side * 0.55);
+    const pBot = new THREE.Vector3(0, -0.95, side * 0.78);
+    const axisDir = new THREE.Vector3().subVectors(pTop, pBot);
+    const tubeLen = axisDir.length();
+    const axisUnit = axisDir.clone().normalize();
+    const tubeQuat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axisUnit);
+    const tubeMid = new THREE.Vector3().addVectors(pTop, pBot).multiplyScalar(0.5);
+
+    const bolster = cyl(0.56, 0.70, tubeLen, mats.topsides, 12);
+    bolster.position.copy(tubeMid);
+    bolster.quaternion.copy(tubeQuat);
     ancG.add(nm('anchorPocket', bolster));
-    const lip = cyl(0.76, 0.76, 0.22, M.darkSteel, 12);
-    lip.position.set(0, -0.78, side * 0.98);
-    lip.rotation.x = side * 0.52;
+
+    // Bibir cincin baja gelap menempel persis di ujung mulut bawah pBot (0 celah!)
+    const lip = cyl(0.76, 0.76, 0.24, M.darkSteel, 12);
+    lip.position.copy(pBot);
+    lip.quaternion.copy(tubeQuat);
     ancG.add(nm('anchorPocket', lip));
 
-    const shank = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.9, 0.32), M.darkSteel);
-    shank.position.set(0, -0.82, side * 1.04);
-    shank.rotation.x = side * 0.45;
+    // Jangkar Hall: batang shank masuk ke dalam mulut lip dan menjulur lurus keluar searah sumbu tabung!
+    const shankLen = 1.65;
+    const shankCenter = pBot.clone().addScaledVector(axisUnit, -0.35);
+    const shank = new THREE.Mesh(new THREE.BoxGeometry(0.36, shankLen, 0.34), M.darkSteel);
+    shank.position.copy(shankCenter);
+    shank.quaternion.copy(tubeQuat);
     ancG.add(nm('bowAnchor', shank));
-    const crown = rbox(1.75, 0.48, 0.44, M.darkSteel, { bevel: 0.05, seg: 1 });
-    ancG.add(nm('bowAnchor', at(crown, 0, -1.62, side * 1.38)));
+
+    const pTip = pBot.clone().addScaledVector(axisUnit, -1.08);
+    const crown = rbox(1.75, 0.46, 0.44, M.darkSteel, { bevel: 0.045, seg: 1 });
+    crown.position.copy(pTip);
+    crown.quaternion.copy(tubeQuat);
+    ancG.add(nm('bowAnchor', crown));
+
     for (const fx of [-0.62, 0.62]) {
       const fluke = buildAnchorFluke(M.darkSteel);
-      fluke.position.set(fx, -1.02, side * 1.34);
-      fluke.rotation.z = fx < 0 ? 0.18 : -0.18;
-      fluke.rotation.x = side * 0.28;
+      const flukePos = pTip.clone().addScaledVector(axisUnit, 0.56).add(new THREE.Vector3(fx, 0, side * 0.06));
+      fluke.position.copy(flukePos);
+      fluke.quaternion.copy(tubeQuat);
+      fluke.rotateZ(fx < 0 ? 0.16 : -0.16);
       ancG.add(nm('bowAnchor', fluke));
     }
     g.add(ancG);
   }
 
-  // Palka akses gudang haluan (bosun store hatch) & 2 ventilator jamur kecil di belakang area windlass (📷 REF-007)
+  // Palka akses gudang haluan (bosun store hatch, digeser ke z = -2,0 m agar jalur kabel backstay di z = 0 bersih 100%!) & 2 ventilator kecil
   const bhX = fcStartX + 3.4;
-  g.add(nm('bosunStoreHatch', at(new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.56, 1.45), mats.topsides), bhX, fcY + 0.28, 0)));
-  g.add(nm('bosunStoreHatch', at(rbox(1.56, 0.12, 1.56, M.darkSteel, { bevel: 0.02, seg: 1 }), bhX, fcY + 0.60, 0)));
+  const bhZ = -2.0;
+  g.add(nm('bosunStoreHatch', at(new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.56, 1.38), mats.topsides), bhX, fcY + 0.28, bhZ)));
+  g.add(nm('bosunStoreHatch', at(rbox(1.48, 0.12, 1.48, M.darkSteel, { bevel: 0.02, seg: 1 }), bhX, fcY + 0.60, bhZ)));
   for (const side of [-1, 1]) {
-    g.add(nm('deckVentStem', at(cyl(0.18, 0.20, 0.95, mats.topsides, 8), bhX + 0.2, fcY + 0.47, side * 2.4)));
-    g.add(nm('deckVentCap', at(cyl(0.30, 0.34, 0.18, M.darkSteel, 8), bhX + 0.2, fcY + 1.00, side * 2.4)));
+    g.add(nm('deckVentStem', at(cyl(0.18, 0.20, 0.95, mats.topsides, 8), bhX + 0.2, fcY + 0.47, side * 3.8)));
+    g.add(nm('deckVentCap', at(cyl(0.30, 0.34, 0.18, M.darkSteel, 8), bhX + 0.2, fcY + 1.00, side * 3.8)));
   }
 
-  // 5. Tiang haluan (foremast) bergaya MV MEDI SYDNEY (📷 REF-007: 2 forestays + 1 backstay + klakson tyfon + platform berpagar!)
+  // 5. Tiang haluan (foremast) bergaya MV MEDI SYDNEY (📷 REF-007: 2 forestays + 1 backstay bebas bentrok + klakson tyfon + platform berpagar!)
   const mastX = bowX - 6.0;
   const mastH = 11.6;
   const mastBase = cyl(0.34, 0.46, 0.35, M.darkSteel, 10);
@@ -975,7 +1425,7 @@ function buildBowAndForecastle(spec, loft, mats) {
   const horn = cyl(0.18, 0.06, 0.52, M.darkSteel, 8);
   horn.rotation.z = -Math.PI / 2;
   g.add(nm('foremast', at(horn, mastX + 0.52, hornY + 0.12, 0)));
-  // 2 kabel forestay miring ke bibir depan haluan kiri-kanan + 1 backstay miring ke belakang (📷 MV MEDI SYDNEY!)
+  // 2 kabel forestay miring ke bibir depan haluan kiri-kanan + 1 backstay miring ke pelat padeye di belakang (z = 0 bersih 100%!)
   const stayTopY = fcY + mastH * 0.78;
   const fwdStayX = bowX - 2.2;
   const uStayFwd = THREE.MathUtils.clamp((fwdStayX + loa / 2) / loa, 0.9, 0.99);
@@ -983,16 +1433,18 @@ function buildBowAndForecastle(spec, loft, mats) {
   for (const side of [-1, 1]) {
     g.add(pipeBetween(new THREE.Vector3(mastX + 0.10, stayTopY, side * 0.14), new THREE.Vector3(fwdStayX, fcY + 0.35, side * zStayFwd), 0.026, M.darkSteel, 'foremastStay', 5));
   }
-  g.add(pipeBetween(new THREE.Vector3(mastX - 0.14, stayTopY, 0), new THREE.Vector3(fcStartX + 1.6, fcY + 0.12, 0), 0.026, M.darkSteel, 'foremastStay', 5));
+  const backStayX = fcStartX + 0.55;
+  g.add(nm('foremastBase', at(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.18), M.darkSteel), backStayX, fcY + 0.08, 0)));
+  g.add(pipeBetween(new THREE.Vector3(mastX - 0.16, stayTopY, 0), new THREE.Vector3(backStayX, fcY + 0.14, 0), 0.026, M.darkSteel, 'foremastStay', 5));
 
   // Platform lampu & palang bendera + pagar pengaman atas + lampu tiang haluan (📐 COLREGs)
   const platY = fcY + mastH * 0.80;
   const plat = rbox(1.05, 0.12, 1.25, M.darkSteel, { bevel: 0.015, seg: 1 });
   g.add(nm('foremastPlatform', at(plat, mastX + 0.35, platY, 0)));
   // Pagar tipis pengaman platform tiang haluan (📷)
-  g.add(pipeBetween(new THREE.Vector3(mastX - 0.12, platY + 0.86, -0.58), new THREE.Vector3(mastX + 0.82, platY + 0.86, -0.58), 0.02, M.steel, 'foremastPlatform', 5));
-  g.add(pipeBetween(new THREE.Vector3(mastX - 0.12, platY + 0.86, +0.58), new THREE.Vector3(mastX + 0.82, platY + 0.86, +0.58), 0.02, M.steel, 'foremastPlatform', 5));
-  g.add(pipeBetween(new THREE.Vector3(mastX + 0.82, platY + 0.86, -0.58), new THREE.Vector3(mastX + 0.82, platY + 0.86, +0.58), 0.02, M.steel, 'foremastPlatform', 5));
+  g.add(pipeBetween(new THREE.Vector3(mastX - 0.12, platY + 0.86, -0.58), new THREE.Vector3(mastX + 0.82, platY + 0.86, -0.58), 0.02, M.darkSteel, 'foremastPlatform', 5));
+  g.add(pipeBetween(new THREE.Vector3(mastX - 0.12, platY + 0.86, +0.58), new THREE.Vector3(mastX + 0.82, platY + 0.86, +0.58), 0.02, M.darkSteel, 'foremastPlatform', 5));
+  g.add(pipeBetween(new THREE.Vector3(mastX + 0.82, platY + 0.86, -0.58), new THREE.Vector3(mastX + 0.82, platY + 0.86, +0.58), 0.02, M.darkSteel, 'foremastPlatform', 5));
 
   const lightMat = mats.lightWhite ?? new THREE.MeshStandardMaterial({ color: 0xfff7e0, emissive: 0xffe4a0, emissiveIntensity: 1.1, roughness: 0.2 });
   g.add(nm('mastheadLightHousing', at(cyl(0.14, 0.16, 0.16, M.darkSteel, 8), mastX + 0.52, platY + 0.15, 0)));
@@ -1016,20 +1468,22 @@ function buildSternPropulsion(spec, mats) {
   const { loa, depth } = spec;
   const sternX = -loa / 2;
 
-  const propY = Math.min(4.6, depth * 0.23);
-  // Karena stern cutaway mendorong buritan bawah maju ~0,048*loa (~11 m di Panamax),
-  // tempatkan baling-baling di sternX + 0,034*loa dan rudder di sternX + 0,012*loa → 100% di ruang terbuka!
-  const propX = sternX + loa * 0.034;
-  const rudderX = sternX + loa * 0.012;
+  const propY = Math.min(3.85, depth * 0.195);
+  const bladeR = Math.min(2.90, propY * 0.76);
+  // Hitung propX langsung dari kontur buritan hullPoint pada puncak daun teratas (propY + bladeR) agar 100% BEBAS tabrakan hullAntifouling (celah ≥ 0,6 m)!
+  const xHullAtTop = hullPoint(spec, 0, (propY + bladeR) / depth).x;
+  const xHullAtShaft = hullPoint(spec, 0, propY / depth).x;
+  const propX = xHullAtTop - 1.15;
+  const rudderX = Math.min(propX - 3.0, sternX + loa * 0.015);
 
-  // Bossing poros & stern skeg ramping yang menghubungkan poros ke lambung cutaway
-  const bossLen = loa * 0.038;
-  const boss = cyl(0.95, 1.15, bossLen, mats.antifouling, 14);
+  // Bossing poros & stern skeg ramping yang menghubungkan poros dari propX masuk kokoh ke perut lambung cutaway
+  const bossLen = Math.max(4.5, (xHullAtShaft - propX) + 2.2);
+  const boss = cyl(0.86, 1.08, bossLen, mats.antifouling, 14);
   boss.rotation.z = Math.PI / 2;
-  g.add(nm('sternBossing', at(boss, propX + bossLen * 0.5 + 0.3, propY, 0)));
+  g.add(nm('sternBossing', at(boss, propX + bossLen * 0.5 + 0.4, propY, 0)));
 
   // Stern skeg profil trapesium hidrodinamis (bukan balok kotak)
-  const skegLen = bossLen + 2.0;
+  const skegLen = bossLen + 1.4;
   const skegH = propY * 1.15;
   const skegShape = new THREE.Shape();
   skegShape.moveTo(-skegLen * 0.46, 0);
@@ -1037,42 +1491,41 @@ function buildSternPropulsion(spec, mats) {
   skegShape.lineTo(+skegLen * 0.52, skegH);
   skegShape.lineTo(-skegLen * 0.50, skegH * 0.88);
   skegShape.closePath();
-  const skeg = extrude(skegShape, 0.95, mats.antifouling, { bevel: 0.09, curveSegments: 4, bevelSegments: 1 });
-  skeg.geometry.translate(0, 0, -0.475);
-  g.add(nm('sternSkeg', at(skeg, propX + bossLen * 0.58 + 1.0, 0.04, 0)));
+  const skeg = extrude(skegShape, 0.88, mats.antifouling, { bevel: 0.08, curveSegments: 4, bevelSegments: 1 });
+  skeg.geometry.translate(0, 0, -0.44);
+  g.add(nm('sternSkeg', at(skeg, propX + bossLen * 0.58 + 0.9, 0.04, 0)));
 
-  // Tanduk penyangga kemudi (rudder horn) profil tirus ke bawah (0 tembus saat belok ±35°!)
-  const hornTopY = depth * 0.60;
-  const hornBotY = propY + 0.9;
+  // Tanduk penyangga kemudi (rudder horn) profil tirus ke bawah (0 tembus saat belok ±35° & 0 tabrak baling-baling!)
+  const hornTopY = depth * 0.58;
+  const hornBotY = propY + 0.85;
   const hornH = hornTopY - hornBotY;
   const hornShape = new THREE.Shape();
-  hornShape.moveTo(-0.55, 0);
-  hornShape.lineTo(+0.72, 0);
-  hornShape.lineTo(+1.10, hornH);
-  hornShape.lineTo(-0.92, hornH);
+  hornShape.moveTo(-0.50, 0);
+  hornShape.lineTo(+0.62, 0);
+  hornShape.lineTo(+0.88, hornH);
+  hornShape.lineTo(-0.82, hornH);
   hornShape.closePath();
-  const rudderHorn = extrude(hornShape, 0.84, mats.antifouling, { bevel: 0.08, curveSegments: 4, bevelSegments: 1 });
-  rudderHorn.geometry.translate(0, 0, -0.42);
-  g.add(nm('rudderHorn', at(rudderHorn, rudderX + 1.35, hornBotY, 0)));
+  const rudderHorn = extrude(hornShape, 0.80, mats.antifouling, { bevel: 0.07, curveSegments: 4, bevelSegments: 1 });
+  rudderHorn.geometry.translate(0, 0, -0.40);
+  g.add(nm('rudderHorn', at(rudderHorn, rudderX + 1.10, hornBotY, 0)));
 
-  // Poros & baling-baling 4 daun perunggu elips melengkung halus (di ruang terbuka depan rudder!)
+  // Poros & baling-baling 4 daun perunggu elips melengkung halus (100% di ruang terbuka antara lambung & rudder!)
   const propPivot = new THREE.Group();
   propPivot.name = 'propellerPivot';
   propPivot.position.set(propX, propY, 0);
 
-  const hub = cyl(0.55, 0.88, 2.2, mats.bronze, 16);
+  const hub = cyl(0.52, 0.82, 2.0, mats.bronze, 14);
   hub.rotation.z = Math.PI / 2;
   propPivot.add(nm('propellerHub', hub));
-  const cap = cyl(0.18, 0.55, 0.85, mats.bronze, 14);
+  const cap = cyl(0.16, 0.52, 0.80, mats.bronze, 12);
   cap.rotation.z = Math.PI / 2;
-  propPivot.add(nm('propellerCap', at(cap, -1.45, 0, 0)));
+  propPivot.add(nm('propellerCap', at(cap, -1.35, 0, 0)));
 
-  const bladeR = Math.min(3.6, propY * 0.78);
   // Profil daun baling-baling elips melengkung (extrude halus, bukan kotak bertangga!)
   const bShape = new THREE.Shape();
   bShape.moveTo(0, 0.35);
-  bShape.bezierCurveTo(0.52, bladeR * 0.25, 0.96, bladeR * 0.68, 0.22, bladeR);
-  bShape.bezierCurveTo(-0.32, bladeR * 0.98, -0.78, bladeR * 0.58, -0.35, 0.35);
+  bShape.bezierCurveTo(0.46, bladeR * 0.25, 0.84, bladeR * 0.68, 0.18, bladeR);
+  bShape.bezierCurveTo(-0.28, bladeR * 0.98, -0.68, bladeR * 0.58, -0.32, 0.35);
   bShape.closePath();
 
   for (let i = 0; i < 4; i++) {
@@ -1105,8 +1558,37 @@ function buildSternPropulsion(spec, mats) {
   return { group: g, propPivot, rudderPivot };
 }
 
-// Perlengkapan tambat dek (chock / fairlead pedestal sejajar lengkung lambung, bollard, winch buritan ber-rangka, & tiang bendera).
-function buildMooringGear(spec) {
+// Bollard kembar dek maritim detail (acuan ISO 13795 / DIN 82607 📐):
+// pelat dasar bertingkat + pelat pengaku tengah antar-tiang + 2 tiang bitt profil lathe (kerah dasar melebar, batang silinder, bibir anti-selip jamur atas, & palang tanduk pengunci tali)!
+function buildDeckBollard(mat) {
+  const g = new THREE.Group();
+  // Pelat dasar baja bertingkat + web pengaku tengah penghubung kedua tiang bitt
+  g.add(nm('deckBollardBase', at(new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.10, 0.74), mat), 0, 0.05, 0)));
+  g.add(nm('deckBollardBase', at(new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.08, 0.56), mat), 0, 0.14, 0)));
+  g.add(nm('deckBollardBase', at(new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.28, 0.12), mat), 0, 0.30, 0)));
+
+  // Profil tiang bitt lathe (kerah dasar melebar → batang silinder → bibir anti-selip atas → kubah puncak)
+  const postProf = [
+    [0.25, 0.16],
+    [0.20, 0.28],
+    [0.195, 0.74],
+    [0.255, 0.82],
+    [0.245, 0.89],
+    [0.16, 0.93],
+    [0.01, 0.95],
+  ];
+  for (const bx of [-0.42, 0.42]) {
+    const post = lathe(postProf, mat, 8);
+    g.add(nm('deckBollardPost', at(post, bx, 0, 0)));
+    // Palang tanduk penahan tali (cruciform horn) di sisi luar & melintang tiang bitt
+    g.add(nm('deckBollardPost', at(new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.09, 0.56), mat), bx, 0.64, 0)));
+  }
+  return g;
+}
+
+// Perlengkapan tambat dek (chock / fairlead pedestal di buritan & pinggir dek, bollard kembar detail di haluan/pinggir dek/buritan, winch buritan detail ganda, & tiang bendera).
+// Catatan haluan: lubang tambat forecastle sudah terintegrasi bolong nyata di forecastleBulwarkChock (tanpa pedestal dobel!).
+function buildMooringGear(spec, holds, mats, bowChockSockets = [], { lifeboatType = 'freefall' } = {}) {
   const g = new THREE.Group();
   g.name = 'mooringGear';
   const { loa, depth } = spec;
@@ -1115,8 +1597,8 @@ function buildMooringGear(spec) {
 
   // Posisi buritan ditempatkan di area aft mooring deck (di belakang aftDeckColumn semua kelas → 0 bentrok!)
   const chockPositions = [
-    { name: 'chock_bow_1', x: loa * 0.432, y: fcTopY, isBow: true },
-    { name: 'chock_bow_2', x: loa * 0.394, y: fcTopY, isBow: true },
+    { name: 'chock_bow_1', x: loa * 0.432, y: fcTopY, isBow: true, bowIdx: 2 },
+    { name: 'chock_bow_2', x: loa * 0.394, y: fcTopY, isBow: true, bowIdx: 0 },
     { name: 'chock_stern_1', x: -loa * 0.464, y: depth, isBow: false },
     { name: 'chock_stern_2', x: -loa * 0.486, y: depth, isBow: false },
   ];
@@ -1133,67 +1615,130 @@ function buildMooringGear(spec) {
     for (const side of [-1, 1]) {
       // Arah tangen tepi dek mengikuti lengkung haluan/buritan (0 tembus bulwark/gunwale!)
       const yaw = -Math.atan2(side * (p1.zHalf - p0.zHalf), p1.x - p0.x);
-      // Tempatkan pedestal Panama chock bersih di sisi dalam bulwark/gunwale (inset 0,95 m haluan / 0,85 m buritan!)
-      const zChock = side * Math.max(1.2, zEdge - (cp.isBow ? 0.95 : 0.85));
-      const chockGrp = new THREE.Group();
-      chockGrp.position.set(cp.x, cp.y, zChock);
-      chockGrp.rotation.y = yaw;
-      // Pelat dasar & dudukan pedestal chock menempel rapat ke dek (R-MATE-01)
-      chockGrp.add(nm('mooringChock', at(new THREE.Mesh(new THREE.BoxGeometry(1.40, 0.14, 0.52), M.castIron), 0, 0.07, 0)));
-      const chock = buildPanamaChock(M.castIron);
-      chockGrp.add(nm('mooringChock', at(chock, 0, 0.46, 0)));
-      g.add(chockGrp);
+      // Di buritan (pagar pipa), pasang pedestal Panama chock; di haluan, tali langsung menembus forecastleBulwarkChock!
+      if (!cp.isBow) {
+        const zChock = side * Math.max(1.2, zEdge - 0.85);
+        const chockGrp = new THREE.Group();
+        chockGrp.position.set(cp.x, cp.y, zChock);
+        chockGrp.rotation.y = yaw;
+        chockGrp.add(nm('mooringChock', at(new THREE.Mesh(new THREE.BoxGeometry(1.40, 0.14, 0.52), M.castIron), 0, 0.07, 0)));
+        const chock = buildPanamaChock(M.castIron);
+        chockGrp.add(nm('mooringChock', at(chock, 0, 0.46, 0)));
+        g.add(chockGrp);
+      }
 
-      // Bollard kembar sejajar sudut tepi lambung di sisi dalam chock
+      // Bollard kembar detail sejajar sudut tepi lambung di sisi dalam lubang tambat
       const zBol = side * Math.max(1.0, zEdge - 2.35);
-      const bolGrp = new THREE.Group();
+      const bolGrp = buildDeckBollard(M.castIron);
       bolGrp.position.set(cp.x, cp.y, zBol);
       bolGrp.rotation.y = yaw;
-      bolGrp.add(nm('deckBollardBase', at(new THREE.Mesh(new THREE.BoxGeometry(1.50, 0.16, 0.72), M.castIron), 0, 0.08, 0)));
-      for (const bx of [-0.42, 0.42]) {
-        bolGrp.add(nm('deckBollardPost', at(cyl(0.20, 0.22, 0.78, M.castIron, 8), bx, 0.48, 0)));
-        bolGrp.add(nm('deckBollardPost', at(cyl(0.24, 0.22, 0.08, M.castIron, 8), bx, 0.88, 0)));
-      }
       g.add(bolGrp);
     }
-    socketCoords[cp.name] = { x: cp.x, y: cp.y + 0.46, z: -Math.max(1.2, zEdge - 0.35) };
+    if (cp.isBow && bowChockSockets.length > 0) {
+      const sock = bowChockSockets[Math.min(cp.bowIdx ?? 0, bowChockSockets.length - 1)];
+      socketCoords[cp.name] = { x: sock.x, y: sock.y, z: sock.z };
+    } else {
+      socketCoords[cp.name] = { x: cp.x, y: cp.y + 0.46, z: -Math.max(1.2, zEdge - 0.35) };
+    }
   }
 
-  // 2 unit winch tambat buritan ber-rangka penopang samping, motor, drum ber-flens, & warping head (R-FORM-01, bersih dari free-fall lifeboat!)
+  // Bollard kembar & chock tambat sepanjang PINGGIR DEK UTAMA (port & starboard, di sela antar-palka / cross-deck 📷 REF-008 & 📐 ISO 13795)!
+  // Ditempatkan di luar jalur hijau (walkway) dan di dalam pagar pipa samping (0 bentrok trackway, pipa, maupun walkway!)
+  const crossDeckXs = [];
+  for (let i = 0; i < holds.length - 1; i++) {
+    crossDeckXs.push(((holds[i].x - holds[i].len / 2) + (holds[i + 1].x + holds[i + 1].len / 2)) / 2);
+  }
+  const sideStations = crossDeckXs.length >= 6
+    ? [crossDeckXs[0], crossDeckXs[2], crossDeckXs[3], crossDeckXs[5]] // Panamax: 4 stasiun simetris sepanjang pinggir dek
+    : crossDeckXs; // Supramax & Handysize: semua 4 sela antar-palka
+  for (const sx of sideStations) {
+    const u = THREE.MathUtils.clamp((sx + loa / 2) / loa, 0.05, 0.95);
+    const p0 = hullPoint(spec, Math.max(0.01, u - 0.008), 1.0);
+    const p1 = hullPoint(spec, Math.min(0.99, u + 0.008), 1.0);
+    const zEdge = hullPoint(spec, u, 1.0).zHalf;
+    for (const side of [-1, 1]) {
+      const yaw = -Math.atan2(side * (p1.zHalf - p0.zHalf), p1.x - p0.x);
+      // Bollard kembar di pinggir dek (0,92 m dari tepi luar lambung → bersih di luar walkway & di dalam pagar samping!)
+      const bolSide = buildDeckBollard(M.castIron);
+      bolSide.position.set(sx, depth, side * (zEdge - 0.92));
+      bolSide.rotation.y = yaw;
+      g.add(bolSide);
+
+      // Fairlead / chock tambat samping tepat di bibir pinggir dek dekat bollard (untuk spring line & tali tunda)
+      const chSide = new THREE.Group();
+      chSide.position.set(sx + 1.45, depth, side * (zEdge - 0.42));
+      chSide.rotation.y = yaw;
+      chSide.add(nm('mooringChock', at(new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.12, 0.36), M.castIron), 0, 0.06, 0)));
+      chSide.add(nm('mooringChock', at(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.36, 0.24), M.castIron), -0.34, 0.30, 0)));
+      chSide.add(nm('mooringChock', at(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.36, 0.24), M.castIron), +0.34, 0.30, 0)));
+      chSide.add(nm('mooringChock', at(new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.12, 0.24), M.castIron), 0, 0.50, 0)));
+      g.add(chSide);
+    }
+  }
+
+  // 2 unit winch tambat buritan detail setara haluan (R-FORM-01 & R-MATE-01: 3 rangka, 2 drum gulungan tali merah-cokelat, poros menerus ke warping head, motor, panel kontrol, & 2 roda rem!)
   const aftWinchX = -loa * 0.474;
+  const aftRopeMat = mats.hatchCover ?? M.castIron;
   for (const side of [-1, 1]) {
     const wz = side * 5.2;
     const wg = new THREE.Group();
     wg.position.set(aftWinchX, depth, wz);
-    // Pelat dasar baja di dek
-    wg.add(nm('aftMooringWinch', at(new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.14, 1.95), M.darkSteel), 0, 0.07, 0)));
-    // 2 rangka dinding penopang kiri-kanan drum (side frames)
-    for (const fz of [-0.74, 0.74]) {
-      wg.add(nm('aftMooringWinch', at(rbox(1.95, 1.12, 0.18, M.darkSteel, { bevel: 0.025, seg: 1 }), 0.15, 0.68, fz)));
+    // Pelat dasar baja tebal duduk rata di dek
+    wg.add(nm('aftMooringWinch', at(new THREE.Mesh(new THREE.BoxGeometry(2.95, 0.14, 3.15), M.darkSteel), 0, 0.07, 0)));
+    // 3 rangka dinding penopang kiri, tengah, & kanan drum (side frames)
+    for (const fz of [-1.28, 0.0, 1.28]) {
+      wg.add(nm('aftMooringWinch', at(rbox(2.15, 1.22, 0.16, M.darkSteel, { bevel: 0.02, seg: 1 }), 0.10, 0.72, fz)));
     }
-    // Boks motor hidrolik di sisi depan rangka
-    wg.add(nm('aftMooringWinch', at(rbox(0.86, 0.84, 1.10, M.steel, { bevel: 0.025, seg: 1 }), -0.82, 0.56, 0)));
-    // Drum tali utama & 2 flens pemisah di antara rangka samping (tidak menancap kotak!)
-    const drum = cyl(0.46, 0.46, 1.24, M.castIron, 10);
-    drum.rotation.x = Math.PI / 2;
-    wg.add(nm('aftMooringDrum', at(drum, 0.22, 0.88, 0)));
-    for (const dz of [-0.58, 0.58]) {
-      const flg = cyl(0.64, 0.64, 0.07, M.darkSteel, 10);
-      flg.rotation.x = Math.PI / 2;
-      wg.add(nm('aftMooringDrum', at(flg, 0.22, 0.88, dz)));
+    // Boks motor hidrolik + silinder motor bersirip + gearbox + panel kontrol bertuas + roller guide & pipa hidrolik (R-FORM-01 & R-DETAIL-01!)
+    wg.add(nm('aftMooringWinch', at(rbox(0.84, 0.78, 0.96, M.darkSteel, { bevel: 0.025, seg: 1 }), -0.92, 0.52, -side * 0.46)));
+    const hydMotor = cyl(0.30, 0.32, 0.92, M.castIron, 10);
+    hydMotor.rotation.z = Math.PI / 2;
+    wg.add(nm('aftMooringWinch', at(hydMotor, -0.96, 0.88, -side * 0.46)));
+    const motorCap = cyl(0.24, 0.30, 0.18, M.darkSteel, 10);
+    motorCap.rotation.z = Math.PI / 2;
+    wg.add(nm('aftMooringWinch', at(motorCap, -1.48, 0.88, -side * 0.46)));
+    // Panel kontrol winch berdiri + 3 tuas pengatur + pipa hidrolik pendek menuju motor
+    wg.add(nm('aftMooringWinch', at(new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.06, 0.60), M.darkSteel), -0.98, 0.65, side * 0.74)));
+    for (const lz of [-0.16, 0, 0.16]) {
+      wg.add(nm('aftMooringWinch', at(cyl(0.02, 0.02, 0.26, M.castIron, 6), -0.98, 1.30, side * 0.74 + lz)));
     }
-    // Warping head (kepala gulung tali) di ujung luar poros
-    const warp = cyl(0.24, 0.30, 0.42, M.castIron, 8);
+    wg.add(pipeBetween(new THREE.Vector3(-0.98, 0.62, side * 0.44), new THREE.Vector3(-0.98, 0.62, -side * 0.10), 0.045, M.castIron, 'aftMooringWinch', 6));
+    // Batang penuntun tali (roller guide) di sisi belakang/keluar drum
+    const guideBar = cyl(0.075, 0.075, 2.48, M.castIron, 8);
+    guideBar.rotation.x = Math.PI / 2;
+    wg.add(nm('aftMooringWinch', at(guideBar, 1.08, 0.56, 0)));
+    // Poros utama baja menerus menembus ke-3 rangka sampai warping head (0 melayang/terputus!)
+    const shaft = cyl(0.11, 0.11, 3.55, M.castIron, 8);
+    shaft.rotation.x = Math.PI / 2;
+    wg.add(nm('aftMooringDrum', at(shaft, 0.18, 0.92, side * 0.22)));
+    // 2 drum tali tambat utama (gulungan merah-cokelat) + 4 flens pemisah di antara ke-3 rangka
+    for (const dz of [-0.64, 0.64]) {
+      const coil = cyl(0.48, 0.48, 0.96, aftRopeMat, 10);
+      coil.rotation.x = Math.PI / 2;
+      wg.add(nm('aftMooringDrum', at(coil, 0.18, 0.92, dz)));
+      for (const fl of [-0.48, 0.48]) {
+        const flg = cyl(0.68, 0.68, 0.065, M.darkSteel, 10);
+        flg.rotation.x = Math.PI / 2;
+        wg.add(nm('aftMooringDrum', at(flg, 0.18, 0.92, dz + fl)));
+      }
+      // Roda tangan rem (brake handwheel) di puncak tiap drum
+      wg.add(nm('aftMooringWinch', at(cyl(0.028, 0.028, 0.28, M.steel, 6), -0.35, 1.42, dz)));
+      wg.add(nm('aftMooringWinch', at(cyl(0.20, 0.20, 0.035, M.steel, 8), -0.35, 1.57, dz)));
+    }
+    // Warping head (kepala gulung tali) bertumpu kokoh di ujung luar poros utama
+    const warp = cyl(0.22, 0.28, 0.44, M.castIron, 8);
     warp.rotation.x = Math.PI / 2;
-    wg.add(nm('aftMooringDrum', at(warp, 0.22, 0.88, side * 1.04)));
+    wg.add(nm('aftMooringDrum', at(warp, 0.18, 0.92, side * 1.62)));
     g.add(wg);
   }
 
   // Tiang bendera buritan miring ke belakang (stern flagstaff 📐) dengan flens dasar duduk kokoh di dek!
+  // Saat sekoci free-fall aktif, digeser ke sisi starboard (z = +2,85 m) di luar celah luncur ±2,35 m agar 0 bentrok ramp!
   const flagX = -loa / 2 + 0.85;
-  g.add(nm('sternFlagstaff', at(cyl(0.14, 0.18, 0.14, M.darkSteel, 10), flagX + 0.48, depth + 0.07, 0)));
+  const flagZ = lifeboatType === 'freefall' ? 2.85 : 0;
+  g.add(nm('sternFlagstaff', at(cyl(0.14, 0.18, 0.14, M.darkSteel, 10), flagX + 0.48, depth + 0.07, flagZ)));
   const flagStaff = cyl(0.045, 0.075, 4.4, M.steel, 8);
-  flagStaff.position.set(flagX, depth + 2.15, 0);
+  flagStaff.position.set(flagX, depth + 2.15, flagZ);
   flagStaff.rotation.z = 0.24;
   g.add(nm('sternFlagstaff', flagStaff));
 
@@ -1245,29 +1790,88 @@ function buildHullMarkings(spec) {
     ctx.fillText(`MV NUSANTARA ${classLabel.toUpperCase()}`, w / 2, h / 2, w - 64);
   });
 
-  // Canvas skala sarat vertikal putih (bow draft marks, 📷 MV MEDI SYDNEY REF-007) di bahu haluan
+  // Canvas skala sarat vertikal putih terkalibrasi tepat terhadap tinggi meter dari lunas y = 0 (bow draft marks, 📷 MV MEDI SYDNEY REF-007)
+  const draftMinM = 2;
+  const draftMaxM = Math.min(Math.floor(depth - 1.2), Math.ceil(draftLoaded + 2.0));
+  const draftPadM = 0.45;
+  const draftYBot = draftMinM - draftPadM;
+  const draftYTop = draftMaxM + draftPadM;
   const draftTex = canvasTexture(64, 512, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = '#f2f5f8';
-    ctx.font = 'bold 18px Inter, sans-serif';
+    ctx.font = 'bold 20px Inter, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const steps = 16;
-    for (let i = 0; i < steps; i++) {
-      const y = h - 20 - (i / (steps - 1)) * (h - 40);
-      const meters = 2 + i;
-      if (meters % 2 === 0) ctx.fillText(`${meters}M`, w * 0.5, y);
-      else ctx.fillRect(w * 0.35, y - 2, w * 0.30, 4);
+    for (let m = draftMinM; m <= draftMaxM; m++) {
+      const f = (m - draftYBot) / (draftYTop - draftYBot);
+      const y = h * (1 - f); // v = 0 di bawah (draftYBot), v = 1 di atas (draftYTop)
+      if (m % 2 === 0) ctx.fillText(`${m}M`, w * 0.5, y);
+      else ctx.fillRect(w * 0.34, y - 2, w * 0.32, 4);
     }
   });
 
-  const uDraft = 0.875;
-  const ptDLo = hullPoint(spec, uDraft, 0.12);
-  const ptDHi = hullPoint(spec, uDraft, Math.min(0.86, (draftLoaded + 2.0) / depth));
-  const ptDFwd = hullPoint(spec, uDraft + 0.015, 0.50);
-  const ptDMid = hullPoint(spec, uDraft, 0.50);
-  const draftH = Math.max(4.0, ptDHi.y - ptDLo.y);
-  const draftTiltX = Math.atan2(ptDHi.zHalf - ptDLo.zHalf, ptDHi.y - ptDLo.y);
+  // Pita skala sarat melengkung mengikuti kontur S-curve hullPoint (0 celah melayang, 0 terbenam, UV normal di Port & Starboard! 📷 REF-007)
+  const buildCurvedDraftMark = (side) => {
+    const uDraft = 0.875;
+    const vMin = THREE.MathUtils.clamp(draftYBot / depth, 0.06, 0.30);
+    const vMax = THREE.MathUtils.clamp(draftYTop / depth, 0.50, 0.90);
+    const nSeg = 12;
+    const duHalf = 0.55 / spec.loa;
+    const offsetOut = 0.045;
+    const pos = [];
+    const uv = [];
+    const idx = [];
+    const pA = new THREE.Vector3();
+    const pB = new THREE.Vector3();
+    const pU = new THREE.Vector3();
+    const nOut = new THREE.Vector3();
+
+    for (let k = 0; k <= nSeg; k++) {
+      const f = k / nSeg;
+      const vv = THREE.MathUtils.lerp(vMin, vMax, f);
+      const ptL = hullPoint(spec, uDraft - duHalf, vv);
+      const ptR = hullPoint(spec, uDraft + duHalf, vv);
+      const ptUp = hullPoint(spec, uDraft, Math.min(1.0, vv + 0.02));
+      const ptMid = hullPoint(spec, uDraft, vv);
+
+      // Normal luar permukaan lambung lokal di (uDraft, vv)
+      pA.set(ptR.x - ptL.x, ptR.y - ptL.y, side * (ptR.zHalf - ptL.zHalf));
+      pU.set(ptUp.x - ptMid.x, ptUp.y - ptMid.y, side * (ptUp.zHalf - ptMid.zHalf));
+      if (side > 0) nOut.crossVectors(pA, pU).normalize();
+      else nOut.crossVectors(pU, pA).normalize();
+
+      pA.set(ptL.x, ptL.y, side * ptL.zHalf).addScaledVector(nOut, offsetOut);
+      pB.set(ptR.x, ptR.y, side * ptR.zHalf).addScaledVector(nOut, offsetOut);
+      pos.push(pA.x, pA.y, pA.z, pB.x, pB.y, pB.z);
+      // Starboard (+Z): kamera menghadap -Z → kanan = +X (ptR → u=1), kiri = -X (ptL → u=0).
+      // Port (-Z): kamera menghadap +Z → kanan = -X (ptL → u=1), kiri = +X (ptR → u=0) agar angka TIDAK terbalik cermin!
+      if (side > 0) uv.push(0, f, 1, f);
+      else uv.push(1, f, 0, f);
+    }
+    for (let k = 0; k < nSeg; k++) {
+      const a = k * 2;
+      const b = a + 1;
+      const c = (k + 1) * 2 + 1;
+      const d = (k + 1) * 2;
+      if (side > 0) idx.push(a, b, c, a, c, d);
+      else idx.push(a, c, b, a, d, c);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({
+      map: draftTex,
+      transparent: true,
+      roughness: 0.6,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+    const m = new THREE.Mesh(geo, mat);
+    m.receiveShadow = true;
+    return nm('bowDraftMark', m);
+  };
 
   for (const side of [-1, 1]) {
     const plim = decal(3.6, 3.6, plimTex);
@@ -1280,26 +1884,20 @@ function buildHullMarkings(spec) {
     if (side < 0) nameSign.rotation.y = Math.PI;
     g.add(nm('shipNameMark', nameSign));
 
-    // Skala sarat vertikal di bahu haluan menempel sejajar lengkung kulit lambung (📷 REF-007)
-    const dMark = decal(1.1, draftH, draftTex);
-    const yawD = -Math.atan2(side * (ptDFwd.zHalf - ptDMid.zHalf), ptDFwd.x - ptDMid.x);
-    dMark.position.set(ptDMid.x, (ptDLo.y + ptDHi.y) * 0.5, side * (ptDMid.zHalf + 0.09));
-    dMark.rotation.y = side > 0 ? yawD : yawD + Math.PI;
-    dMark.rotation.x = side > 0 ? -draftTiltX : draftTiltX;
-    g.add(nm('bowDraftMark', dMark));
+    g.add(buildCurvedDraftMark(side));
   }
 
   return g;
 }
 
-export function buildHullAssembly(spec, holds, mats) {
+export function buildHullAssembly(spec, holds, mats, opts = {}) {
   const hullGroup = new THREE.Group();
   hullGroup.name = 'hullAssembly';
 
   const loft = buildLoftedHull(spec, mats);
   hullGroup.add(loft.group);
 
-  const deckAndHolds = buildMainDeckAndHolds(spec, holds, loft.deckOutline, mats);
+  const deckAndHolds = buildMainDeckAndHolds(spec, holds, loft.deckOutline, mats, opts);
   hullGroup.add(deckAndHolds.group);
 
   const bow = buildBowAndForecastle(spec, loft, mats);
@@ -1308,7 +1906,7 @@ export function buildHullAssembly(spec, holds, mats) {
   const stern = buildSternPropulsion(spec, mats);
   hullGroup.add(stern.group);
 
-  const mooring = buildMooringGear(spec);
+  const mooring = buildMooringGear(spec, holds, mats, bow.userData?.bowChockSockets ?? [], opts);
   hullGroup.add(mooring.group);
 
   const markings = buildHullMarkings(spec);

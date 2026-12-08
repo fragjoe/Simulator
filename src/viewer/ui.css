@@ -75,12 +75,26 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe1ec; fon
 #pick .crumb.ctx { cursor: default; }
 #pick .crumb.ctx:hover { background: transparent; }
 #pick .crumb.on { color: var(--ui-select); font-weight: 600; }
+#pick .crumbs.is-hidden .crumb.on { text-decoration: line-through; opacity: 0.72; }
 #pick .sep { color: var(--ui-muted); margin: 0 1px; }
 #pick .layer-btn { color: var(--ui-accent); gap: 4px; padding: 0 7px; font-family: var(--ui-mono); }
 
+/* ---------- Penanda objek disembunyikan sementara (di atas bar sudut kamera) ---------- */
+#hiddenBar {
+  position: fixed;
+  bottom: calc(var(--ui-gap) * 2 + var(--ui-btn) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: none;
+  align-items: center;
+  padding: 3px;
+}
+#hiddenBar .show-all-btn { color: var(--ui-accent); font-size: 12px; gap: 5px; padding: 0 9px; }
+
 /* Saat panel kanan terbuka, elemen tengah ikut ke tengah area yang terlihat */
-#pick, #views { transition: left 0.25s ease; }
-body.dock-open #pick, body.dock-open #views { left: calc((100% - var(--dock-w)) / 2); }
+#pick, #hiddenBar, #views { transition: left 0.25s ease; }
+body.dock-open #pick, body.dock-open #hiddenBar, body.dock-open #views { left: calc((100% - var(--dock-w)) / 2); }
 
 /* ---------- Penanda memuat (awal buka + live reload) ---------- */
 #loading {
@@ -444,8 +458,10 @@ html body .lil-gui .anim-bar button.anim-speed {
 
   /* Di HP panel Kontrol menimpa layar tanpa mendorong elemen tengah */
   body.dock-open #pick,
+  body.dock-open #hiddenBar,
   body.dock-open #views,
   body.dock-open #loading { left: 50%; }
+  #hiddenBar { bottom: calc(var(--ui-gap) * 2 + var(--ui-btn) + 12px + env(safe-area-inset-bottom)); }
 
   #pick {
     top: calc(var(--ui-gap) * 2 + var(--ui-btn) + 12px + env(safe-area-inset-top));

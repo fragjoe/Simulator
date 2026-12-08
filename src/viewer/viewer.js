@@ -219,9 +219,214 @@ const state = {
 };
 const SPEED_STEPS = [0.25, 0.5, 1, 1.5, 2];
 const WATER_NAMES = new Set(['seaWater', 'seaBed', 'waterContext']);
+const STORAGE_KEY = 'portsim.viewer.v1';
+const CUSTOM_PRESETS_URL = './src/assets/custom-presets.json';
 const paramsById = Object.fromEntries(
   REGISTRY.map((d) => [d.id, Object.fromEntries(Object.entries(d.params).map(([k, v]) => [k, v.value]))])
 );
+let customPresets = {}; // { [assetId]: { [presetName]: { ...params } } }
+
+function mergedPresets(def) {
+  return { ...(def.presets || {}), ...(customPresets[def.id] || {}) };
+}
+
+function showNotice(text) {
+  let el = document.getElementById('viewerNotice');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'viewerNotice';
+    Object.assign(el.style, {
+      position: 'fixed', left: '50%', bottom: '18px', transform: 'translateX(-50%)',
+      background: 'rgba(24,28,34,0.92)', color: '#f4f6f8', padding: '7px 14px',
+      borderRadius: '8px', fontSize: '12px', zIndex: '9999', pointerEvents: 'none',
+      boxShadow: '0 4px 16px rgba(0,0,0,0.28)', transition: 'opacity .25s ease', opacity: '0',
+    });
+    document.body.appendChild(el);
+  }
+  el.textContent = text;
+  el.style.opacity = '1';
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.style.opacity = '0'; }, 2600);
+}
+
+async function loadCustomPresets() {
+  try {
+    const res = await fetch(CUSTOM_PRESETS_URL, { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data && typeof data.presets === 'object' && data.presets !== null) {
+      customPresets = data.presets;
+    }
+  } catch { /* abaikan bila file belum tersedia */ }
+}
+
+async function persistCustomPresets({ silent = false } = {}) {
+  try {
+    const res = await fetch('/__save-presets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ presets: customPresets }),
+    });
+    if (res.ok) {
+      if (!silent) showNotice('Preset tersimpan ke src/assets/custom-presets.json');
+      return { savedToFile: true };
+    }
+  } catch { /* fallback untuk mode statis (mis. GitHub Pages) */ }
+  // Fallback unduh JSON bila berjalan tanpa serve.py
+  if (!silent) {
+    const blob = new Blob([`${JSON.stringify({ presets: customPresets }, null, 2)}\n`], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.download = 'custom-presets.json';
+    a.href = URL.createObjectURL(blob);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    showNotice('Server lokal nonaktif — file custom-presets.json diunduh');
+  }
+  return { savedToFile: false };
+}
+
+async function savePresetFor(id, name, { silent = false } = {}) {
+  const def = REGISTRY.find((d) => d.id === id);
+  const cleanName = typeof name === 'string' ? name.trim() : '';
+  if (!def || !cleanName || cleanName === 'Kustom') return false;
+  const snapshot = {};
+  for (const k of Object.keys(def.params)) snapshot[k] = paramsById[id][k];
+  if (!customPresets[id]) customPresets[id] = {};
+  customPresets[id][cleanName] = snapshot;
+  const out = await persistCustomPresets({ silent });
+  if (state.mode === 'Satu aset' && state.id === id) buildGui();
+  return out;
+}
+
+async function deletePresetFor(id, name, { silent = false } = {}) {
+  if (!customPresets[id] || !(name in customPresets[id])) return false;
+  delete customPresets[id][name];
+  if (!Object.keys(customPresets[id]).length) delete customPresets[id];
+  const out = await persistCustomPresets({ silent });
+  if (state.mode === 'Satu aset' && state.id === id) buildGui();
+  return out;
+}
+
+let sessionReady = false;
+let saveTimer = null;
+
+function isVec3Arr(a) {
+  return Array.isArray(a) && a.length === 3 && a.every((n) => typeof n === 'number' && Number.isFinite(n));
+}
+
+function saveSession() {
+  if (!sessionReady || !actives.length) return;
+  try {
+    const joints = {};
+    if (state.mode === 'Satu aset' && actives[0]) {
+      for (const j of Object.values(actives[0].asset.joints)) joints[j.name] = j.value;
+    }
+    const payload = {
+      id: state.id,
+      mode: state.mode,
+      paramsById,
+      display: {
+        ao: state.ao,
+        water: state.water,
+        autoRotate: state.autoRotate,
+        wireframe: state.wireframe,
+        pivots: state.pivots,
+        sockets: state.sockets,
+      },
+      anim: {
+        play: state.play,
+        speed: state.speed,
+        phase: state.phase,
+      },
+      joints,
+      cam: {
+        pos: camera.position.toArray(),
+        target: controls.target.toArray(),
+      },
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+  } catch { /* abaikan bila localStorage diblokir */ }
+}
+
+function scheduleSave(delay = 180) {
+  if (!sessionReady) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveSession, delay);
+}
+
+function clearSession() {
+  try { localStorage.removeItem(STORAGE_KEY); } catch { /* abaikan */ }
+}
+
+function loadSession() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data || typeof data !== 'object') return null;
+
+    if (data.mode === 'Satu aset' || data.mode === 'Galeri') state.mode = data.mode;
+    if (typeof data.id === 'string' && REGISTRY.some((d) => d.id === data.id)) state.id = data.id;
+
+    if (data.paramsById && typeof data.paramsById === 'object') {
+      for (const def of REGISTRY) {
+        const saved = data.paramsById[def.id];
+        if (!saved || typeof saved !== 'object') continue;
+        for (const [k, spec] of Object.entries(def.params)) {
+          if (!(k in saved)) continue;
+          const v = saved[k];
+          if (spec.options) {
+            const allowed = Array.isArray(spec.options) ? spec.options : Object.values(spec.options);
+            if (allowed.includes(v)) paramsById[def.id][k] = v;
+          } else if (typeof spec.value === 'number') {
+            if (typeof v === 'number' && Number.isFinite(v)) {
+              const clamped = Math.max(spec.min ?? -Infinity, Math.min(spec.max ?? Infinity, v));
+              paramsById[def.id][k] = clamped;
+            }
+          } else if (typeof spec.value === typeof v) {
+            paramsById[def.id][k] = v;
+          }
+        }
+      }
+    }
+
+    if (data.display && typeof data.display === 'object') {
+      for (const key of ['ao', 'water', 'autoRotate', 'wireframe', 'pivots', 'sockets']) {
+        if (typeof data.display[key] === 'boolean') state[key] = data.display[key];
+      }
+    }
+
+    if (data.anim && typeof data.anim === 'object') {
+      if (typeof data.anim.play === 'boolean') state.play = data.anim.play;
+      if (typeof data.anim.speed === 'number' && SPEED_STEPS.includes(data.anim.speed)) state.speed = data.anim.speed;
+      if (typeof data.anim.phase === 'number' && Number.isFinite(data.anim.phase)) {
+        state.phase = Math.max(0, Math.min(1, data.anim.phase));
+      }
+    }
+
+    const cam = data.cam && isVec3Arr(data.cam.pos) && isVec3Arr(data.cam.target) ? data.cam : null;
+    const joints = data.joints && typeof data.joints === 'object' ? data.joints : null;
+    return { cam, joints };
+  } catch {
+    return null;
+  }
+}
+
+function restoreCamera(cam) {
+  const box = sceneBox();
+  const size = box.getSize(new THREE.Vector3());
+  const sceneR = Math.max(size.x, size.y, size.z, 1) * 0.5;
+  camera.position.set(...cam.pos);
+  controls.target.set(...cam.target);
+  const dist = Math.max(0.2, camera.position.distanceTo(controls.target));
+  camera.near = Math.max(0.02, Math.min(dist / 200, sceneR / 100));
+  camera.far = Math.max(dist * 20, sceneR * 40, 2000);
+  camera.updateProjectionMatrix();
+  const fogBase = Math.max(dist, sceneR * 2);
+  scene.fog.near = fogBase * 2;
+  scene.fog.far = fogBase * 8;
+  controls.update();
+}
 
 let actives = []; // [{ def, asset }]
 const helpers = new THREE.Group();
@@ -270,6 +475,7 @@ function build({ reframe = true } = {}) {
   buildGui();
   updateInfo();
   onBuild();
+  scheduleSave();
 }
 
 function sceneBox() {
@@ -317,6 +523,7 @@ function frame() {
   camera.updateProjectionMatrix();
   scene.fog.near = dist * 2;
   scene.fog.far = dist * 8;
+  scheduleSave();
 }
 
 function fitShadow() {
@@ -565,6 +772,7 @@ function buildAnimPlayer(container) {
     const nextIdx = Math.max(0, (idx === -1 ? SPEED_STEPS.length : idx) - 1);
     state.speed = SPEED_STEPS[nextIdx];
     syncAnimUi();
+    scheduleSave();
   };
 
   const playBtn = document.createElement('button');
@@ -573,6 +781,7 @@ function buildAnimPlayer(container) {
   playBtn.onclick = () => {
     state.play = !state.play;
     syncAnimUi();
+    scheduleSave();
   };
 
   const fasterBtn = document.createElement('button');
@@ -585,6 +794,7 @@ function buildAnimPlayer(container) {
     const idx = SPEED_STEPS.findIndex((v) => v > state.speed + 1e-6);
     state.speed = idx === -1 ? SPEED_STEPS[SPEED_STEPS.length - 1] : SPEED_STEPS[idx];
     syncAnimUi();
+    scheduleSave();
   };
 
   const speedBtn = document.createElement('button');
@@ -594,6 +804,7 @@ function buildAnimPlayer(container) {
   speedBtn.onclick = () => {
     state.speed = 1;
     syncAnimUi();
+    scheduleSave();
   };
 
   bar.append(resetBtn, slowerBtn, playBtn, fasterBtn, speedBtn);
@@ -612,6 +823,7 @@ function buildAnimPlayer(container) {
     state.play = false;
     scrub.style.setProperty('--pct', `${(state.phase * 100).toFixed(1)}%`);
     syncAnimUi();
+    scheduleSave();
   });
   syncAnimUi(true);
 }
@@ -645,16 +857,17 @@ function buildGui() {
     const { def, asset } = actives[0];
     const p = paramsById[def.id];
     const fp = tf(gui.addFolder(''), 'settings', 'Parameter', 'parameter aset');
-    if (def.presets && Object.keys(def.presets).length) {
-      const presetNames = Object.keys(def.presets);
-      const matched = presetNames.find((name) =>
-        Object.entries(def.presets[name]).every(([pk, pv]) => p[pk] === pv)
-      );
+    const allPresets = mergedPresets(def);
+    const presetNames = Object.keys(allPresets);
+    const matched = presetNames.find((name) =>
+      Object.entries(allPresets[name]).every(([pk, pv]) => p[pk] === pv)
+    );
+    if (presetNames.length) {
       const presetState = { preset: matched ?? 'Kustom' };
       const pc = fp.add(presetState, 'preset', ['Kustom', ...presetNames]).name('Preset');
       pc.onChange((name) => {
-        if (name === 'Kustom' || !def.presets[name]) return;
-        Object.assign(p, def.presets[name]);
+        if (name === 'Kustom' || !allPresets[name]) return;
+        Object.assign(p, allPresets[name]);
         build({ reframe: false });
       });
     }
@@ -667,13 +880,39 @@ function buildGui() {
       c.name(spec.label ?? k);
       c.onFinishChange(() => build({ reframe: false }));
     }
+    // Simpan / hapus preset parameter ke file proyek (§51; ID kode tidak diubah dari preview)
+    t(fp.add({
+      save: () => {
+        const isCustom = matched && customPresets[def.id]?.[matched];
+        const suggested = isCustom ? matched : `${def.label} kustom`;
+        const name = prompt('Nama preset yang akan disimpan ke file proyek:', suggested);
+        if (name && name.trim()) savePresetFor(def.id, name);
+      },
+    }, 'save'), 'device-floppy', 'simpan preset', 'simpan parameter saat ini ke src/assets/custom-presets.json');
+    if (matched && customPresets[def.id]?.[matched]) {
+      t(fp.add({
+        del: () => {
+          if (confirm(`Hapus preset kustom "${matched}"?`)) deletePresetFor(def.id, matched);
+        },
+      }, 'del'), 'trash', 'hapus preset', `hapus preset kustom "${matched}"`);
+    }
 
     const joints = Object.values(asset.joints);
     if (joints.length) {
       const fj = tf(gui.addFolder(''), 'rotate-clockwise-2', 'Joint', 'joint: gerak manual (animasi berhenti)');
+      const subFolders = new Map();
       for (const j of joints) {
+        let targetFolder = fj;
+        if (j.group) {
+          if (!subFolders.has(j.group)) {
+            const sf = fj.addFolder(j.group);
+            sf.close();
+            subFolders.set(j.group, sf);
+          }
+          targetFolder = subFolders.get(j.group);
+        }
         const step = j.max - j.min > 10 ? 1 : 0.01;
-        fj.add(j, 'value', j.min, j.max, step)
+        targetFolder.add(j, 'value', j.min, j.max, step)
           .decimals(step < 1 ? 2 : 0)
           .name(`${j.label ?? j.name}${j.unit ? ` (${j.unit})` : ''}`)
           .listen()
@@ -682,20 +921,21 @@ function buildGui() {
             asset.set(j.name, v);
             gui.controllersRecursive().forEach((c) => c.updateDisplay());
             syncAnimUi();
+            scheduleSave();
           });
       }
     }
   }
 
   const fv = tf(gui.addFolder(''), 'eye', 'Tampilan', 'tampilan');
-  t(fv.add(state, 'autoRotate').listen(), 'rotate-360', 'orbit', 'kamera berputar otomatis');
-  t(fv.add(state, 'ao'), 'shadow', 'ambient occlusion', 'Ground-Truth Ambient Occlusion (GTAO): bayangan kontak halus di sudut & celah');
+  t(fv.add(state, 'autoRotate').listen().onChange(() => scheduleSave()), 'rotate-360', 'orbit', 'kamera berputar otomatis');
+  t(fv.add(state, 'ao').onChange(() => scheduleSave()), 'shadow', 'ambient occlusion', 'Ground-Truth Ambient Occlusion (GTAO): bayangan kontak halus di sudut & celah');
   if (hasWater()) {
-    t(fv.add(state, 'water').onChange(applyDisplay), 'ripple', 'water', 'tampilkan permukaan air');
+    t(fv.add(state, 'water').onChange(() => { applyDisplay(); scheduleSave(); }), 'ripple', 'water', 'tampilkan permukaan air');
   }
-  t(fv.add(state, 'wireframe').onChange(applyDisplay), 'grid-pattern', 'wireframe', 'lihat segitiga penyusun');
-  t(fv.add(state, 'pivots').onChange(applyDisplay), 'axis-x', 'pivot', 'tampilkan pivot (titik engsel)');
-  t(fv.add(state, 'sockets').onChange(applyDisplay), 'plug-connected', 'socket', 'tampilkan socket (titik sambung)');
+  t(fv.add(state, 'wireframe').onChange(() => { applyDisplay(); scheduleSave(); }), 'grid-pattern', 'wireframe', 'lihat segitiga penyusun');
+  t(fv.add(state, 'pivots').onChange(() => { applyDisplay(); scheduleSave(); }), 'axis-x', 'pivot', 'tampilkan pivot (titik engsel)');
+  t(fv.add(state, 'sockets').onChange(() => { applyDisplay(); scheduleSave(); }), 'plug-connected', 'socket', 'tampilkan socket (titik sambung)');
   t(fv.add({ f: frame }, 'f'), 'maximize', 'default', 'kembalikan kamera ke posisi default');
   t(fv.add({ s: screenshot }, 's'), 'photo-down', '.PNG', 'simpan gambar (.PNG)');
   applyDock();
@@ -731,6 +971,7 @@ function resetPose() {
   }
   gui?.controllersRecursive().forEach((c) => c.updateDisplay());
   syncAnimUi();
+  scheduleSave();
 }
 
 function screenshot() {
@@ -817,15 +1058,37 @@ addEventListener('resize', () => {
 });
 
 setupQc({ renderer, camera, controls, scene, state, getActives: () => actives, fitDist });
+await loadCustomPresets();
+const restored = loadSession();
 buildList();
-build();
+build({ reframe: !restored?.cam });
+if (restored?.cam) restoreCamera(restored.cam);
+if (restored && !state.play && actives.length) {
+  for (const { asset } of actives) asset.demo?.(state.phase);
+  if (state.mode === 'Satu aset' && restored.joints) {
+    const { asset } = actives[0];
+    for (const [k, v] of Object.entries(restored.joints)) {
+      if (asset.joints[k] && typeof v === 'number' && Number.isFinite(v)) asset.set(k, v);
+    }
+  }
+  gui?.controllersRecursive().forEach((c) => c.updateDisplay());
+  syncAnimUi(true);
+}
+state._lastPhase = state.phase;
+sessionReady = true;
+controls.addEventListener('change', () => scheduleSave(250));
+addEventListener('pagehide', saveSession);
+addEventListener('beforeunload', saveSession);
 tick();
 // Frame pertama sudah tergambar: sembunyikan penanda "Memuat…"
 document.getElementById('loading')?.classList.add('hide');
 
 // Akses debug dari konsol browser: __viewer.state, __viewer.camera, dll.
 window.__viewer = {
-  state, camera, controls, scene, renderer, paramsById, frame, pickInfoAt, pickStackInfoAt, pickPanelText,
+  state, camera, controls, scene, renderer, paramsById, frame, pickInfoAt, pickStackInfoAt, pickPanelText, clearSession,
+  savePreset: (id, name, opts) => savePresetFor(id, name, opts),
+  deletePreset: (id, name, opts) => deletePresetFor(id, name, opts),
+  getCustomPresets: () => structuredClone(customPresets),
   get actives() { return actives; },
   // Bangun ulang aset tertentu (dipakai untuk pemeriksaan otomatis)
   show(id, params = {}) {
@@ -837,10 +1100,11 @@ window.__viewer = {
   },
   applyPreset(id, presetName) {
     const def = REGISTRY.find((d) => d.id === id);
-    if (!def?.presets?.[presetName]) return false;
+    const all = def ? mergedPresets(def) : null;
+    if (!all?.[presetName]) return false;
     state.mode = 'Satu aset';
     state.id = id;
-    Object.assign(paramsById[id], def.presets[presetName]);
+    Object.assign(paramsById[id], all[presetName]);
     buildList();
     build();
     return true;

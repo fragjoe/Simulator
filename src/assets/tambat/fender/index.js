@@ -17,6 +17,7 @@ import { paint, M } from '../../../core/materials.js';
 import { rbox, cyl, lathe, at, nm, shadowAll } from '../../../core/helpers.js';
 import { seg, spring } from '../../../core/anim.js';
 import { createBolt } from '../../../komponen/fasteners.js';
+import { layChainCatenary } from '../../../komponen/catenary.js';
 
 const PANEL_COLORS = { 'Kuning': '#f2b705', 'Biru tua': '#24456e', 'Oranye': '#e0661f', 'Hitam': '#2a2a2c' };
 
@@ -34,24 +35,12 @@ function chain(n, linkR = 0.05) {
   return g;
 }
 
-function layChain(links, A, B, sag = 0.08) {
-  const n = links.children.length;
-  const dir = new THREE.Vector3();
-  const q = new THREE.Quaternion();
-  for (let i = 0; i < n; i++) {
-    const t = (i + 0.5) / n;
-    const pt = A.clone().lerp(B, t);
-    pt.y -= Math.sin(Math.PI * t) * sag;
-    const t2 = Math.min(1, t + 0.01);
-    const pt2 = A.clone().lerp(B, t2);
-    pt2.y -= Math.sin(Math.PI * t2) * sag;
-    dir.subVectors(pt2, pt).normalize();
-    q.setFromUnitVectors(new THREE.Vector3(1, 0, 0), dir);
-    const l = links.children[i];
-    l.position.copy(pt);
-    l.quaternion.copy(q);
-    if (i % 2) l.rotateX(Math.PI / 2);
-  }
+// Shackle kecil penghubung ujung rantai ke angkur dinding & telinga panel (📐 terminasi rantai §28)
+function makeShackle(s) {
+  const sh = new THREE.Mesh(new THREE.TorusGeometry(0.055 * s, 0.015 * s, 8, 16), M.steel);
+  sh.name = 'chainShackle';
+  sh.castShadow = true;
+  return sh;
 }
 
 // Kembalikan { group, setCompression(c), depth, height }. Titik asal = pusat flens di muka dinding (z=0).
@@ -115,34 +104,48 @@ export function buildFender({ scale = 1, panelColor = 'Kuning' } = {}) {
     lug.position.set(fx * pw, fy * ph, 0.06);
     lug.name = 'chainLug';
     panel.add(lug);
-    return lug.position;
+    const sh = makeShackle(s);
+    sh.position.set(fx * pw, fy * ph, 0.015);
+    sh.rotation.y = Math.PI / 2;
+    panel.add(sh);
+    return new THREE.Vector3(fx * pw, fy * ph, 0.015);
   });
   g.add(panel);
 
-  // Rantai: 2 rantai berat (atas) + 2 rantai geser (samping)
+  // Rantai: 2 rantai berat (atas) + 2 rantai geser (samping) memakai kurva catenary berpanjang tetap (§21)
+  const panelZ0 = 0.06 + H;
+  const linkR = 0.05 * s;
   const anchors = [
     [-0.42 * pw, 0.5 * ph + 0.45 * s], [0.42 * pw, 0.5 * ph + 0.45 * s],
     [-0.5 * pw - 0.7 * s, -0.1 * ph], [0.5 * pw + 0.7 * s, -0.1 * ph],
   ];
-  const chains = anchors.map(([x, y]) => {
+  const chains = anchors.map(([x, y], i) => {
     g.add(nm('chainAnchor', at(rbox(0.18, 0.18, 0.06, M.darkSteel, { bevel: 0.01 }), x, y, 0.03)));
-    const c = chain(9, 0.05 * s);
+    const sh = makeShackle(s);
+    sh.position.set(x, y, 0.075);
+    sh.rotation.y = Math.PI / 2;
+    g.add(sh);
+    const anchor = new THREE.Vector3(x, y, 0.085);
+    const lugAtZero = lugs[i].clone().add(new THREE.Vector3(0, 0, panelZ0));
+    // ❓ asumsi panjang rantai tetap = jarak bebas (compression=0) × 1,035 agar kendur alami
+    const length = anchor.distanceTo(lugAtZero) * 1.035;
+    const count = Math.max(8, Math.round(length / (2.1 * linkR)));
+    const c = chain(count, linkR);
     g.add(c);
-    return { c, anchor: new THREE.Vector3(x, y, 0.08) };
+    return { c, anchor, length };
   });
 
-  const panelZ0 = 0.06 + H;
   function setCompression(c) {
     const k = 1 - 0.55 * c;
     coneMesh.scale.set(1 + 0.1 * c, k, 1 + 0.1 * c);
     panel.position.z = 0.06 + H * k;
-    chains.forEach(({ c: ch, anchor }, i) => {
+    chains.forEach(({ c: ch, anchor, length }, i) => {
       const lug = lugs[i].clone().add(panel.position);
-      layChain(ch, anchor, lug, 0.05 + 0.25 * c);
+      layChainCatenary(ch, anchor, lug, length);
     });
   }
   setCompression(0);
-  return { group: shadowAll(g), setCompression, depth: panelZ0 + 0.27 * s, height: ph };
+  return { group: shadowAll(g), setCompression, depth: panelZ0 + 0.27 * s, height: ph, chainLengths: chains.map((c) => c.length) };
 }
 
 export default {
@@ -171,6 +174,7 @@ export default {
     padBolt: 'Baut bantalan',
     chainLug: 'Telinga rantai',
     chainAnchor: 'Angkur rantai',
+    chainShackle: 'Shackle rantai',
     chain: 'Rantai',
     chainLink: 'Mata rantai',
     quayWallContext: 'Dinding dermaga (konteks)',

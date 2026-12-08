@@ -8,6 +8,8 @@ let ctx; // { renderer, camera, controls, scene, state, getActives }
 let selected = null; // { obj: Object3D, part: MergedPart | null }
 let selectedLocalMat = null; // matriks kotak lokal untuk boxHelper bagian mergedParts
 let boxHelper = null;
+// Daftar bagian yang disembunyikan sementara (tidak disimpan ke localStorage; reload/ganti aset kembali normal).
+const hiddenMap = new Map(); // key -> { target, backup?: Float32Array, prevVisible?: boolean }
 const ray = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const indexCache = new WeakMap(); // cache indeks jalur & jumlah bagian per asset.root
@@ -26,7 +28,7 @@ export const ic = (name) => `<i class="ti ti-${name}"></i>`;
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
 function injectUi() {
-  for (const [id, cls] of [['pick', 'ui-panel'], ['views', 'ui-panel'], ['qcTip', '']]) {
+  for (const [id, cls] of [['pick', 'ui-panel'], ['hiddenBar', 'ui-panel'], ['views', 'ui-panel'], ['qcTip', '']]) {
     const el = document.createElement('div');
     el.id = id;
     el.className = cls;
@@ -148,6 +150,91 @@ function chainOf(obj, root) {
 const pathOf = (obj, root) => chainOf(obj, root).map((o) => o.name).join(' › ');
 const normalizeTarget = (t) => (!t ? null : 'obj' in t ? t : { obj: t, part: null });
 const targetKey = (t) => (t.part ? `${t.obj.uuid}:${t.part.startFace}` : t.obj.uuid);
+
+function isTargetHidden(target) {
+  return target ? hiddenMap.has(targetKey(target)) : false;
+}
+
+function setMergedPartHidden(obj, part, hide, existingBackup = null) {
+  const pos = obj.geometry?.attributes?.position;
+  if (!pos) return null;
+  const fStart = part.startFace * 3 * 3;
+  const fEnd = part.endFace * 3 * 3;
+  if (hide) {
+    const backup = pos.array.slice(fStart, fEnd);
+    pos.array.fill(0, fStart, fEnd);
+    pos.needsUpdate = true;
+    return backup;
+  }
+  if (existingBackup) {
+    pos.array.set(existingBackup, fStart);
+    pos.needsUpdate = true;
+  }
+  return null;
+}
+
+function updateHiddenBar() {
+  const bar = document.getElementById('hiddenBar');
+  if (!bar) return;
+  const n = hiddenMap.size;
+  if (!n) {
+    bar.style.display = 'none';
+    bar.innerHTML = '';
+    return;
+  }
+  bar.innerHTML = '';
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'ui-btn show-all-btn';
+  b.innerHTML = `${ic('eye')}<span>Tampilkan semua (${n})</span>`;
+  tipOn(b, 'tampilkan semua bagian yang disembunyikan (Shift+V)');
+  b.onclick = () => showAllHidden();
+  bar.appendChild(b);
+  bar.style.display = 'flex';
+}
+
+function toggleHide(rawTarget) {
+  const target = normalizeTarget(rawTarget);
+  if (!target) return false;
+  const key = targetKey(target);
+  const existing = hiddenMap.get(key);
+  if (existing) {
+    if (target.part) setMergedPartHidden(target.obj, target.part, false, existing.backup);
+    else target.obj.visible = existing.prevVisible ?? true;
+    hiddenMap.delete(key);
+  } else {
+    if (target.part) {
+      const backup = setMergedPartHidden(target.obj, target.part, true);
+      if (!backup) return false;
+      hiddenMap.set(key, { target, backup });
+    } else {
+      const prevVisible = target.obj.visible;
+      target.obj.visible = false;
+      hiddenMap.set(key, { target, prevVisible });
+    }
+  }
+  lastPick.x = -999; // klik berikutnya di titik sama langsung raycast ulang menembus bagian tersembunyi
+  updateHiddenBar();
+  if (selected && targetKey(selected) === key) {
+    // Perbarui tombol mata & tanda sembunyi pada panel #pick tanpa menghilangkan pilihan kotak ungu.
+    select(selected, { keepStack: false });
+  }
+  return !existing;
+}
+
+function showAllHidden() {
+  if (!hiddenMap.size) return 0;
+  const count = hiddenMap.size;
+  for (const entry of hiddenMap.values()) {
+    const { target } = entry;
+    if (target.part) setMergedPartHidden(target.obj, target.part, false, entry.backup);
+    else target.obj.visible = entry.prevVisible ?? true;
+  }
+  hiddenMap.clear();
+  updateHiddenBar();
+  if (selected) select(selected, { keepStack: true });
+  return count;
+}
 
 function findMergedPart(parts, faceIndex) {
   if (!parts?.length || faceIndex == null) return null;
@@ -372,6 +459,8 @@ function select(rawTarget, { keepStack = false } = {}) {
       addCrumb(labelOf(d.def, seg), null, isLast);
     });
   }
+  const hiddenNow = isTargetHidden(target);
+  if (hiddenNow) crumbs.classList.add('is-hidden');
   tipOn(crumbs, () => tipHtml(d));
 
   el.innerHTML = '';
@@ -396,6 +485,12 @@ function select(rawTarget, { keepStack = false } = {}) {
       'layer-btn'
     );
   }
+  btn(
+    ic(hiddenNow ? 'eye' : 'eye-off'),
+    hiddenNow ? 'tampilkan kembali (V)' : 'sembunyikan bagian ini (V)',
+    () => toggleHide(target),
+    `hide-btn${hiddenNow ? ' on' : ''}`
+  );
   btn(ic('copy'), `salin kode\n${d.code}`, async (e) => {
     const b = e.currentTarget;
     try {
@@ -444,7 +539,7 @@ function pickStackAt(clientX, clientY) {
     const part = findMergedPart(h.object.userData?.mergedParts, h.faceIndex);
     const t = { obj: h.object, part };
     const k = targetKey(t);
-    if (seen.has(k)) continue;
+    if (seen.has(k) || hiddenMap.has(k)) continue;
     seen.add(k);
     (h.object.material?.transparent ? trans : solid).push(t);
     if (solid.length + trans.length >= 12) break;
@@ -525,7 +620,7 @@ function buildViews() {
   el.insertAdjacentHTML('beforeend', '<span class="ui-sep help-sep"></span>');
   add(
     ic('help-circle'),
-    'seret: putar · scroll: zoom\nklik kanan: geser\narahkan: intip · klik: pilih\nklik ulang: lapis belakang',
+    'seret: putar · scroll: zoom\nklik kanan: geser\narahkan: intip · klik: pilih\nklik ulang: lapis belakang\nV: sembunyi/tampil · Shift+V: tampil semua',
     () => {},
     'help'
   );
@@ -568,12 +663,31 @@ export function setupQc(c) {
     lastPick.idx = 0;
     select(stack[0], { keepStack: true });
   });
+  const isTyping = (t) =>
+    t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
   addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') select(null);
+    if (e.key === 'Escape') {
+      select(null);
+      return;
+    }
+    if (isTyping(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key.toLowerCase() === 'v') {
+      if (e.shiftKey) {
+        if (hiddenMap.size) {
+          e.preventDefault();
+          showAllHidden();
+        }
+      } else if (selected) {
+        e.preventDefault();
+        toggleHide(selected);
+      }
+    }
   });
 }
 
 export function onBuild() {
+  hiddenMap.clear();
+  updateHiddenBar();
   select(null);
   buildViews();
 }

@@ -17,6 +17,7 @@ import { paint, M } from '../../../core/materials.js';
 import { rbox, cyl, lathe, at, nm, shadowAll } from '../../../core/helpers.js';
 import { spring, seg } from '../../../core/anim.js';
 import { createAnchorBolt } from '../../../komponen/fasteners.js';
+import { solveCatenary, CatenaryCurve } from '../../../komponen/catenary.js';
 
 const SWL = { '30 t': 0.75, '50 t': 0.85, '100 t': 1.0, '150 t': 1.15 }; // ❓ asumsi skala kapasitas
 const COLORS = {
@@ -127,6 +128,7 @@ export default {
     deckContext: 'Geladak (konteks)',
     chock: 'Chock kapal',
     ropeEye: 'Mata tali',
+    eyeSplice: 'Anyaman mata tali (eye splice)',
     mooringRope: 'Tali tambat',
   },
 
@@ -166,33 +168,114 @@ export default {
     hull.add(chock);
     R.add(hull);
 
-    // Mata tali (eye splice) melingkari leher bollard
-    const eye = new THREE.Mesh(new THREE.TorusGeometry(neckR + 0.04, 0.04, 10, 40), M.rope);
-    eye.rotation.x = Math.PI / 2 - 0.25;
-    eye.position.set(0, neckY, 0.02);
+    // Mata tali + soft eye splice (📐 terminasi tali §28) melingkari leher bollard.
+    // Grup diputar mengikuti arah awal kurva catenary agar tali tersambung mulus tanpa celah.
+    const ropeR = 0.04;
+    const eyeR = neckR + ropeR + 0.004;
+    const spliceLen = 0.34;
+    const eyeGroup = new THREE.Group();
+    eyeGroup.position.set(0, neckY, 0);
+
+    const eye = new THREE.Mesh(new THREE.TorusGeometry(eyeR, ropeR, 12, 40), M.rope);
+    eye.rotation.x = Math.PI / 2;
+    eye.castShadow = true;
     eye.name = 'ropeEye';
-    R.add(eye);
+    eyeGroup.add(eye);
+
+    // Bagian peralihan eye splice: menebal di pertemuan dua untai lalu meruncing ke radius tali
+    const splice = lathe([
+      [0.01, 0],
+      [ropeR * 1.55, 0.02],
+      [ropeR * 1.62, 0.06],
+      [ropeR * 1.45, 0.14],
+      [ropeR * 1.22, 0.23],
+      [ropeR * 1.04, 0.30],
+      [ropeR, spliceLen],
+    ], M.rope, 20);
+    splice.rotation.x = Math.PI / 2;
+    splice.position.set(0, 0, eyeR - 0.015);
+    splice.name = 'eyeSplice';
+    eyeGroup.add(splice);
+    R.add(eyeGroup);
 
     const rope = new THREE.Mesh(new THREE.BufferGeometry(), M.rope);
     rope.castShadow = true;
     rope.name = 'mooringRope';
     R.add(rope);
-    const p0 = new THREE.Vector3(0, neckY, neckR + 0.06);
-    const curve = new THREE.QuadraticBezierCurve3(p0, new THREE.Vector3(), new THREE.Vector3());
+
+    // Titik keluar tali di ujung eyeSplice dalam koordinat lokal eyeGroup (masuk 1 cm agar 0 celah)
+    const tipLocalZ = eyeR + spliceLen - 0.025;
+    const hullZMin = 7.7; // ❓ asumsi jarak kapal saat tali kendur (tidak menyentuh bibir dermaga)
+    const hullZMax = 8.6; // ❓ asumsi jarak kapal saat tali tegang penuh
+    const chockY = 3.0;   // hull.y (-3.5) + chock.y (6.5)
+
+    // Hitung panjang tali tetap dari kondisi tegang penuh (v = 1) + kelonggaran kecil 1,5 cm
+    const roughEndMax = new THREE.Vector3(0, chockY, hullZMax - 0.14);
+    const roughDirMax = roughEndMax.clone().sub(new THREE.Vector3(0, neckY, 0)).normalize();
+    const roughStartMax = new THREE.Vector3(0, neckY, 0).addScaledVector(roughDirMax, tipLocalZ);
+    const ropeLength = roughStartMax.distanceTo(roughEndMax) + 0.015; // ❓ panjang tali tetap (catenary §21)
+    a.info = { ropeLength };
+
+    const tipWorld = new THREE.Vector3();
+    const endWorld = new THREE.Vector3();
+    const tan0 = new THREE.Vector3();
+
+    function eyeTipWorld(rx, target) {
+      // Di Three.js, rotasi X sebesar rx memetakan (0, 0, tipLocalZ) → (0, -sin(rx)*tipLocalZ, cos(rx)*tipLocalZ)
+      return target.set(0, neckY - Math.sin(rx) * tipLocalZ, Math.cos(rx) * tipLocalZ);
+    }
+
+    // Evaluasi apakah kurva catenary bebas turun melewati bibir beton dermaga (z <= 1.22, y <= 0.04 + ropeR).
+    // Jika menyentuh bibir dermaga, tali bersandar di tepi bibir lalu menggantung bebas dengan total panjang tetap (§21).
+    const edgeZ = 1.20;
+    const edgeY = 0.045 + ropeR;
+    const edgePt = new THREE.Vector3(0, edgeY, edgeZ);
+    const sampleTmp = new THREE.Vector3();
+
+    function buildRopeCurve(start, end, totalLen) {
+      const free = solveCatenary(start, end, totalLen);
+      let touchesEdge = false;
+      for (let i = 1; i <= 16; i++) {
+        free.pointAt(i / 64, sampleTmp);
+        if (sampleTmp.z <= edgeZ + 0.03 && sampleTmp.y < edgeY) {
+          touchesEdge = true;
+          break;
+        }
+      }
+      if (!touchesEdge) return new CatenaryCurve(start, end, totalLen);
+
+      const d1 = start.distanceTo(edgePt);
+      const L1 = Math.max(d1 * 1.0002, d1);
+      const L2 = Math.max(edgePt.distanceTo(end), totalLen - L1);
+      const path = new THREE.CurvePath();
+      path.add(new CatenaryCurve(start, edgePt, L1));
+      path.add(new CatenaryCurve(edgePt, end, L2));
+      return path;
+    }
 
     a.addJoint('tension', {
       label: 'Tegangan tali',
       type: 'fn', min: 0, max: 1, value: 0.3, unit: '',
       apply: (v) => {
-        hull.position.z = 8 + 0.6 * v;
-        const end = new THREE.Vector3(0, 3.0, hull.position.z - 0.14);
-        const mid = p0.clone().lerp(end, 0.5);
-        mid.y -= THREE.MathUtils.lerp(2.0, 0.02, v);
-        curve.v1.copy(mid);
-        curve.v2.copy(end);
+        hull.position.z = THREE.MathUtils.lerp(hullZMin, hullZMax, v);
+        endWorld.set(0, chockY, hull.position.z - 0.14);
+
+        // 3 iterasi menyelaraskan sudut mata tali + eye splice dengan tangen awal tali
+        let rx = eyeGroup.rotation.x;
+        let curve = null;
+        for (let iter = 0; iter < 3; iter++) {
+          eyeTipWorld(rx, tipWorld);
+          curve = buildRopeCurve(tipWorld, endWorld, ropeLength);
+          curve.getTangent(0.002, tan0);
+          // Batasi kemiringan agar cincin mata tali tidak menabrak kepala bollard atau pelat dasar
+          rx = THREE.MathUtils.clamp(Math.atan2(-tan0.y, Math.max(0.05, tan0.z)), -0.58, 0.32);
+        }
+        eyeGroup.rotation.x = rx;
+        eyeTipWorld(rx, tipWorld);
+        curve = buildRopeCurve(tipWorld, endWorld, ropeLength);
+
         rope.geometry.dispose();
-        rope.geometry = new THREE.TubeGeometry(curve, 64, 0.04, 8, false);
-        eye.rotation.x = Math.PI / 2 - 0.25 - 0.25 * v;
+        rope.geometry = new THREE.TubeGeometry(curve, 64, ropeR, 10, false);
       },
     });
 

@@ -7,7 +7,7 @@
 //   bisa diatur per palka (0..1) dan dapat dimatikan penuh lewat parameter showCargo
 import * as THREE from 'three';
 import { M } from '../../../core/materials.js';
-import { rbox, cyl, ibeam, gussetPlate, BEVEL_PRESET, at, nm, mergeStaticByMaterial } from '../../../core/helpers.js';
+import { rbox, cyl, ibeam, gussetPlate, canvasTexture, BEVEL_PRESET, at, nm, mergeStaticByMaterial } from '../../../core/helpers.js';
 import { createBulkCargoVolume } from '../../../komponen/bulk-cargo.js';
 
 function makeInstanced(geo, mat, matrices, name) {
@@ -90,6 +90,45 @@ export function buildHatchesAndCargo(spec, holds, holdCavitySpec, mats, { showCa
   const staticTracks = new THREE.Group();
   staticTracks.name = 'hatchTrackwayGroup';
 
+  // Atlas kanvas prosedural nomor palka putih ("1".."7") untuk Panamax (1 material → hanya +1 mesh untuk seluruh palka, 📷 REF-008!)
+  let hatchNumMat = null;
+  let helipadMat = null;
+  if (hatchType === 'side-rolling') {
+    const numTex = canvasTexture(512, 64, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#f2f4f6';
+      ctx.font = 'bold 46px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let n = 1; n <= 8; n++) {
+        ctx.fillText(String(n), (n - 0.5) * (w / 8), h * 0.54);
+      }
+    });
+    hatchNumMat = new THREE.MeshStandardMaterial({ map: numTex, transparent: true, alphaTest: 0.2, roughness: 0.5, depthWrite: false });
+
+    // Tekstur prosedural marka bundar area winching helikopter (hijau-putih-kuning + "H", 📷 REF-008 foto 1 & 2) di Palka #4!
+    const heliTex = canvasTexture(256, 256, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      const cx = w / 2, cy = h / 2;
+      // Lingkaran luar putih
+      ctx.fillStyle = '#e8ecef';
+      ctx.beginPath(); ctx.arc(cx, cy, 120, 0, Math.PI * 2); ctx.fill();
+      // Cincin hijau keselamatan
+      ctx.fillStyle = '#2d8b4e';
+      ctx.beginPath(); ctx.arc(cx, cy, 108, 0, Math.PI * 2); ctx.fill();
+      // Cincin kuning terang
+      ctx.strokeStyle = '#ebc628';
+      ctx.lineWidth = 14;
+      ctx.beginPath(); ctx.arc(cx, cy, 86, 0, Math.PI * 2); ctx.stroke();
+      // Huruf "H" putih tegas di tengah
+      ctx.fillStyle = '#f2f5f7';
+      ctx.fillRect(cx - 34, cy - 44, 15, 88);
+      ctx.fillRect(cx + 19, cy - 44, 15, 88);
+      ctx.fillRect(cx - 34, cy - 8, 68, 16);
+    });
+    helipadMat = new THREE.MeshStandardMaterial({ map: heliTex, transparent: true, alphaTest: 0.15, roughness: 0.65, polygonOffset: true, polygonOffsetFactor: -1 });
+  }
+
   // Kolektor InstancedMesh untuk baut/klem quick-acting keliling 4 sisi coaming (R-DETAIL-01, hemat draw call!)
   const cleatBracketMats = [];
   const cleatBoltMats = [];
@@ -106,6 +145,28 @@ export function buildHatchesAndCargo(spec, holds, holdCavitySpec, mats, { showCa
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     cleatBoltMats.push(dummy.matrix.clone());
+  };
+
+  const numPositions = [];
+  const numNormals = [];
+  const numUvs = [];
+  const numIndices = [];
+  const pushHatchNumQuad = (x, y, z, sx, u0, u1) => {
+    const hs = 0.31;
+    const base = numPositions.length / 3;
+    const nx = sx > 0 ? 1 : -1;
+    // Quad menghadap +X (sx > 0) atau -X (sx < 0)
+    const zL = sx > 0 ? z + hs : z - hs;
+    const zR = sx > 0 ? z - hs : z + hs;
+    numPositions.push(
+      x, y + hs, zL,
+      x, y + hs, zR,
+      x, y - hs, zL,
+      x, y - hs, zR
+    );
+    numNormals.push(nx, 0, 0, nx, 0, 0, nx, 0, 0, nx, 0, 0);
+    numUvs.push(u0, 1, u1, 1, u0, 0, u1, 0);
+    numIndices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
   };
 
   const holdControllers = [];
@@ -149,14 +210,23 @@ export function buildHatchesAndCargo(spec, holds, holdCavitySpec, mats, { showCa
           cg.add(nm('foldingHydraulicCylinder', hydCyl));
         }
         for (const hzFrac of [-0.36, 0, 0.36]) {
-          const hinge = cyl(0.11, 0.11, 0.52, M.darkSteel, 8);
+          const hinge = cyl(0.09, 0.09, 0.50, M.darkSteel, 6);
           hinge.rotation.x = Math.PI / 2;
-          cg.add(nm('hatchHinge', at(hinge, h.x + sx * (h.len / 2 + 0.06), yCoamingTop + 0.03, hzFrac * h.wid)));
+          cg.add(nm('hatchHinge', at(hinge, h.x + sx * (h.len / 2), yCoamingTop + 0.03, hzFrac * h.wid)));
         }
       } else {
         // Motor/kotak penggerak rantai side-rolling di sudut ujung coaming
         const drv = rbox(0.46, 0.42, 0.56, M.darkSteel, BEVEL_PRESET.steel);
         cg.add(nm('hatchDriveBox', at(drv, h.x + sx * (h.len / 2 + wallT + 0.22), yCoamingTop - 0.32, 0)));
+
+        // Nomor palka putih (1..7) dikumpulkan ke 1 mesh tunggal (📷 REF-008 foto 2, hanya +1 draw call!)
+        if (hatchNumMat && h.index <= 8) {
+          const u0 = (h.index - 1) / 8;
+          const u1 = h.index / 8;
+          for (const nz of [-h.wid * 0.28, h.wid * 0.28]) {
+            pushHatchNumQuad(h.x + sx * (h.len / 2 + wallT + 0.025), yDeck + coamingH * 0.52, nz, sx, u0, u1);
+          }
+        }
       }
     }
 
@@ -170,7 +240,7 @@ export function buildHatchesAndCargo(spec, holds, holdCavitySpec, mats, { showCa
       const nStiff = 6;
       for (let k = 0; k < nStiff; k++) {
         const sx = h.x - h.len * 0.43 + (k / (nStiff - 1)) * (h.len * 0.86);
-        const st = gussetPlate(0.52, coamingH - 0.14, 0.14, mats.coaming, { bevel: 0.012, tip: 0.08 });
+        const st = gussetPlate(0.52, coamingH - 0.14, 0.14, mats.coaming, { bevel: 0, tip: 0.08 });
         st.rotation.y = sz > 0 ? -Math.PI / 2 : Math.PI / 2;
         cg.add(nm('coamingStiffener', at(st, sx, yDeck, sz * (h.wid / 2 + wallT))));
       }
@@ -207,7 +277,8 @@ export function buildHatchesAndCargo(spec, holds, holdCavitySpec, mats, { showCa
       const slideDist = h.wid / 2 + 0.42;
       const trackOuterZ = h.wid / 2 + slideDist + 0.35;
 
-      // Rel trackway melintang + 2 kaki vertikal menancap kokoh ke mainDeck (celah = 0!)
+      // Rel trackway melintang serasi coaming + 1 kolom penyangga utama di ujung luar & braket segitiga gusset (📷 REF-008 foto 1 & 2)!
+      // Koridor bawah rel kini 100% lega tanpa tiang tengah untuk jalur pejalan kaki hijau-kuning & rak pipa!
       for (const sx of [-1, 1]) {
         const rx = h.x + sx * (h.len / 2 + wallT * 0.55);
         for (const sz of [-1, 1]) {
@@ -216,15 +287,24 @@ export function buildHatchesAndCargo(spec, holds, holdCavitySpec, mats, { showCa
           const tLen = Math.abs(zOuter - zInner);
           const zMid = (zInner + zOuter) / 2;
 
-          const rail = ibeam(0.32, 0.24, tLen, M.darkSteel, { axis: 'z', flangeT: 0.04, webT: 0.06, bevel: 0.012 });
+          const rail = ibeam(0.32, 0.24, tLen, mats.coaming, { axis: 'z', flangeT: 0.04, webT: 0.06, bevel: 0.012 });
           staticTracks.add(nm('hatchTrackway', at(rail, rx, yCoamingTop - 0.12, zMid)));
 
           const legH = coamingH - 0.22;
-          for (const f of [0.42, 0.94]) {
-            const zLeg = THREE.MathUtils.lerp(zInner, zOuter, f);
-            const leg = ibeam(0.28, 0.28, legH + 0.06, M.darkSteel, { axis: 'y', flangeT: 0.04, webT: 0.06, bevel: 0.012 });
-            staticTracks.add(nm('trackwayLeg', at(leg, rx, yDeck + legH / 2 - 0.02, zLeg)));
-          }
+          const zLeg = THREE.MathUtils.lerp(zInner, zOuter, 0.92);
+          const leg = ibeam(0.30, 0.30, legH + 0.06, mats.coaming, { axis: 'y', flangeT: 0.04, webT: 0.06, bevel: 0.012 });
+          staticTracks.add(nm('trackwayLeg', at(leg, rx, yDeck + legH / 2 - 0.02, zLeg)));
+
+          // Braket segitiga gusset di sisi dalam kolom ujung luar & pangkal coaming (📷 REF-008)
+          const gusOut = gussetPlate(0.68, 0.56, 0.12, mats.coaming, { bevel: 0, tip: 0.06 });
+          gusOut.scale.y = -1;
+          gusOut.rotation.y = sz > 0 ? Math.PI / 2 : -Math.PI / 2;
+          staticTracks.add(nm('trackwayGusset', at(gusOut, rx, yCoamingTop - 0.24, zLeg - sz * 0.14)));
+
+          const gusIn = gussetPlate(0.62, 0.54, 0.12, mats.coaming, { bevel: 0, tip: 0.06 });
+          gusIn.scale.y = -1;
+          gusIn.rotation.y = sz > 0 ? -Math.PI / 2 : Math.PI / 2;
+          staticTracks.add(nm('trackwayGusset', at(gusIn, rx, yCoamingTop - 0.24, zInner + sz * 0.06)));
         }
       }
 
@@ -236,12 +316,12 @@ export function buildHatchesAndCargo(spec, holds, holdCavitySpec, mats, { showCa
         pg.position.set(h.x, yCoamingTop + 0.02, baseZ);
 
         const slabW = panelW - 0.06;
-        const slab = rbox(panelL, panelT, slabW, mats.hatchCover, { bevel: 0.065, seg: 2 });
+        const slab = rbox(panelL, panelT, slabW, mats.hatchCover, { bevel: 0.065, seg: 1 });
         pg.add(nm('hatchCoverPanel', at(slab, 0, panelT / 2, 0)));
 
         // Rusuk pengaku melintang atas panel
         for (const ox of [-0.36, -0.12, 0.12, 0.36]) {
-          const rib = rbox(0.22, 0.12, slabW - 0.34, mats.hatchCover, BEVEL_PRESET.steel);
+          const rib = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, slabW - 0.34), mats.hatchCover);
           pg.add(nm('hatchCoverRib', at(rib, ox * panelL, panelT + 0.05, 0)));
         }
 
@@ -270,6 +350,38 @@ export function buildHatchesAndCargo(spec, holds, holdCavitySpec, mats, { showCa
           for (const sz of [-1, 1]) {
             pg.add(nm('hatchLiftingPadeye', at(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.08), M.darkSteel), sx * (panelL * 0.44), panelT + 0.07, sz * (slabW * 0.42))));
           }
+        }
+
+        // Marka kuning atas tutup palka Panamax (📷 REF-008 foto 2: garis putus kuning sambungan tengah + 4 lingkaran marka kuning sudut!)
+        if (mats.safetyYellow) {
+          const zDash = -side * (slabW / 2 - 0.14);
+          for (let d = 0; d < 7; d++) {
+            const dx = -panelL * 0.42 + (d / 6) * (panelL * 0.84);
+            pg.add(nm('hatchCoverPanel', at(new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.016, 0.14), mats.safetyYellow), dx, panelT + 0.009, zDash)));
+          }
+          for (const sx of [-1, 1]) {
+            pg.add(nm('hatchCoverPanel', at(cyl(0.42, 0.42, 0.016, mats.safetyYellow, 10), sx * (panelL * 0.41), panelT + 0.009, side * (slabW * 0.34))));
+          }
+        }
+
+        // Marka bundar area winching helikopter ("H" hijau-putih-kuning, 📷 REF-008) di atas Palka #4 (terbelah rata Port & Stbd agar ikut bergerak!)
+        if (helipadMat && h.index === 4) {
+          const rHeli = Math.min(3.5, slabW * 0.72);
+          const halfGeo = new THREE.PlaneGeometry(rHeli * 2, rHeli);
+          const uv = halfGeo.attributes.uv;
+          if (side < 0) {
+            // Belahan Port (-Z): sisi dalam di +Z (tengah palka, v = 0.5), sisi luar di -Z (v = 0)
+            uv.setXY(0, 0, 0); uv.setXY(1, 1, 0);
+            uv.setXY(2, 0, 0.5); uv.setXY(3, 1, 0.5);
+          } else {
+            // Belahan Stbd (+Z): sisi dalam di -Z (tengah palka, v = 0.5), sisi luar di +Z (v = 1)
+            uv.setXY(0, 0, 0.5); uv.setXY(1, 1, 0.5);
+            uv.setXY(2, 0, 1); uv.setXY(3, 1, 1);
+          }
+          halfGeo.rotateX(-Math.PI / 2);
+          const heliMesh = new THREE.Mesh(halfGeo, helipadMat);
+          heliMesh.position.set(0, panelT + 0.018, -side * (slabW / 2 - rHeli / 2));
+          pg.add(nm('helipadMarking', heliMesh));
         }
 
         // Rumah roda jack-up & roda geser baja silinder di bawah tepi depan & belakang panel
@@ -335,6 +447,14 @@ export function buildHatchesAndCargo(spec, holds, holdCavitySpec, mats, { showCa
           }
         }
 
+        // Kupingan engsel panel 1 tepat di sumbu pivot lipat (x = p1SpanDir * pL, y = 0) agar berselang-seling kokoh dengan panel 2! (📐 REF-004)
+        for (const hzFrac of [-0.36, 0, 0.36]) {
+          const hz = hzFrac * pW;
+          for (const dz of [-0.16, 0.16]) {
+            h1.add(nm('hatchHinge', at(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.08), mats.hatchCover), p1SpanDir * (pL - 0.07), 0, hz + dz)));
+          }
+        }
+
         const h2 = new THREE.Group();
         h2.name = dir < 0 ? `foldInnerAft_${h.index}` : `foldInnerFwd_${h.index}`;
         panelNames.push(h2.name);
@@ -352,13 +472,15 @@ export function buildHatchesAndCargo(spec, holds, holdCavitySpec, mats, { showCa
           }
         }
 
-        // Engsel silinder lipat di sambungan panel 1 ↔ panel 2 + seal karet + klem tengah + padeye + roda penuntun!
+        // Engsel lipat konsentris (kupingan tengah panel 2 + poros pin tepat di sumbu pivot (0, 0)) + seal karet + klem tengah + padeye + roda penuntun!
         for (const hzFrac of [-0.36, 0, 0.36]) {
-          const hinge = cyl(0.10, 0.10, 0.48, M.darkSteel, 8);
-          hinge.rotation.x = Math.PI / 2;
-          h2.add(nm('hatchHinge', at(hinge, 0, panelT + 0.02, hzFrac * pW)));
+          const hz = hzFrac * pW;
+          h2.add(nm('hatchHinge', at(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.18), M.darkSteel), p1SpanDir * 0.07, 0, hz)));
+          const pin = cyl(0.055, 0.055, 0.48, M.darkSteel, 6);
+          pin.rotation.x = Math.PI / 2;
+          h2.add(nm('hatchHinge', at(pin, 0, 0, hz)));
         }
-        h2.add(nm('hatchRubberSeal', at(new THREE.Mesh(new THREE.BoxGeometry(0.05, panelT * 0.60, pW - 0.08), M.darkSteel), 0, panelT * 0.46, 0)));
+        h2.add(nm('hatchRubberSeal', at(new THREE.Mesh(new THREE.BoxGeometry(0.05, panelT * 0.60, pW - 0.08), M.darkSteel), p1SpanDir * 0.035, panelT * 0.46, 0)));
         h2.add(nm('hatchRubberSeal', at(new THREE.Mesh(new THREE.BoxGeometry(0.05, panelT * 0.60, pW - 0.08), M.darkSteel), p1SpanDir * (pL - 0.03), panelT * 0.46, 0)));
         for (const czFrac of [-0.34, -0.11, 0.11, 0.34]) {
           h2.add(nm('hatchCrossJointClamp', at(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.24), M.darkSteel), p1SpanDir * (pL - 0.12), panelT + 0.04, czFrac * pW)));
@@ -404,6 +526,14 @@ export function buildHatchesAndCargo(spec, holds, holdCavitySpec, mats, { showCa
   }
 
   mergeStaticByMaterial(staticCoamings, 'hatchCoamingGroup', { recursive: true });
+  if (hatchNumMat && numPositions.length > 0) {
+    const nGeo = new THREE.BufferGeometry();
+    nGeo.setAttribute('position', new THREE.Float32BufferAttribute(numPositions, 3));
+    nGeo.setAttribute('normal', new THREE.Float32BufferAttribute(numNormals, 3));
+    nGeo.setAttribute('uv', new THREE.Float32BufferAttribute(numUvs, 2));
+    nGeo.setIndex(numIndices);
+    staticCoamings.add(nm('hatchNumber', new THREE.Mesh(nGeo, hatchNumMat)));
+  }
   root.add(staticCoamings);
   if (staticTracks.children.length > 0) {
     mergeStaticByMaterial(staticTracks, 'hatchTrackwayGroup');
@@ -413,7 +543,7 @@ export function buildHatchesAndCargo(spec, holds, holdCavitySpec, mats, { showCa
   // InstancedMesh baut & klem pengaman keliling 4 sisi seluruh palka (2 draw call untuk ratusan baut/klem!)
   if (cleatBracketMats.length > 0) {
     root.add(makeInstanced(new THREE.BoxGeometry(0.14, 0.18, 0.16), M.darkSteel, cleatBracketMats, 'coamingCleatBracket'));
-    root.add(makeInstanced(new THREE.CylinderGeometry(0.042, 0.048, 0.34, 6), M.steel, cleatBoltMats, 'coamingCleat'));
+    root.add(makeInstanced(new THREE.CylinderGeometry(0.042, 0.048, 0.34, 5, 1, true), M.steel, cleatBoltMats, 'coamingCleat'));
   }
 
   const applyHoldOpen = (holdIndex, u) => {

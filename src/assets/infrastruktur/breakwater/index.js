@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import { Asset } from '../../../core/asset.js';
 import { M } from '../../../core/materials.js';
-import { rbox, at, nm, shadowAll } from '../../../core/helpers.js';
+import { rbox, extrude, applyBoxUV, at, nm, shadowAll } from '../../../core/helpers.js';
 import { createRng } from '../../../core/rng.js';
 import { pingpong } from '../../../core/anim.js';
 import { addSea } from '../../../komponen/sea.js';
@@ -28,13 +28,13 @@ export default {
   icon: 'ripple',
   label: 'Pemecah ombak',
   presets: {
-    'Batu 60m + Dinding': {
-      length: 60, depth: 8, crestHeight: 4, crestWidth: 5, slope: 1.5,
-      armourType: 'batu', armourSize: 1.6, armourDepth: 3, crownWall: true, roundHead: true, seed: 7,
-    },
     'Batu 60m Tanpa Dinding': {
       length: 60, depth: 8, crestHeight: 4, crestWidth: 5, slope: 1.5,
       armourType: 'batu', armourSize: 1.6, armourDepth: 3, crownWall: false, roundHead: true, seed: 7,
+    },
+    'Batu 60m + Dinding': {
+      length: 60, depth: 8, crestHeight: 4, crestWidth: 5, slope: 1.5,
+      armourType: 'batu', armourSize: 1.6, armourDepth: 3, crownWall: true, roundHead: true, seed: 7,
     },
     'Tetrapod 80m': {
       length: 80, depth: 10, crestHeight: 5, crestWidth: 6, slope: 1.5,
@@ -50,7 +50,7 @@ export default {
     armourType: { label: 'Jenis armour', value: 'batu', options: ['batu', 'tetrapod'] },
     armourSize: { label: 'Ukuran armour (m)', value: 1.6, min: 0.8, max: 3, step: 0.1 },
     armourDepth: { label: 'Batas bawah armour (m)', value: 3, min: 1, max: 8, step: 0.5 },
-    crownWall: { label: 'Dinding puncak', value: true }, // ❓ default mungkin false sesuai 👤
+    crownWall: { label: 'Dinding puncak', value: false }, // 👤 pengalaman user (§43): banyak breakwater batu tanpa jalan/dinding beton
     roundHead: { label: 'Kepala bulat', value: true },
     seed: { label: 'Seed acak', value: 7, min: 1, max: 99, step: 1 },
   },
@@ -119,16 +119,33 @@ export default {
     // ---------- Lapisan bawah & armour (instancing) ----------
     buildArmour(R, { L, m, crest, yArm, D, T, tetra, crownWall: p.crownWall, roundHead: p.roundHead, zOut, rand });
 
-    // ---------- Puncak: jalan inspeksi + dinding gelombang ----------
+    // ---------- Puncak: jalan inspeksi cor menyatu + dinding gelombang ----------
+    // ❓ asumsi (§43): profil jalan inspeksi (tebal 0,6 m, lebar mengikuti puncak inti), bentuk kepala
+    // setengah lingkaran cor menyatu, dan dinding gelombang kotak tegak (tinggi 1,5 m, tebal 1,0 m)
+    // disimpulkan dari pengetahuan umum sebelum ada foto referensi 1:1.
     if (p.crownWall) {
       const slabW = 2 * zCore(yCoreTop);
-      R.add(nm('crestRoad', at(rbox(L, slabT, slabW, M.concrete, { bevel: 0.04 }), 0, crest - slabT / 2, 0)));
+      const slabR = slabW / 2;
+      // Satu bentuk pelat cor utuh ("stadion" jika kepala bulat) lewat extrude terkompensasi bevel
+      // → 0 celah, 0 sisi silinder terbuka, bevel 4 cm seragam di semua tepi luar (§44).
+      const roadShape = new THREE.Shape();
+      roadShape.moveTo(-L / 2, -slabR);
+      roadShape.lineTo(L / 2, -slabR);
       if (p.roundHead) {
-        const disc = new THREE.Mesh(new THREE.CylinderGeometry(slabW / 2, slabW / 2, slabT, 40, 1, false, 0, Math.PI), M.concrete);
-        disc.position.set(L / 2, crest - slabT / 2, 0);
-        R.add(nm('headRoad', disc));
+        roadShape.absarc(L / 2, 0, slabR, -Math.PI / 2, Math.PI / 2, false);
+      } else {
+        roadShape.lineTo(L / 2, slabR);
       }
-      const wallT = 1.0;
+      roadShape.lineTo(-L / 2, slabR);
+      roadShape.closePath();
+
+      const road = extrude(roadShape, slabT, M.concrete, { bevel: 0.04, curveSegments: 32, bevelSegments: 2 });
+      road.geometry.rotateX(-Math.PI / 2);
+      applyBoxUV(road.geometry, 2.0);
+      road.position.y = crest - slabT;
+      R.add(nm('crestRoad', road));
+
+      const wallT = 1.0; // ❓ asumsi tebal dinding gelombang
       R.add(nm('crownWall', at(rbox(L, wallH, wallT, M.concreteDk, { bevel: 0.05 }), 0, crest + wallH / 2, slabW / 2 - wallT / 2)));
     }
 

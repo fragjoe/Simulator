@@ -1,9 +1,12 @@
-// Submodul rumah anjungan & area cerobong (Revisi Penuh Per Kelas, Akses Tiap Dek, Pagar Lengkap & Pencahayaan):
-// - Panamax/Kamsarmax (82k, Gearless): 6 tingkat ramping (5 akomodasi + anjungan), sudut depan terpotong (chamfered corners),
-//   bridge wings sejajar batas 32,26 m dilengkapi jendela pandang ke bawah, 2 provision crane dalam batas lebar,
-//   engine casing 2 lapis ber-swedged ribs + boks scrubber/silencer
-// - Supramax (63k, Geared): 5 tingkat kompak (4 akomodasi + anjungan), badan inset, penegar ombak depan lantai 1 masif, 1 provision crane
-// - Handysize (38k, Geared): 4 tingkat (3 akomodasi + anjungan), dinding depan flush + badan inset, 1 provision crane
+// Submodul rumah anjungan & area cerobong (Revisi Penuh Per Kelas, Muka Depan Rata REF-007, Jendela Maritim Kompak, Akses Tiap Dek, Pagar Lengkap & Pencahayaan):
+// - Muka depan rumah akomodasi rata mulus (flush front bulkhead 📷 REF-007 MV MEDI SYDNEY) di seluruh kelas kapal:
+//   tanpa tonjolan accommodationDeckCap/deckDripEdge di depan tingkat 1..N-1; hanya Bridge Deck teratas yang menonjol menopang catwalk & anjungan.
+// - Jendela kabin kompak (0,62 × 0,72 m 📷 REF-007 / 📐 ISO 3903), bingkai & sill tipis rapi; lantai 1 depan polos ber-stiffener anti-ombak,
+//   lantai 2..N tersusun dalam kolom vertikal sejajar antar-tingkat.
+// - Perbedaan per kelas tetap jelas:
+//   * Panamax/Kamsarmax (82k, Gearless): 6 tingkat (5 akomodasi + anjungan), bridge wings sejajar 32,26 m berjendela pandang bawah, 2 provision crane, silencer box
+//   * Supramax (63k, Geared): 5 tingkat (4 akomodasi + anjungan), badan kompak inset, penegar ombak depan lantai 1 masif, 1 provision crane
+//   * Handysize (38k, Geared): 4 tingkat (3 akomodasi + anjungan), badan ringkas inset, 1 provision crane
 // - Revisi QC visual:
 //   * accommodationDeckCap#5 (dan seluruh cap) rapi dengan bevel tipis, duduk flush di bawah anjungan & sayap (0 tembus)
 //   * Pagar keliling lengkap (depan, chamfer, samping, belakang, bridge deck, compass deck, funnel deck) dengan bukaan gerbang resmi di setiap tangga
@@ -11,7 +14,7 @@
 //   * Lampu lengkap & tertambat fisik: 4 lampu sorot dek + braket + lensa menyala, lampu navigasi sisi berumah & visor rapat, searchlight sayap, lampu dinding teras, lampu tiang radar, lampu buritan, & lampu sorot cerobong
 import * as THREE from 'three';
 import { M, paint } from '../../../core/materials.js';
-import { rbox, cyl, extrude, ibeam, pipeBetween, gussetPlate, applyBoxUV, BEVEL_PRESET, at, nm, decal, canvasTexture, mergeStaticByMaterial } from '../../../core/helpers.js';
+import { rbox, cyl, lathe, extrude, ibeam, pipeBetween, gussetPlate, applyBoxUV, BEVEL_PRESET, at, nm, decal, canvasTexture, mergeStaticByMaterial } from '../../../core/helpers.js';
 import { hullPoint } from './hull.js';
 
 function strutBetween(a, b, thickness, mat, name) {
@@ -56,38 +59,57 @@ function buildChamferedBlock(len, h, wid, cut, mat, bevel = 0.08) {
   return m;
 }
 
-// Baris jendela berlapis (bingkai + ambang sill + kaca, R-ART-01).
-function addWindowRow(parent, { count, span, y, faceCoord, centerCoord = 0, axis, w = 1.02, h = 0.80 }, mats) {
-  if (count <= 0 || span < 0.2) return;
-  for (let i = 0; i < count; i++) {
-    const t = count === 1 ? 0 : i / (count - 1) - 0.5;
-    const pos = centerCoord + t * span;
+// Baris jendela maritim kompak & rapi (bingkai tipis + ambang sill rata + kaca gelap, 📷 REF-007 MV MEDI SYDNEY / 📐 ISO 3903).
+// Mendukung posisi eksplisit (`positions`) untuk grid kolom vertikal sejajar antar-tingkat, atau sebaran seragam (`count` + `span`).
+function addWindowRow(parent, { count = 0, span = 0, positions = null, y, faceCoord, centerCoord = 0, axis, w = 0.62, h = 0.72 }, mats) {
+  let coords = positions;
+  if (!coords) {
+    if (count <= 0 || span < 0.2) return;
+    coords = [];
+    for (let i = 0; i < count; i++) {
+      const t = count === 1 ? 0 : i / (count - 1) - 0.5;
+      coords.push(centerCoord + t * span);
+    }
+  }
+  for (const pos of coords) {
     if (axis === '+x' || axis === '-x') {
       const s = axis === '+x' ? 1 : -1;
-      parent.add(nm('cabinWindowFrame', at(new THREE.Mesh(new THREE.BoxGeometry(0.12, h + 0.14, w + 0.14), M.darkSteel), faceCoord + s * 0.03, y, pos)));
-      parent.add(nm('cabinWindowSill', at(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, w + 0.22), mats.white), faceCoord + s * 0.05, y - h / 2 - 0.08, pos)));
-      parent.add(nm('cabinWindowGlass', at(new THREE.Mesh(new THREE.BoxGeometry(0.08, h, w), mats.glass), faceCoord + s * 0.07, y, pos)));
+      parent.add(nm('cabinWindowFrame', at(new THREE.Mesh(new THREE.BoxGeometry(0.05, h + 0.08, w + 0.08), M.darkSteel), faceCoord + s * 0.015, y, pos)));
+      parent.add(nm('cabinWindowSill', at(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.035, w + 0.11), mats.white), faceCoord + s * 0.025, y - h / 2 - 0.045, pos)));
+      parent.add(nm('cabinWindowGlass', at(new THREE.Mesh(new THREE.BoxGeometry(0.04, h, w), mats.glass), faceCoord + s * 0.032, y, pos)));
     } else {
       const s = axis === '+z' ? 1 : -1;
-      parent.add(nm('cabinWindowFrame', at(new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, h + 0.14, 0.12), M.darkSteel), pos, y, faceCoord + s * 0.03)));
-      parent.add(nm('cabinWindowSill', at(new THREE.Mesh(new THREE.BoxGeometry(w + 0.22, 0.06, 0.18), mats.white), pos, y - h / 2 - 0.08, faceCoord + s * 0.05)));
-      parent.add(nm('cabinWindowGlass', at(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.08), mats.glass), pos, y, faceCoord + s * 0.07)));
+      parent.add(nm('cabinWindowFrame', at(new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, h + 0.08, 0.05), M.darkSteel), pos, y, faceCoord + s * 0.015)));
+      parent.add(nm('cabinWindowSill', at(new THREE.Mesh(new THREE.BoxGeometry(w + 0.11, 0.035, 0.06), mats.white), pos, y - h / 2 - 0.045, faceCoord + s * 0.025)));
+      parent.add(nm('cabinWindowGlass', at(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.04), mats.glass), pos, y, faceCoord + s * 0.032)));
     }
   }
 }
 
-// Pintu kedap cuaca maritim (weathertight door) + catat kotak ruang bukaan bebas untuk audit QC.
+// Pintu kedap cuaca maritim berlapis (weathertight door, R-ART-01 & R-MATE-01):
+// Ambang bawah (coaming sill) menancap ke dek (0 celah melayang!), kusen mengapit daun pintu (daun tidak menonjol lepas),
+// dilengkapi kaca intip bundar (porthole), gagang pengunci (dog handle), & 2 engsel sisi!
 function addWeathertightDoor(parent, { x, yBot, z, axis, tag = 'door' }, mats, doorChecks) {
   const dw = 0.92;
-  const dh = 1.94;
-  const yMid = yBot + dh / 2 + 0.12;
+  const dh = 1.92;
+  const sillH = 0.14;
+  const yMid = yBot + sillH + dh / 2;
   if (axis === '+x' || axis === '-x') {
     const s = axis === '+x' ? 1 : -1;
-    parent.add(nm('weathertightDoorFrame', at(new THREE.Mesh(new THREE.BoxGeometry(0.12, dh + 0.14, dw + 0.14), M.darkSteel), x + s * 0.03, yMid, z)));
-    parent.add(nm('weathertightDoor', at(new THREE.Mesh(new THREE.BoxGeometry(0.08, dh, dw), mats.white), x + s * 0.06, yMid, z)));
-    const ph = cyl(0.14, 0.14, 0.06, mats.glass, 10);
+    // Ambang sill menancap rata di lantai yBot (0 celah!)
+    parent.add(nm('weathertightDoorFrame', at(new THREE.Mesh(new THREE.BoxGeometry(0.16, sillH + 0.02, dw + 0.18), M.darkSteel), x + s * 0.03, yBot + sillH / 2, z)));
+    // Bingkai kusen tebal tertanam 3 cm ke dinding & mengapit daun pintu di dalamnya
+    parent.add(nm('weathertightDoorFrame', at(new THREE.Mesh(new THREE.BoxGeometry(0.14, dh + 0.12, dw + 0.16), M.darkSteel), x + s * 0.04, yMid + 0.02, z)));
+    // Daun pintu duduk rapi di dalam bingkai kusen (menempel rapat, tidak melayang di luar!)
+    parent.add(nm('weathertightDoor', at(new THREE.Mesh(new THREE.BoxGeometry(0.08, dh - 0.02, dw - 0.02), mats.white), x + s * 0.065, yMid, z)));
+    // Gagang pengunci & 2 engsel kecil di sisi daun pintu
+    parent.add(nm('weathertightDoorFrame', at(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 0.05), M.darkSteel), x + s * 0.11, yMid - 0.08, z + s * (dw * 0.36))));
+    for (const hy of [-0.55, 0.55]) {
+      parent.add(nm('weathertightDoorFrame', at(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.12, 0.05), M.darkSteel), x + s * 0.10, yMid + hy, z - s * (dw * 0.45))));
+    }
+    const ph = cyl(0.14, 0.14, 0.05, mats.glass, 10);
     ph.rotation.z = Math.PI / 2;
-    parent.add(nm('doorPorthole', at(ph, x + s * 0.09, yMid + 0.40, z)));
+    parent.add(nm('doorPorthole', at(ph, x + s * 0.10, yMid + 0.40, z)));
     doorChecks.push({
       tag,
       min: [s > 0 ? x + 0.15 : x - 1.15, yBot + 0.15, z - 0.50],
@@ -95,11 +117,16 @@ function addWeathertightDoor(parent, { x, yBot, z, axis, tag = 'door' }, mats, d
     });
   } else {
     const s = axis === '+z' ? 1 : -1;
-    parent.add(nm('weathertightDoorFrame', at(new THREE.Mesh(new THREE.BoxGeometry(dw + 0.14, dh + 0.14, 0.12), M.darkSteel), x, yMid, z + s * 0.03)));
-    parent.add(nm('weathertightDoor', at(new THREE.Mesh(new THREE.BoxGeometry(dw, dh, 0.08), mats.white), x, yMid, z + s * 0.06)));
-    const ph = cyl(0.14, 0.14, 0.06, mats.glass, 10);
+    parent.add(nm('weathertightDoorFrame', at(new THREE.Mesh(new THREE.BoxGeometry(dw + 0.18, sillH + 0.02, 0.16), M.darkSteel), x, yBot + sillH / 2, z + s * 0.03)));
+    parent.add(nm('weathertightDoorFrame', at(new THREE.Mesh(new THREE.BoxGeometry(dw + 0.16, dh + 0.12, 0.14), M.darkSteel), x, yMid + 0.02, z + s * 0.04)));
+    parent.add(nm('weathertightDoor', at(new THREE.Mesh(new THREE.BoxGeometry(dw - 0.02, dh - 0.02, 0.08), mats.white), x, yMid, z + s * 0.065)));
+    parent.add(nm('weathertightDoorFrame', at(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.18, 0.06), M.darkSteel), x + dw * 0.36, yMid - 0.08, z + s * 0.11)));
+    for (const hy of [-0.55, 0.55]) {
+      parent.add(nm('weathertightDoorFrame', at(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.12, 0.05), M.darkSteel), x - dw * 0.45, yMid + hy, z + s * 0.10)));
+    }
+    const ph = cyl(0.14, 0.14, 0.05, mats.glass, 10);
     ph.rotation.x = Math.PI / 2;
-    parent.add(nm('doorPorthole', at(ph, x, yMid + 0.40, z + s * 0.09)));
+    parent.add(nm('doorPorthole', at(ph, x, yMid + 0.40, z + s * 0.10)));
     doorChecks.push({
       tag,
       min: [x - 0.50, yBot + 0.15, s > 0 ? z + 0.15 : z - 1.15],
@@ -135,41 +162,318 @@ function addSwedgedWallRibs(parent, { xFace, yBot, h, wid, count = 5, mat }) {
   }
 }
 
-// Sekoci penyelamat tertutup oranye berujung tirus aerodinamis.
-function buildLifeboatCapsule(len, h, w, orangeMat, glassMat) {
-  const bg = new THREE.Group();
-  const body = rbox(len * 0.68, h * 0.72, w, orangeMat, { bevel: 0.28, seg: 2 });
-  bg.add(nm('lifeboatHull', body));
-  for (const sx of [-1, 1]) {
-    const nose = cyl(w * 0.16, w * 0.48, len * 0.24, orangeMat, 12);
-    nose.rotation.z = sx * -Math.PI / 2;
-    nose.scale.set(1, 1, 0.72);
-    bg.add(nm('lifeboatHull', at(nose, sx * (len * 0.42), 0.04, 0)));
+// Sekoci penyelamat tertutup oranye lofting 3D asli (acuan SOLAS / Norsafe GES 📐):
+// - Konvensi lokal: x < 0 haluan lancip V-bow (menukik ke laut saat free-fall), x > 0 buritan berpintu naik awak, y = 0 tepat dasar rel luncur (0 melayang!)
+// - Lambung + kanopi dibentuk lewat lofting 3D stasiun-per-stasiun (haluan runcing → lambung V-flare → bahu rub-rail lebar → kanopi melengkung → transom miring),
+//   dilengkapi rub-rail karet keliling, pita putih SOLAS mengikuti lengkung lambung, menara kemudi (cupola) berkaca 3 sisi, jendela miring sejajar kanopi,
+//   pintu naik belakang, 2 rel luncur bawah, baling-baling ber-Kort nozzle + kemudi mini, & kupingan angkat!
+function buildLoftedLifeboatHull(len, h, w, orangeMat) {
+  const halfL = len / 2;
+  const maxHalfW = w / 2;
+  const uList = [0.0, 0.05, 0.12, 0.22, 0.34, 0.48, 0.62, 0.74, 0.84, 0.92, 0.98, 1.0];
+
+  const sectionAt = (u) => {
+    const x = -halfL + u * len;
+    // Lebar melintang meruncing halus ke 0 di ujung haluan (u = 0), penuh di tengah, sedikit menyempit di buritan
+    let wf;
+    if (u < 0.56) {
+      wf = Math.pow(Math.sin((u / 0.56) * (Math.PI / 2)), 0.70);
+    } else {
+      wf = 1.0 - 0.16 * Math.pow((u - 0.56) / 0.44, 1.75);
+    }
+    const hw = maxHalfW * wf;
+
+    // Garis lunas bawah (datar di y = 0,08 sepanjang area rel luncur, menyapu naik tajam di haluan)
+    const yBow = h * 0.42;
+    let yKeel = 0.08;
+    if (u < 0.32) {
+      yKeel = 0.08 + (yBow - 0.08) * Math.pow(1 - u / 0.32, 1.85);
+    } else if (u > 0.90) {
+      yKeel = 0.08 + 0.12 * Math.pow((u - 0.90) / 0.10, 1.5);
+    }
+
+    // Garis bahu lambung (sheer / rub-rail) & puncak atap kanopi tertutup
+    const yGun = h * (0.43 + 0.03 * Math.cos(u * Math.PI * 1.4));
+    let yTop;
+    if (u < 0.46) {
+      yTop = yBow + (h * 0.89 - yBow) * Math.pow(Math.sin((u / 0.46) * (Math.PI / 2)), 0.68);
+    } else if (u <= 0.82) {
+      yTop = h * 0.89;
+    } else {
+      // Dinding buritan miring tempat pintu naik awak (aft boarding bulkhead)
+      const tAft = (u - 0.82) / 0.18;
+      yTop = THREE.MathUtils.lerp(h * 0.89, h * 0.52, tAft);
+    }
+    if (yTop < yKeel + 0.02) yTop = yKeel + 0.02;
+    const yG = THREE.MathUtils.clamp(yGun, yKeel + 0.01, yTop - 0.01);
+
+    // 12 titik profil tertutup simetris (berurutan CCW dilihat dari +X agar normal selalu menghadap keluar!)
+    // Urutan: lunas bawah → bilge +Z → flare +Z → bahu gunwale +Z → dinding kanopi +Z → bahu atap +Z → puncak atap → cermin sisi -Z
+    const flatBilge = u < 0.30 ? 0.48 : 0.66;
+    const ring = [
+      [x, yKeel, 0],
+      [x, yKeel + (yG - yKeel) * 0.10, +hw * flatBilge],
+      [x, yKeel + (yG - yKeel) * 0.58, +hw * 0.95],
+      [x, yG, +hw * 1.00],
+      [x, yG + (yTop - yG) * 0.48, +hw * 0.82],
+      [x, yG + (yTop - yG) * 0.86, +hw * 0.52],
+      [x, yTop, 0],
+      [x, yG + (yTop - yG) * 0.86, -hw * 0.52],
+      [x, yG + (yTop - yG) * 0.48, -hw * 0.82],
+      [x, yG, -hw * 1.00],
+      [x, yKeel + (yG - yKeel) * 0.58, -hw * 0.95],
+      [x, yKeel + (yG - yKeel) * 0.10, -hw * flatBilge],
+    ];
+    return { x, hw, yKeel, yG, yTop, ring };
+  };
+
+  const sections = uList.map(sectionAt);
+  const nRing = 12;
+  // Geometri berindeks untuk permukaan lambung & kanopi mulus halus (smooth fiberglass shading!),
+  // sedangkan pelat buritan rata (transom) dibuat terpisah agar tepi buritan tetap tajam!
+  const positions = [];
+  const indices = [];
+
+  // Vertex 0: titik ujung haluan (s = 0)
+  const bowPt = sections[0].ring[0];
+  positions.push(bowPt[0], bowPt[1], bowPt[2]);
+
+  // Vertex 1 .. (sections.length - 1) * nRing: cincin stasiun s = 1 .. last
+  for (let s = 1; s < sections.length; s++) {
+    const r = sections[s].ring;
+    for (let k = 0; k < nRing; k++) {
+      positions.push(r[k][0], r[k][1], r[k][2]);
+    }
   }
-  const canopy = rbox(len * 0.52, h * 0.45, w * 0.78, orangeMat, { bevel: 0.18, seg: 2 });
-  bg.add(nm('lifeboatCanopy', at(canopy, 0.1, h * 0.42, 0)));
-  const win = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.34, w * 0.56), glassMat);
-  bg.add(nm('lifeboatWindow', at(win, -len * 0.25, h * 0.44, 0)));
+  const ringIdx = (s, k) => 1 + (s - 1) * nRing + (k % nRing);
+
+  // Jahit ujung haluan (s = 0 → s = 1, winding keluar 100%!)
+  for (let k = 0; k < nRing; k++) {
+    const kn = (k + 1) % nRing;
+    indices.push(0, ringIdx(1, k), ringIdx(1, kn));
+  }
+  // Jahit strip antar-stasiun (s = 1 .. last - 1, winding keluar 100%!)
+  for (let s = 1; s < sections.length - 1; s++) {
+    for (let k = 0; k < nRing; k++) {
+      const kn = (k + 1) % nRing;
+      const a = ringIdx(s, k);
+      const b = ringIdx(s, kn);
+      const c = ringIdx(s + 1, kn);
+      const d = ringIdx(s + 1, k);
+      indices.push(a, c, b);
+      indices.push(a, d, c);
+    }
+  }
+  // Tutup pelat buritan rata (transom u = 1, vertex terpisah agar tepi tajam & normal lurus +X)
+  const aft = sections[sections.length - 1];
+  const aftCenterIdx = positions.length / 3;
+  positions.push(aft.x, (aft.yKeel + aft.yTop) * 0.5, 0);
+  const aftRingStart = positions.length / 3;
+  for (let k = 0; k < nRing; k++) {
+    positions.push(aft.ring[k][0], aft.ring[k][1], aft.ring[k][2]);
+  }
+  for (let k = 0; k < nRing; k++) {
+    const kn = (k + 1) % nRing;
+    indices.push(aftCenterIdx, aftRingStart + kn, aftRingStart + k);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return { mesh: new THREE.Mesh(geo, orangeMat), sectionAt };
+}
+
+function buildLifeboatCapsule(len, h, w, orangeMat, mats, { mode = 'freefall' } = {}) {
+  const bg = new THREE.Group();
+  const halfL = len / 2;
+
+  // 1. Lambung + kanopi lofting 3D hidrodinamis asli
+  const { mesh: hullMesh, sectionAt } = buildLoftedLifeboatHull(len, h, w, orangeMat);
+  bg.add(nm('lifeboatHull', hullMesh));
+
+  // 2. Rub-rail karet pelindung keliling mengikuti lengkung bahu lambung (u = 0,06..0,98) + pita putih reflektif SOLAS!
+  const rubUs = [0.06, 0.16, 0.30, 0.48, 0.68, 0.86, 0.98];
+  for (const sz of [-1, 1]) {
+    for (let i = 0; i < rubUs.length - 1; i++) {
+      const s0 = sectionAt(rubUs[i]);
+      const s1 = sectionAt(rubUs[i + 1]);
+      bg.add(pipeBetween(
+        new THREE.Vector3(s0.x, s0.yG, sz * (s0.hw + 0.02)),
+        new THREE.Vector3(s1.x, s1.yG, sz * (s1.hw + 0.02)),
+        0.045,
+        M.darkSteel,
+        'lifeboatHull',
+        5
+      ));
+    }
+    // Pita keselamatan putih SOLAS mengikuti sisi bawah rub-rail (u = 0,24..0,86)
+    const strUs = [0.24, 0.44, 0.66, 0.86];
+    for (let i = 0; i < strUs.length - 1; i++) {
+      const s0 = sectionAt(strUs[i]);
+      const s1 = sectionAt(strUs[i + 1]);
+      bg.add(pipeBetween(
+        new THREE.Vector3(s0.x, s0.yG - 0.11, sz * (s0.hw * 0.97 + 0.015)),
+        new THREE.Vector3(s1.x, s1.yG - 0.11, sz * (s1.hw * 0.97 + 0.015)),
+        0.028,
+        mats.white,
+        'lifeboatHull',
+        4
+      ));
+    }
+    // Pegangan tangan luar (grab rail) & jendela samping miring menempel tepat di dinding kanopi (u = 0,40..0,74)
+    const wS0 = sectionAt(0.42);
+    const wS1 = sectionAt(0.74);
+    bg.add(pipeBetween(
+      new THREE.Vector3(wS0.x, wS0.yTop - 0.07, sz * (wS0.hw * 0.56 + 0.04)),
+      new THREE.Vector3(wS1.x, wS1.yTop - 0.07, sz * (wS1.hw * 0.56 + 0.04)),
+      0.022,
+      M.darkSteel,
+      'lifeboatCanopy',
+      4
+    ));
+    const wMid = sectionAt(0.56);
+    const wallY = wMid.yG + (wMid.yTop - wMid.yG) * 0.48;
+    const wallZ = sz * (wMid.hw * 0.82 + 0.01);
+    const wallSlope = Math.atan2(wMid.hw * 0.48, wMid.yTop - wMid.yG); // kemiringan dinding kanopi terhadap vertikal
+    const sideWin = new THREE.Mesh(new THREE.BoxGeometry(len * 0.28, 0.18, 0.04), mats.glass);
+    sideWin.position.set(wMid.x, wallY, wallZ);
+    sideWin.rotation.x = sz * wallSlope;
+    bg.add(nm('lifeboatWindow', sideWin));
+  }
+
+  // 3. Menara kemudi (helmsman cupola) aerodinamis di atap belakang + kaca pandang depan & samping
+  const cupS = sectionAt(0.66);
+  const cupL = len * 0.20;
+  const cupW = Math.min(w * 0.44, cupS.hw * 0.92);
+  const cupH = 0.36;
+  const cupY = cupS.yTop + cupH * 0.36;
+  const cupShape = new THREE.Shape();
+  cupShape.moveTo(-cupL * 0.52, -cupH * 0.5);
+  cupShape.lineTo(+cupL * 0.50, -cupH * 0.5);
+  cupShape.lineTo(+cupL * 0.44, +cupH * 0.5);
+  cupShape.lineTo(-cupL * 0.28, +cupH * 0.5);
+  cupShape.closePath();
+  const cupMesh = extrude(cupShape, cupW, orangeMat, { bevel: 0.045, curveSegments: 3, bevelSegments: 1 });
+  cupMesh.geometry.translate(0, 0, -cupW / 2);
+  bg.add(nm('lifeboatCanopy', at(cupMesh, cupS.x, cupY, 0)));
+  // Kaca depan miring cupola menghadap haluan (-X) + kaca samping kiri-kanan
+  const frontCupWin = new THREE.Mesh(new THREE.BoxGeometry(0.05, cupH * 0.64, cupW * 0.80), mats.glass);
+  frontCupWin.position.set(cupS.x - cupL * 0.41, cupY + 0.02, 0);
+  frontCupWin.rotation.z = -0.34;
+  bg.add(nm('lifeboatWindow', frontCupWin));
+  for (const sz of [-1, 1]) {
+    bg.add(nm('lifeboatWindow', at(new THREE.Mesh(new THREE.BoxGeometry(cupL * 0.62, cupH * 0.58, 0.04), mats.glass), cupS.x + 0.04, cupY + 0.02, sz * (cupW / 2 + 0.03))));
+  }
+
+  // 4. Pintu masuk belakang kedap air (aft boarding hatch) menempel rata di kemiringan buritan (u = 0,84..0,98)
+  const hTop = sectionAt(0.84);
+  const hBot = sectionAt(0.98);
+  const hatchAng = Math.atan2(hTop.yTop - hBot.yTop, hBot.x - hTop.x);
+  const hatchPanel = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.66, w * 0.38), M.darkSteel);
+  hatchPanel.position.set((hTop.x + hBot.x) * 0.5 + 0.02, (hTop.yTop + hBot.yTop) * 0.5, 0);
+  hatchPanel.rotation.z = Math.PI / 2 - hatchAng;
+  bg.add(nm('lifeboatCanopy', hatchPanel));
+
+  // 5. Sepasang rel luncur bawah (skid runners) tepat di y = 0..0,09 sejajar rel peluncur (z = ±0,76 m)
+  const runnerZ = Math.min(w * 0.33, 0.76);
+  for (const sz of [-1, 1]) {
+    bg.add(nm('lifeboatHull', at(new THREE.Mesh(new THREE.BoxGeometry(len * 0.58, 0.09, 0.15), M.darkSteel), halfL * 0.24, 0.045, sz * runnerZ)));
+  }
+
+  // 6. Sirip skeg bawah + pelindung baling-baling (Kort nozzle) + hub + kemudi mini di buritan (+X)
+  bg.add(nm('lifeboatHull', at(new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.24, 0.08), orangeMat), halfL * 0.80, 0.18, 0)));
+  const noz = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.24, 8, 1, true), M.darkSteel);
+  noz.rotation.z = Math.PI / 2;
+  bg.add(nm('lifeboatHull', at(noz, halfL * 0.94, 0.24, 0)));
+  bg.add(nm('lifeboatHull', at(cyl(0.06, 0.06, 0.22, M.darkSteel, 6), halfL * 0.94, 0.24, 0)));
+  bg.add(nm('lifeboatHull', at(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.34, 0.05), M.darkSteel), halfL * 1.02, 0.24, 0)));
+
+  // 7. Kupingan kait angkat / pelepas (lifting padeyes & release hook)
+  if (mode === 'freefall') {
+    bg.add(nm('lifeboatHull', at(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.20, 0.18), M.darkSteel), halfL * 0.96, 0.30, 0)));
+    for (const uPad of [0.38, 0.74]) {
+      const sp = sectionAt(uPad);
+      bg.add(nm('lifeboatCanopy', at(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.20, 0.10), M.darkSteel), sp.x, sp.yTop + 0.05, 0)));
+    }
+  } else {
+    for (const uPad of [0.15, 0.85]) {
+      const sp = sectionAt(uPad);
+      bg.add(nm('lifeboatCanopy', at(new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.24, 0.12), M.darkSteel), sp.x, sp.yTop + 0.06, 0)));
+    }
+  }
   return bg;
 }
 
-// Derek perbekalan kapal (provision crane 2–4t khas dek belakang dekat cerobong 📐).
+// Derek perbekalan kapal detail (provision crane 2–4t khas dek belakang dekat cerobong 📐):
+// flens dasar ber-gusset, pintu inspeksi pedestal, tangga akses pendek, cincin slew bearing,
+// boks hidrolik + tuas kontrol, boom ber-lug pangkal & puli ujung, silinder hidrolik 2 tingkat, & blok kait!
 function buildProvisionCrane(side, isPanamax, mats) {
   const cg = new THREE.Group();
   cg.name = side < 0 ? 'provisionCranePort' : 'provisionCraneStbd';
 
-  cg.add(nm('provisionCraneBase', at(cyl(0.40, 0.48, 0.24, M.darkSteel, 12), 0, 0.12, 0)));
-  cg.add(nm('provisionCranePedestal', at(cyl(0.30, 0.34, 2.8, mats.white, 12), 0, 1.50, 0)));
-  cg.add(nm('provisionCraneHead', at(rbox(0.82, 0.88, 0.76, mats.crane, { bevel: 0.04, seg: 1 }), 0, 3.15, 0)));
+  // Flens dasar + 4 gusset segitiga penguat kaki pedestal menancap kokoh ke dek
+  cg.add(nm('provisionCraneBase', at(cyl(0.46, 0.54, 0.16, M.darkSteel, 12), 0, 0.08, 0)));
+  for (let k = 0; k < 4; k++) {
+    const ang = (k * Math.PI) / 2 + Math.PI / 4;
+    const gs = gussetPlate(0.24, 0.34, 0.06, M.darkSteel, { bevel: 0.008, tip: 0.04 });
+    gs.rotation.y = ang;
+    cg.add(nm('provisionCraneBase', at(gs, Math.cos(ang) * 0.30, 0.14, -Math.sin(ang) * 0.30)));
+  }
 
-  const aPt = new THREE.Vector3(0, 3.25, 0);
+  // Pedestal utama + pintu inspeksi gelap + tangga vertikal pendek di sisi dalam + cincin slew bearing
+  cg.add(nm('provisionCranePedestal', at(cyl(0.30, 0.35, 2.75, mats.white, 12), 0, 1.46, 0)));
+  cg.add(nm('provisionCranePedestal', at(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.64, 0.30), M.darkSteel), 0.31, 0.96, 0)));
+  // Tangga akses vertikal di sisi -side pedestal (2 rel + 6 anak tangga)
+  const ladZ = -side * 0.38;
+  for (const lx of [-0.14, 0.14]) {
+    cg.add(nm('provisionCranePedestal', at(new THREE.Mesh(new THREE.BoxGeometry(0.035, 2.35, 0.035), M.darkSteel), lx, 1.32, ladZ)));
+  }
+  for (let r = 0; r < 6; r++) {
+    cg.add(nm('provisionCranePedestal', at(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 0.03), M.darkSteel), 0, 0.42 + r * 0.38, ladZ)));
+  }
+  // Cincin platform kecil & slew bearing gelap di puncak pedestal
+  cg.add(nm('provisionCranePedestal', at(cyl(0.42, 0.42, 0.10, M.darkSteel, 12), 0, 2.72, 0)));
+  cg.add(nm('provisionCranePedestal', at(cyl(0.36, 0.36, 0.16, M.castIron, 12), 0, 2.86, 0)));
+
+  // Rumah putar kepala crane + boks hidrolik samping + tuas kontrol operator
+  cg.add(nm('provisionCraneHead', at(rbox(0.86, 0.92, 0.78, mats.crane, { bevel: 0.04, seg: 1 }), 0, 3.32, 0)));
+  cg.add(nm('provisionCraneHead', at(rbox(0.46, 0.44, 0.30, M.darkSteel, { bevel: 0.02, seg: 1 }), 0.24, 3.16, -side * 0.48)));
+  for (const lx of [0.16, 0.28]) {
+    cg.add(nm('provisionCraneHead', at(cyl(0.015, 0.015, 0.28, M.steel, 5), lx, 3.48, -side * 0.48)));
+  }
+  // Pelat engsel pangkal boom
+  for (const dz of [-0.24, 0.24]) {
+    cg.add(nm('provisionCraneHead', at(new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.42, 0.08), M.darkSteel), -0.32, 3.40, dz)));
+  }
+
+  const aPt = new THREE.Vector3(-0.24, 3.42, 0);
   const bPt = isPanamax
-    ? new THREE.Vector3(-3.4, 4.95, side * 1.15)
-    : new THREE.Vector3(-1.8, 4.95, side * 2.4);
-  cg.add(strutBetween(aPt, bPt, 0.22, mats.crane, 'provisionCraneBoom'));
-  cg.add(pipeBetween(new THREE.Vector3(0, 2.25, side * 0.22), new THREE.Vector3(bPt.x * 0.45, 3.90, bPt.z * 0.45), 0.075, M.steel, 'provisionCraneCylinder', 8));
-  cg.add(pipeBetween(bPt, new THREE.Vector3(bPt.x, bPt.y - 2.1, bPt.z), 0.030, M.castIron, 'provisionCraneWire', 6));
-  cg.add(nm('provisionCraneHook', at(rbox(0.24, 0.34, 0.20, M.safetyYel, BEVEL_PRESET.steel), bPt.x, bPt.y - 2.25, bPt.z)));
+    ? new THREE.Vector3(-3.45, 5.10, side * 1.15)
+    : new THREE.Vector3(-1.85, 5.10, side * 2.40);
+  cg.add(strutBetween(aPt, bPt, 0.23, mats.crane, 'provisionCraneBoom'));
+  // Kepala puli ujung boom (sheave + pelat pengapit)
+  cg.add(nm('provisionCraneBoom', at(rbox(0.34, 0.32, 0.30, M.darkSteel, { bevel: 0.02, seg: 1 }), bPt.x, bPt.y, bPt.z)));
+  const tipSheave = cyl(0.14, 0.14, 0.12, M.castIron, 10);
+  tipSheave.rotation.x = Math.PI / 2;
+  cg.add(nm('provisionCraneBoom', at(tipSheave, bPt.x - 0.06, bPt.y - 0.05, bPt.z)));
+
+  // Silinder hidrolik 2 tingkat: tabung luar gelap + batang piston baja mengilap
+  const cylBase = new THREE.Vector3(-0.10, 2.98, side * 0.24);
+  const cylTip = new THREE.Vector3(
+    THREE.MathUtils.lerp(aPt.x, bPt.x, 0.44),
+    THREE.MathUtils.lerp(aPt.y, bPt.y, 0.44) - 0.14,
+    THREE.MathUtils.lerp(aPt.z, bPt.z, 0.44)
+  );
+  const cylMid = new THREE.Vector3().lerpVectors(cylBase, cylTip, 0.56);
+  cg.add(pipeBetween(cylBase, cylMid, 0.085, M.darkSteel, 'provisionCraneCylinder', 7));
+  cg.add(pipeBetween(cylMid, cylTip, 0.048, M.steel, 'provisionCraneCylinder', 7));
+
+  // Kabel angkat + blok kait kuning-hitam + kait bawah
+  cg.add(pipeBetween(bPt, new THREE.Vector3(bPt.x, bPt.y - 2.15, bPt.z), 0.028, M.castIron, 'provisionCraneWire', 5));
+  cg.add(nm('provisionCraneHook', at(rbox(0.24, 0.34, 0.20, M.safetyYel, BEVEL_PRESET.steel), bPt.x, bPt.y - 2.28, bPt.z)));
+  cg.add(nm('provisionCraneHook', at(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.09, 0.22), M.darkSteel), bPt.x, bPt.y - 2.12, bPt.z)));
+  cg.add(nm('provisionCraneHook', at(cyl(0.035, 0.035, 0.22, M.darkSteel, 6), bPt.x, bPt.y - 2.52, bPt.z)));
   return cg;
 }
 
@@ -267,6 +571,7 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
   const lightWhiteMat = mats.lightWhite ?? new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff6dc, emissiveIntensity: 1.25, roughness: 0.16 });
   const portLightMat = new THREE.MeshStandardMaterial({ color: 0xe62626, emissive: 0xc41414, emissiveIntensity: 1.1, roughness: 0.22 });
   const stbdLightMat = new THREE.MeshStandardMaterial({ color: 0x1ca84c, emissive: 0x108236, emissiveIntensity: 1.1, roughness: 0.22 });
+  const orangeMat = paint('#d9521b', 0.42);
 
   // Kolektor InstancedMesh & metadata audit QC (pintu, tangga, pagar, lampu, deck cap)
   const railPostMats = [];
@@ -321,9 +626,9 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
   const addRail = (x0, z0, x1, z1, yBase, h = 1.04, name = 'terraceHandrail') => {
     const len = Math.hypot(x1 - x0, z1 - z0);
     if (len < 0.18) return;
-    g.add(pipeBetween(new THREE.Vector3(x0, yBase + h, z0), new THREE.Vector3(x1, yBase + h, z1), 0.036, mats.white, name, 8));
-    g.add(pipeBetween(new THREE.Vector3(x0, yBase + h * 0.52, z0), new THREE.Vector3(x1, yBase + h * 0.52, z1), 0.025, mats.white, name, 6));
-    const n = Math.max(2, Math.round(len / 2.4) + 1);
+    g.add(pipeBetween(new THREE.Vector3(x0, yBase + h, z0), new THREE.Vector3(x1, yBase + h, z1), 0.036, mats.white, name, 6));
+    g.add(pipeBetween(new THREE.Vector3(x0, yBase + h * 0.52, z0), new THREE.Vector3(x1, yBase + h * 0.52, z1), 0.025, mats.white, name, 5));
+    const n = Math.max(2, Math.round(len / 2.6) + 1);
     for (let i = 0; i < n; i++) {
       const f = i / (n - 1);
       pushPost(THREE.MathUtils.lerp(x0, x1, f), yBase, THREE.MathUtils.lerp(z0, z1, f), h);
@@ -421,27 +726,32 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
     addRail(xEnd, zRailOut, xEnd, zInner + side * 0.04, yTop, 1.02, 'exteriorStairRail');
   };
 
-  // --- 1. Profil Gedung Akomodasi per Kelas Kapal (step capWid ≥ 1,10 m per sisi → tangga 100% bebas tembus!) ---
+  // --- 1. Profil Gedung Akomodasi per Kelas Kapal (muka depan flush 📷 REF-007 + koridor samping bertingkat & tangga lurus beraturan!) ---
   const tiers = isHandy
     ? [
-        { name: 'accommodationTier1', len: 14.2, wid: 16.6, capWid: 20.0, dxFront: 0.0, chamfer: 0 },
-        { name: 'accommodationTier2', len: 13.6, wid: 14.6, capWid: 17.6, dxFront: 0.0, chamfer: 0 },
-        { name: 'accommodationTier3', len: 12.6, wid: 12.6, capWid: 15.4, dxFront: 0.0, chamfer: 0 },
+        { name: 'accommodationTier1', len: 14.2, wid: 16.4, capWid: 18.6, dxFront: 0.0, chamfer: 0 },
+        { name: 'accommodationTier2', len: 13.6, wid: 14.4, capWid: 16.8, dxFront: 0.0, chamfer: 0 },
+        { name: 'accommodationTier3', len: 12.6, wid: 12.6, capWid: 15.0, dxFront: 0.0, chamfer: 0 },
       ]
     : isSupra
       ? [
-          { name: 'accommodationTier1', len: 16.4, wid: 19.6, capWid: 23.0, dxFront: 0.0, chamfer: 0 },
-          { name: 'accommodationTier2', len: 14.4, wid: 17.4, capWid: 20.6, dxFront: -1.1, chamfer: 0 },
-          { name: 'accommodationTier3', len: 13.4, wid: 15.2, capWid: 18.4, dxFront: -1.1, chamfer: 0 },
-          { name: 'accommodationTier4', len: 12.2, wid: 13.4, capWid: 16.2, dxFront: -1.1, chamfer: 0 },
+          { name: 'accommodationTier1', len: 16.4, wid: 19.0, capWid: 21.4, dxFront: 0.0, chamfer: 0 },
+          { name: 'accommodationTier2', len: 15.5, wid: 17.0, capWid: 19.6, dxFront: 0.0, chamfer: 0 },
+          { name: 'accommodationTier3', len: 14.5, wid: 15.0, capWid: 17.8, dxFront: 0.0, chamfer: 0 },
+          { name: 'accommodationTier4', len: 13.3, wid: 13.4, capWid: 16.0, dxFront: 0.0, chamfer: 0 },
         ]
       : [
-          { name: 'accommodationTier1', len: 18.6, wid: 20.6, capWid: 24.2, dxFront: 0.0, chamfer: 1.45 },
-          { name: 'accommodationTier2', len: 16.4, wid: 19.2, capWid: 21.8, dxFront: -1.0, chamfer: 1.45 },
-          { name: 'accommodationTier3', len: 14.8, wid: 17.2, capWid: 19.6, dxFront: -1.6, chamfer: 1.35 },
-          { name: 'accommodationTier4', len: 13.4, wid: 15.2, capWid: 17.4, dxFront: -2.2, chamfer: 1.25 },
-          { name: 'accommodationTier5', len: 11.8, wid: 13.4, capWid: 15.2, dxFront: -2.8, chamfer: 1.15 },
+          { name: 'accommodationTier1', len: 18.6, wid: 19.8, capWid: 22.0, dxFront: 0.0, chamfer: 0 },
+          { name: 'accommodationTier2', len: 17.4, wid: 18.0, capWid: 20.2, dxFront: 0.0, chamfer: 0 },
+          { name: 'accommodationTier3', len: 16.4, wid: 16.2, capWid: 18.4, dxFront: 0.0, chamfer: 0 },
+          { name: 'accommodationTier4', len: 15.6, wid: 14.4, capWid: 16.6, dxFront: 0.0, chamfer: 0 },
+          { name: 'accommodationTier5', len: 14.6, wid: 12.8, capWid: 14.8, dxFront: 0.0, chamfer: 0 },
         ];
+
+  // Grid kolom vertikal jendela muka depan (lurus sejajar dari lantai 2 hingga bawah anjungan, 📷 REF-007 MV MEDI SYDNEY).
+  const frontWinGridZ = isHandy
+    ? [-4.50, -2.80, -1.10, 1.10, 2.80, 4.50]
+    : [-6.35, -4.65, -2.95, -1.25, 1.25, 2.95, 4.65, 6.35];
 
   const stairW = 0.72;
   const landingLen = 0.96;
@@ -457,27 +767,26 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
     const yTop = yBot + tierH;
     const yMid = yBot + tierH / 2;
 
-    const block = t.chamfer > 0
-      ? buildChamferedBlock(t.len, tierH + 0.04, t.wid, t.chamfer, mats.white, 0.08)
-      : rbox(t.len, tierH + 0.04, t.wid, mats.white, { bevel: 0.10, seg: 2 });
-    g.add(nm(t.name, at(block, xCenter, yMid, 0)));
+    // Bevel tipis 3 cm + overlap vertikal 6 cm agar dinding putih depan menyatu mulus tanpa garis celah antar-tingkat!
+    const blockH = tierH + 0.06;
+    const blockCenterY = i === 0 ? y0 + blockH / 2 : yMid;
+    const block = rbox(t.len, blockH, t.wid, mats.white, { bevel: 0.03, seg: 1 });
+    g.add(nm(t.name, at(block, xCenter, blockCenterY, 0)));
 
-    // Pelat lantai dek atas tier (accommodationDeckCap): bevel tipis 3,5 cm agar rapi & tidak melengkung berlebihan.
-    // Pada lantai paling atas (Bridge Deck, #5 di Panamax), capFront memanjang rapi ke depan untuk menopang catwalk & chamfer pendek 0,70 m agar rata dengan bridgeWingFloor!
-    const nextStepsBack = i + 1 < tiers.length ? (t.dxFront - tiers[i + 1].dxFront) : 1.0;
-    const frontOverhang = isTopAcc ? 0.50 : (i === 0 ? (nextStepsBack > 0.4 ? 0.65 : 0.28) : (nextStepsBack > 0.4 ? 0.28 : 0.18));
-    const capFront = xFront + frontOverhang;
+    // Pelat lantai dek atas tier (accommodationDeckCap):
+    // - Lantai 1..N-1 (!isTopAcc): dimulai mundur 55 cm di belakang muka depan (capFront = xFront - 0,55) agar 0 sisa pelat terlihat di muka depan & 0 deckDripEdge!
+    //   Koridor samping kiri-kanan & belakang tetap penuh rapi menopang pintu samping, rakit penolong, & tangga luar lurus beraturan!
+    // - Lantai teratas (isTopAcc, Bridge Deck): memanjang +0,50 m ke depan untuk menopang catwalk anjungan + deckDripEdge!
+    const capFront = isTopAcc ? xFront + 0.50 : xFront - 0.55;
     const capBack = xBack - 0.22;
     const capLen = capFront - capBack;
     const capX = (capFront + capBack) / 2;
-    const capCut = t.chamfer > 0 ? (isTopAcc ? 0.70 : t.chamfer * 0.9) : 0;
+    const capCut = 0;
     const capH = 0.18;
-    const capCenterY = yTop + 0.05; // bottom = yTop - 0.04, top = yTop + 0.14
+    const capCenterY = yTop + 0.05;
     const capTopY = capCenterY + capH / 2;
 
-    const capBlock = capCut > 0
-      ? buildChamferedBlock(capLen, capH, t.capWid, capCut, mats.deck, 0.035)
-      : rbox(capLen, capH, t.capWid, mats.deck, { bevel: 0.035, seg: 1 });
+    const capBlock = rbox(capLen, capH, t.capWid, mats.deck, { bevel: 0.035, seg: 1 });
     g.add(nm('accommodationDeckCap', at(capBlock, capX, capCenterY, 0)));
     deckCapBoxes.push({
       tierIndex: i,
@@ -486,44 +795,45 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
       max: [capFront, capTopY, +t.capWid / 2],
     });
 
-    // Lis bibir depan menempel rapi tepat di sisi luar muka capFront (0 z-fighting!)
-    const dripW = Math.max(1.0, t.capWid - capCut * 2 - 0.10);
-    g.add(nm('deckDripEdge', at(rbox(0.08, 0.18, dripW, mats.white, BEVEL_PRESET.plate), capFront + 0.04, capCenterY - 0.01, 0)));
+    if (isTopAcc) {
+      const dripW = Math.max(1.0, t.capWid - 0.10);
+      g.add(nm('deckDripEdge', at(rbox(0.08, 0.18, dripW, mats.white, BEVEL_PRESET.plate), capFront + 0.04, capCenterY - 0.01, 0)));
+    }
 
-    // Khusus Tier 1 (Main Deck House): kolom penyangga koridor samping + rusuk penahan ombak depan!
+    // Khusus Tier 1 (Main Deck House): kolom penyangga koridor samping + rusuk penahan ombak depan (polos tanpa jendela depan karena green water 📐)
     if (i === 0) {
       for (const side of [-1, 1]) {
         const zCol = side * (t.capWid / 2 - 0.24);
-        for (const f of [-0.44, -0.14, 0.14, 0.36]) {
+        for (const f of [-0.44, -0.14, 0.14, 0.38]) {
           const cx = capX + f * capLen;
           const col = ibeam(0.24, 0.24, tierH + 0.04, mats.white, { axis: 'y', flangeT: 0.035, webT: 0.045 });
           g.add(nm('tierSupportColumn', at(col, cx, y0 + tierH / 2, zCol)));
         }
       }
-      const stiffFracs = isPanamax ? [-0.32, -0.11, 0.11, 0.32] : [-0.42, -0.25, -0.08, 0.08, 0.25, 0.42];
-      const stiffD = isPanamax ? 0.20 : 0.32;
-      const stiffW = isPanamax ? 0.16 : 0.24;
+      const stiffFracs = isPanamax ? [-0.36, -0.22, -0.07, 0.07, 0.22, 0.36] : [-0.40, -0.24, -0.08, 0.08, 0.24, 0.40];
+      const stiffD = isPanamax ? 0.22 : 0.30;
+      const stiffW = isPanamax ? 0.16 : 0.22;
       for (const f of stiffFracs) {
-        g.add(nm('frontBulkheadStiffener', at(rbox(stiffD, tierH - 0.14, stiffW, mats.white, BEVEL_PRESET.steel), xFront + stiffD * 0.4, yMid, f * (t.wid - t.chamfer * 2))));
+        g.add(nm('frontBulkheadStiffener', at(rbox(stiffD, tierH - 0.14, stiffW, mats.white, BEVEL_PRESET.steel), xFront + stiffD * 0.4, yMid, f * t.wid)));
       }
+      for (const sgn of [-1, 1]) {
+        pushBulkheadLight(xFront, yBot + tierH - 0.42, sgn * (t.wid * 0.15), '+x');
+      }
+    } else {
+      // Lantai 2..N: jendela muka depan (+X) kecil kompak & lurus sejajar vertikal antar-tingkat (📷 REF-007 MV MEDI SYDNEY)
+      const validCols = frontWinGridZ.filter((zPos) => Math.abs(zPos) + 0.31 + 0.95 <= t.wid / 2);
+      addWindowRow(g, {
+        positions: validCols,
+        y: yMid + 0.16,
+        faceCoord: xFront,
+        axis: '+x',
+        w: 0.62,
+        h: 0.72,
+      }, mats);
     }
 
-    // Jendela depan (+X) + 2 lampu dinding teras depan
-    const frontFlatW = t.wid - t.chamfer * 2 - 1.2;
-    addWindowRow(g, {
-      count: Math.max(4, Math.round(frontFlatW / 2.6)),
-      span: Math.max(2.0, frontFlatW * 0.82),
-      y: yMid + 0.22,
-      faceCoord: xFront,
-      centerCoord: 0,
-      axis: '+x',
-    }, mats);
-    for (const sgn of [-1, 1]) {
-      pushBulkheadLight(xFront, yBot + tierH - 0.42, sgn * (frontFlatW * 0.36), '+x');
-    }
-
-    // Zona samping bebas bentrok: pintu di depan, jendela di tengah, tangga naik berada di luar cap atas di zona belakang!
-    const doorX = xFront - Math.max(1.85, t.chamfer + 0.95);
+    // Zona samping bebas bentrok: pintu di depan-tengah (di atas koridor cap bawah), jendela di tengah, tangga naik lurus rapi di zona belakang!
+    const doorX = xFront - 2.05;
     for (const side of [-1, 1]) {
       const zWall = side * (t.wid / 2);
       addWeathertightDoor(
@@ -532,23 +842,24 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
         mats,
         doorChecks
       );
-      // Lampu dinding di atas pintu kedap cuaca & di koridor samping dekat tangga
       pushBulkheadLight(doorX, yBot + tierH - 0.38, zWall, side > 0 ? '+z' : '-z');
       pushBulkheadLight(xBack + 2.2, yBot + tierH - 0.38, zWall, side > 0 ? '+z' : '-z');
     }
 
-    const winSideMaxX = doorX - 1.65;
+    const winSideMaxX = doorX - 1.55;
     const winSideMinX = xBack + (i === 0 ? 1.8 : 3.45);
     const winSideSpan = Math.max(0, winSideMaxX - winSideMinX);
-    const sideWinCount = winSideSpan >= 1.5 ? Math.max(2, Math.min(4, Math.round(winSideSpan / 2.4) + 1)) : (winSideSpan >= 0.4 ? 1 : 0);
+    const sideWinCount = winSideSpan >= 1.5 ? Math.max(2, Math.min(5, Math.round(winSideSpan / 1.95) + 1)) : (winSideSpan >= 0.4 ? 1 : 0);
     for (const ax of ['-z', '+z']) {
       addWindowRow(g, {
         count: sideWinCount,
         span: Math.max(0.25, winSideSpan),
-        y: yMid + 0.22,
+        y: yMid + 0.16,
         faceCoord: (ax === '+z' ? 1 : -1) * (t.wid / 2),
         centerCoord: (winSideMinX + winSideMaxX) / 2,
         axis: ax,
+        w: 0.62,
+        h: 0.72,
       }, mats);
     }
 
@@ -556,22 +867,23 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
       for (const side of [-1, 1]) {
         addWindowRow(g, {
           count: 2,
-          span: 1.9,
-          y: yMid + 0.22,
+          span: 1.75,
+          y: yMid + 0.16,
           faceCoord: xBack,
           centerCoord: side * (t.wid * 0.36),
           axis: '-x',
-          w: 0.85,
+          w: 0.62,
+          h: 0.72,
         }, mats);
       }
     }
 
-    // Hitung posisi tangga luar dari lantai ini naik ke cap[i] (tepat di LUAR tepi cap[i] agar 0 tembus lantai/pagar!).
+    // Tangga luar lurus beraturan di LUAR tepi cap[i] (0 tembus pelat/pagar, simetris & mudah dibaca di seluruh kelas!)
     const stLen = i === 0 ? 2.55 : Math.min(2.45, Math.max(2.05, t.len * 0.20));
-    const stBotX = xBack + 0.35;
+    const stBotX = xBack + (i === 0 ? (isHandy ? 3.4 : isSupra ? 3.6 : 3.8) : 0.35);
     const stTopX = stBotX + stLen;
     const stFloorY = i === 0 ? y0 : tierInfo[i - 1].capTopY;
-    const stZAbs = t.capWid / 2 + stairW / 2 + 0.05; // 5 cm bersih di luar tepi cap atas!
+    const stZAbs = t.capWid / 2 + stairW / 2 + 0.05;
     const gateMinX = stTopX;
     const gateMaxX = stTopX + landingLen;
 
@@ -593,7 +905,42 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
     tierInfo.push({ ...t, xFront, xBack, xCenter, yBot, yTop, capFront, capBack, capCut, capTopY, gateMinX, gateMaxX });
   }
 
-  // --- 1b. Pagar Keliling Lengkap pada Setiap Teras (Tier 1 Cap .. Tier N-1 Cap) dengan Bukaan Gerbang Tangga! ---
+  // Helper rakit penolong (liferaft canister SOLAS detail 📐): kapsul berujung kubah lathe + 2 pita pengikat gelap + strip oranye + cradle pelana V + HRU!
+  const raftProf = [
+    [0.01, -0.66],
+    [0.22, -0.60],
+    [0.33, -0.46],
+    [0.34, -0.02],
+    [0.36, 0.00], // sambungan flens tengah kapsul
+    [0.34, 0.02],
+    [0.33, 0.46],
+    [0.22, 0.60],
+    [0.01, 0.66],
+  ];
+  const addDetailedLiferaft = (lx, yBase, rz, side) => {
+    // Rangka dudukan cradle baja gelap + 2 pelana V menopang kapsul (0 melayang!)
+    g.add(nm('liferaftCradle', at(new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.06, 0.62), M.darkSteel), lx, yBase + 0.03, rz)));
+    for (const ox of [-0.36, 0.36]) {
+      g.add(nm('liferaftCradle', at(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.44, 0.56), M.darkSteel), lx + ox, yBase + 0.25, rz)));
+      g.add(nm('liferaftCradle', at(new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.14, 0.64), M.darkSteel), lx + ox, yBase + 0.48, rz)));
+    }
+    // Kapsul kubah putih berprofil lathe horizontal (sumbu sepanjang X)
+    const cap = lathe(raftProf, mats.white, 10);
+    cap.rotation.z = Math.PI / 2;
+    g.add(nm('liferaftCanister', at(cap, lx, yBase + 0.78, rz)));
+    // 2 sabuk pengikat hitam melingkari kapsul ke cradle + unit pelepas hidrostatis (HRU) di bawah
+    for (const ox of [-0.28, 0.28]) {
+      const strap = cyl(0.355, 0.355, 0.06, M.darkSteel, 10);
+      strap.rotation.z = Math.PI / 2;
+      g.add(nm('liferaftCanister', at(strap, lx + ox, yBase + 0.78, rz)));
+    }
+    const band = cyl(0.365, 0.365, 0.05, orangeMat, 10);
+    band.rotation.z = Math.PI / 2;
+    g.add(nm('liferaftCanister', at(band, lx, yBase + 0.78, rz)));
+    g.add(nm('liferaftCradle', at(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 0.10), M.darkSteel), lx, yBase + 0.26, rz + side * 0.24)));
+  };
+
+  // --- 1b. Pagar Keliling Lengkap pada Setiap Koridor Samping (Tier 1 Cap .. Tier N-1 Cap) dengan Bukaan Gerbang Tangga! ---
   const t1 = tierInfo[0];
   const aftDeckW = t1.capWid * 0.88;
   for (let i = 1; i < tierInfo.length; i++) {
@@ -603,58 +950,40 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
     const rFront = prev.capFront - 0.14;
     const rBack = prev.capBack + 0.14;
     const rHalfW = prev.capWid / 2 - 0.14;
-    const prevCut = prev.capCut;
 
-    // 1. Pagar depan & sudut chamfer (atau penutup ujung depan koridor samping untuk dinding depan flush)
-    if (rFront - curr.xFront > 0.35) {
-      addRail(rFront, -(rHalfW - prevCut), rFront, +(rHalfW - prevCut), railY);
-      if (prevCut > 0.15) {
-        for (const side of [-1, 1]) {
-          addRail(rFront, side * (rHalfW - prevCut), rFront - prevCut, side * rHalfW, railY);
-        }
-      }
-    } else {
-      for (const side of [-1, 1]) {
-        addRail(rFront, side * (curr.wid / 2 + 0.05), rFront, side * rHalfW, railY);
-      }
+    // 1. Pagar penutup ujung depan koridor samping (mundur bersih 69 cm di belakang muka depan!)
+    for (const side of [-1, 1]) {
+      addRail(rFront, side * (curr.wid / 2 + 0.05), rFront, side * rHalfW, railY);
     }
 
-    // 2. Pagar samping kiri & kanan (bersambung tepat dari akhir chamfer ke rBack, dengan gerbang resmi di bordes tangga!)
-    const sideStart = (rFront - curr.xFront > 0.35) ? (rFront - prevCut) : rFront;
-    const sideLen = Math.abs(sideStart - rBack);
-    const gateT0 = sideLen > 0.2 ? THREE.MathUtils.clamp((sideStart - prev.gateMaxX) / sideLen, 0, 1) : 0;
-    const gateT1 = sideLen > 0.2 ? THREE.MathUtils.clamp((sideStart - prev.gateMinX) / sideLen, 0, 1) : 0;
+    // 2. Pagar samping kiri & kanan dengan gerbang resmi di bordes tangga
+    const sideLen = Math.abs(rFront - rBack);
+    const gateT0 = sideLen > 0.2 ? THREE.MathUtils.clamp((rFront - prev.gateMaxX) / sideLen, 0, 1) : 0;
+    const gateT1 = sideLen > 0.2 ? THREE.MathUtils.clamp((rFront - prev.gateMinX) / sideLen, 0, 1) : 0;
 
     for (const side of [-1, 1]) {
       const rz = side * rHalfW;
-      addRailWithGaps(sideStart, rz, rBack, rz, railY, [[gateT0, gateT1]]);
-      if (i === 1) pushLifebuoy((sideStart + prev.gateMaxX) * 0.5, railY + 0.72, rz + side * 0.06, 0);
+      addRailWithGaps(rFront, rz, rBack, rz, railY, [[gateT0, gateT1]]);
+      if (i === 1) pushLifebuoy((rFront + prev.gateMaxX) * 0.5, railY + 0.72, rz + side * 0.06, 0);
 
-      // 3. Pagar belakang (rBack) agar tidak ada sisi belakang teras yang terbuka tanpa pengaman!
+      // 3. Pagar belakang koridor samping
       if (i === 1) {
-        // Pada Boat Deck (cap[0]), sambungkan tepi luar ke tepi luar aftCasingDeck yang menerus ke belakang
         const aftOuterZ = side * (aftDeckW / 2 - 0.14);
         addRail(rBack, rz, rBack, aftOuterZ, railY);
       } else {
-        // Pada teras tingkat 2..4, tutup penuh tepi belakang dari sisi luar sampai dinding belakang tier / engine casing
         const zInnerStop = side * Math.max(0.2, curr.wid / 2 - 0.05);
         addRail(rBack, rz, rBack, zInnerStop, railY);
       }
     }
 
-    // Rakit penolong (liferaft) di koridor luar Boat Deck (di depan dekat pagar luar, bebas pintu & tangga)
+    // Rakit penolong detail (2 unit/sisi) di koridor luar Boat Deck (di belakang pintu samping, bebas pintu & tangga!)
     if (i === 1) {
       const boatDeckY = prev.capTopY;
       for (const side of [-1, 1]) {
         const rz = side * (prev.capWid / 2 - 0.56);
-        for (let k = 0; k < 3; k++) {
-          const lx = prev.capFront - prev.capCut - 1.4 - k * 1.45;
-          g.add(nm('liferaftCradle', at(rbox(0.82, 0.50, 0.64, M.darkSteel, BEVEL_PRESET.plate), lx, boatDeckY + 0.25, rz)));
-          dummy.position.set(lx, boatDeckY + 0.74, rz);
-          dummy.rotation.set(0, 0, Math.PI / 2);
-          dummy.scale.set(1, 1, 1);
-          dummy.updateMatrix();
-          liferaftMats.push(dummy.matrix.clone());
+        for (let k = 0; k < 2; k++) {
+          const lx = curr.xFront - 3.65 - k * 1.55;
+          addDetailedLiferaft(lx, boatDeckY, rz, side);
         }
       }
     }
@@ -720,23 +1049,41 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
     );
     pushBulkheadLight(doorErX, y0 + tierH - 0.42, side * (casLoWid / 2), side > 0 ? '+z' : '-z');
 
-    const vtLen = 1.45;
-    const vtDepth = 0.84;
-    const vtX = casLoFront - 1.15;
-    const vtH = tierH * 1.42;
-    g.add(nm('engineVentTrunk', at(rbox(vtLen, vtH, vtDepth, mats.white, { bevel: 0.045, seg: 1 }), vtX, y0 + tierH * 0.92, side * (casLoWid / 2 + vtDepth / 2))));
-    addLouverPanel(g, { x: vtX, y: y0 + tierH * 1.30, z: side * (casLoWid / 2 + vtDepth + 0.02), w: vtLen - 0.28, h: 1.02, axis: side > 0 ? '+z' : '-z', slats: 4 });
+    // Trunk ventilasi kamar mesin duduk RAPI di atas aftCasingDeck, bersih di belakang dinding belakang tier 1 & di depan rearServiceStair!
+    const vtLen = isHandy ? 1.10 : 1.40;
+    const vtDepth = 0.76;
+    const vtX = Math.max(casLoBack + 2.85, Math.min(casLoFront - 1.15, t1.xBack - vtLen / 2 - 0.15));
+    const vtH = tierH * 0.88;
+    g.add(nm('engineVentTrunk', at(rbox(vtLen, vtH, vtDepth, mats.white, { bevel: 0.04, seg: 1 }), vtX, aftDeckY + vtH / 2, side * (casLoWid / 2 + vtDepth / 2))));
+    g.add(nm('engineVentTrunk', at(rbox(vtLen + 0.10, 0.10, vtDepth + 0.10, M.darkSteel, BEVEL_PRESET.plate), vtX, aftDeckY + vtH + 0.04, side * (casLoWid / 2 + vtDepth / 2))));
+    addLouverPanel(g, { x: vtX, y: aftDeckY + vtH * 0.56, z: side * (casLoWid / 2 + vtDepth + 0.02), w: vtLen - 0.28, h: 0.96, axis: side > 0 ? '+z' : '-z', slats: 4 });
     recordBox(
       `ventTrunk_${side > 0 ? 'stbd' : 'port'}`,
-      [vtX - vtLen / 2, y0 + 0.2, side > 0 ? casLoWid / 2 : -(casLoWid / 2 + vtDepth)],
-      [vtX + vtLen / 2, y0 + tierH * 0.92 + vtH / 2, side > 0 ? casLoWid / 2 + vtDepth : -casLoWid / 2]
+      [vtX - vtLen / 2, aftDeckY, side > 0 ? casLoWid / 2 : -(casLoWid / 2 + vtDepth)],
+      [vtX + vtLen / 2, aftDeckY + vtH + 0.10, side > 0 ? casLoWid / 2 + vtDepth : -casLoWid / 2]
     );
 
+    // Unit pendingin / AHU dek belakang detail (skid dasar, kabinet, kisi kipas & louver, ducting siku ke casing, panel kontrol, & pipa kondensat 📐)
     if (side < 0) {
-      const ahuX = casLoBack + 1.5;
+      const ahuX = casLoBack + 1.55;
       const ahuZ = side * (casLoWid / 2 + 1.15);
-      g.add(nm('deckAhuUnit', at(rbox(1.75, 1.28, 1.05, M.steel, BEVEL_PRESET.steel), ahuX, aftDeckY + 0.64, ahuZ)));
-      recordBox('deckAhuUnit', [ahuX - 0.88, aftDeckY, ahuZ - 0.53], [ahuX + 0.88, aftDeckY + 1.28, ahuZ + 0.53]);
+      // Skid rangka dasar baja menancap ke dek
+      g.add(nm('deckAhuUnit', at(new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.10, 1.16), M.darkSteel), ahuX, aftDeckY + 0.05, ahuZ)));
+      // Kabinet utama berpanel + atap miring tipis
+      g.add(nm('deckAhuUnit', at(rbox(1.76, 1.18, 1.04, M.steel, BEVEL_PRESET.steel), ahuX, aftDeckY + 0.69, ahuZ)));
+      g.add(nm('deckAhuUnit', at(new THREE.Mesh(new THREE.BoxGeometry(1.84, 0.06, 1.10), M.darkSteel), ahuX, aftDeckY + 1.31, ahuZ)));
+      // Kisi louver intake gelap di sisi luar (-Z) + boks kipas kondensor atas
+      addLouverPanel(g, { x: ahuX - 0.30, y: aftDeckY + 0.72, z: ahuZ - 0.53, w: 0.90, h: 0.72, axis: '-z', slats: 4 });
+      g.add(nm('deckAhuUnit', at(cyl(0.32, 0.34, 0.18, M.darkSteel, 10), ahuX + 0.38, aftDeckY + 1.40, ahuZ)));
+      // Boks panel kontrol listrik di sisi depan kabinet
+      g.add(nm('deckAhuUnit', at(rbox(0.14, 0.56, 0.42, mats.white, BEVEL_PRESET.plate), ahuX + 0.93, aftDeckY + 0.76, ahuZ - 0.16)));
+      // Saluran udara (supply duct) menghubungkan AHU langsung masuk ke dinding engineCasingLower!
+      const ductLenZ = Math.abs(ahuZ) - 0.52 - casLoWid / 2;
+      if (ductLenZ > 0.05) {
+        g.add(nm('deckAhuUnit', at(rbox(0.62, 0.54, ductLenZ + 0.12, M.steel, BEVEL_PRESET.plate), ahuX - 0.18, aftDeckY + 0.82, -(casLoWid / 2 + ductLenZ / 2))));
+        g.add(nm('deckAhuUnit', at(new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.64, 0.08), M.darkSteel), ahuX - 0.18, aftDeckY + 0.82, -(casLoWid / 2 + 0.04))));
+      }
+      recordBox('deckAhuUnit', [ahuX - 0.95, aftDeckY, ahuZ - 0.58], [ahuX + 0.95, aftDeckY + 1.50, ahuZ + 0.58]);
     }
 
     if (isPanamax || side > 0) {
@@ -780,7 +1127,7 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
   const mcFront = casLoX + midCasL / 2 - 0.14;
   const mcHalfW = midCasW / 2 - 0.14;
   const rearStStart = casLoBack + 0.25;
-  const rearStEnd = Math.min(casLoFront - 2.45, rearStStart + 2.25);
+  const rearStEnd = Math.min(casLoBack + 2.15, casLoFront - 2.65);
   const rearLandEnd = rearStEnd + 0.88;
   const rearStZ = midCasW / 2 + 0.36 + 0.05; // 5 cm bersih di luar tepi funnelBridgeDeck!
 
@@ -926,28 +1273,54 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
   g.add(nm('bridgeRoof', at(rbox(roofLen, 0.26, roofWid, mats.white, { bevel: 0.055, seg: 1 }), roofCenter, yBrTop + 0.13, 0)));
 
   const brTilt = Math.atan2(brSlope, brH);
-  const winBandW = brWid * 0.90;
+  const winBandW = brWid - 0.06; // melebar penuh sampai sudut agar menyatu mulus dengan kaca samping kiri-kanan!
   const winY = yBrBot + 1.80;
+  const winH = 1.10;
   const winX = brFrontBot + ((winY - yBrBot) / brH) * brSlope;
-  const winFrame = rbox(0.20, 1.34, winBandW + 0.28, M.darkSteel, { bevel: 0.03, seg: 1 });
+  const winFrame = rbox(0.14, winH + 0.14, winBandW + 0.10, M.darkSteel, { bevel: 0.02, seg: 1 });
   winFrame.position.set(winX + 0.02, winY, 0);
   winFrame.rotation.z = -brTilt;
   g.add(nm('bridgeWindowFrame', winFrame));
 
-  const winGlass = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.12, winBandW), mats.glass);
-  winGlass.position.set(winX + 0.09, winY, 0);
+  const winGlass = new THREE.Mesh(new THREE.BoxGeometry(0.08, winH - 0.02, winBandW - 0.04), mats.glass);
+  winGlass.position.set(winX + 0.065, winY, 0);
   winGlass.rotation.z = -brTilt;
   g.add(nm('bridgeWindowGlass', winGlass));
 
-  for (const f of [-0.36, -0.18, 0, 0.18, 0.36]) {
-    const mull = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.16, 0.11), M.darkSteel);
-    mull.position.set(winX + 0.10, winY, f * winBandW);
+  for (const f of [-0.40, -0.24, -0.08, 0.08, 0.24, 0.40]) {
+    const mull = new THREE.Mesh(new THREE.BoxGeometry(0.10, winH + 0.02, 0.08), M.darkSteel);
+    mull.position.set(winX + 0.075, winY, f * winBandW);
     mull.rotation.z = -brTilt;
     g.add(nm('bridgeWindowFrame', mull));
   }
+  // Kaca anjungan sisi kiri & kanan trapesium miring 13° MENYATU MENERUS dengan sudut kaca depan (wrap-around bridge windows 📷!)
+  const swYBot = winY - winH / 2;
+  const swYTop = winY + winH / 2;
+  const swXFrontBot = brFrontBot + ((swYBot - yBrBot) / brH) * brSlope + 0.05;
+  const swXFrontTop = brFrontBot + ((swYTop - yBrBot) / brH) * brSlope + 0.05;
+  const swXBack = brFrontBot - 3.05;
+  const makeSideWinShape = (pad) => {
+    const sh = new THREE.Shape();
+    sh.moveTo(swXBack - pad, swYBot - pad);
+    sh.lineTo(swXFrontBot + pad, swYBot - pad);
+    sh.lineTo(swXFrontTop + pad, swYTop + pad);
+    sh.lineTo(swXBack - pad, swYTop + pad);
+    sh.closePath();
+    return sh;
+  };
+  const swFrameShape = makeSideWinShape(0.07);
+  const swGlassShape = makeSideWinShape(-0.01);
   for (const side of [-1, 1]) {
-    g.add(nm('bridgeWindowFrame', at(new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.30, 0.16), M.darkSteel), brFrontBot - 1.1, winY, side * (brWid / 2 + 0.02))));
-    g.add(nm('bridgeWindowGlass', at(new THREE.Mesh(new THREE.BoxGeometry(2.55, 1.08, 0.10), mats.glass), brFrontBot - 1.1, winY, side * (brWid / 2 + 0.08))));
+    const swFr = new THREE.Mesh(new THREE.ExtrudeGeometry(swFrameShape, { depth: 0.10, bevelEnabled: false }), M.darkSteel);
+    swFr.position.z = side > 0 ? brWid / 2 - 0.04 : -(brWid / 2 + 0.06);
+    g.add(nm('bridgeWindowFrame', swFr));
+    const swGl = new THREE.Mesh(new THREE.ExtrudeGeometry(swGlassShape, { depth: 0.05, bevelEnabled: false }), mats.glass);
+    swGl.position.z = side > 0 ? brWid / 2 + 0.035 : -(brWid / 2 + 0.085);
+    g.add(nm('bridgeWindowGlass', swGl));
+    // 2 tiang mullion tipis di kaca samping
+    for (const mx of [brFrontBot - 0.95, brFrontBot - 2.00]) {
+      g.add(nm('bridgeWindowFrame', at(new THREE.Mesh(new THREE.BoxGeometry(0.08, winH + 0.02, 0.08), M.darkSteel), mx, winY, side * (brWid / 2 + 0.055))));
+    }
   }
 
   // Catwalk depan kaca duduk rapi di atas accommodationDeckCap teratas + konsol gusset tertambat ke dinding depan tTopAcc + 4 lampu sorot dek ber-braket & lensa menyala!
@@ -998,16 +1371,14 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
     g.add(nm('bridgeWingWall', at(rbox(0.22, 1.18, wallSpanZ + 0.06, mats.white, { bevel: 0.04, seg: 1 }), wingFrontX - 0.11, yBrBot + 0.59, wallMidZ)));
     g.add(nm('bridgeWingWall', at(rbox(wingLenX, 1.18, 0.22, mats.white, { bevel: 0.04, seg: 1 }), wingCenterX, yBrBot + 0.59, side * (wingSpanHalf - 0.11))));
 
-    // Khusus Panamax: jendela pandang bawah miring (floor-level viewing window 📐)
+    // Khusus Panamax: jendela intip lantai sayap anjungan (bridge wing floor viewing window 📐 untuk melongok ke bawah ke dinding Terusan Panama!)
+    // Duduk RATA HORIZONTAL di lantai ujung sayap (0 menabrak bridgeWingWall!)
     if (isPanamax) {
-      const fWinFrame = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.85, 0.16), M.darkSteel);
-      fWinFrame.position.set(wingCenterX + 0.35, yBrBot + 0.64, side * (wingSpanHalf - 0.06));
-      fWinFrame.rotation.x = side * 0.22;
-      g.add(nm('bridgeWingFloorWindow', fWinFrame));
-      const fWinGlass = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.68, 0.12), mats.glass);
-      fWinGlass.position.set(wingCenterX + 0.35, yBrBot + 0.64, side * (wingSpanHalf - 0.02));
-      fWinGlass.rotation.x = side * 0.22;
-      g.add(nm('bridgeWingFloorWindow', fWinGlass));
+      const fwZ = side * (wingSpanHalf - 0.72);
+      const fwX = wingCenterX - 0.35;
+      g.add(nm('bridgeWingFloorWindow', at(new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.03, 0.66), M.darkSteel), fwX, yBrBot + 0.012, fwZ)));
+      g.add(nm('bridgeWingFloorWindow', at(new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.036, 0.52), mats.glass), fwX, yBrBot + 0.014, fwZ)));
+      g.add(nm('bridgeWingFloorWindow', at(new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.03, 0.66), M.darkSteel), fwX, yBrBot - wingFloorT - 0.01, fwZ)));
     }
 
     const standZ = side * (wingSpanHalf - 0.78);
@@ -1017,24 +1388,48 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
     // Searchlight / lampu sorot manuver sayap anjungan berdiri di atas dinding depan sayap
     g.add(buildFloodlightUnit(wingFrontX - 0.11, yBrBot + 1.18, side * (wingSpanHalf - 1.45), { tiltZ: -0.22, rotY: side * -0.18, mountDir: 1, lightMat: lightWarmMat }));
 
-    // Lampu navigasi sisi COLREGs (merah port / hijau stbd): rumah layar gelap menempel rapat ke bridgeWingWall + visor rapat (0 celah) + lensa menyala!
-    const navX = wingFrontX + 0.14;
-    const navZ = side * (wingSpanHalf - 0.30);
+    // Lampu navigasi sisi COLREGs 112,5° detail (merah port / hijau stbd 📐):
+    // layar sekat sudut berbentuk L (dinding belakang + sekat dalam panjang), pelindung atas-bawah, braket tempel dinding, lensa Fresnel ber-cincin, & pipa kabel!
+    const navX = wingFrontX + 0.16;
+    const navZ = side * (wingSpanHalf - 0.28);
     const navY = yBrBot + 0.96;
-    g.add(nm('navLightHousing', at(rbox(0.56, 0.42, 0.38, M.darkSteel, BEVEL_PRESET.plate), navX - 0.06, navY, navZ)));
-    g.add(nm('navLightVisor', at(new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.07, 0.44), M.darkSteel), navX, navY + 0.23, navZ)));
-    g.add(nm('navSideLight', at(cyl(0.13, 0.13, 0.32, side < 0 ? portLightMat : stbdLightMat, 12), navX + 0.08, navY, navZ + side * 0.06)));
+    // Dinding belakang & sekat sudut dalam panjang (pemotong busur 112,5° COLREGs)
+    g.add(nm('navLightHousing', at(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.48, 0.42), M.darkSteel), navX - 0.24, navY, navZ)));
+    g.add(nm('navLightHousing', at(new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.48, 0.05), M.darkSteel), navX + 0.10, navY, navZ - side * 0.19)));
+    // Pelindung atas (visor) & alas bawah + braket penyangga menempel bridgeWingWall
+    g.add(nm('navLightVisor', at(new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.05, 0.44), M.darkSteel), navX + 0.10, navY + 0.25, navZ)));
+    g.add(nm('navLightHousing', at(new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.05, 0.42), M.darkSteel), navX + 0.10, navY - 0.24, navZ)));
+    g.add(nm('navLightHousing', at(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.20, 0.26), M.darkSteel), navX - 0.30, navY - 0.12, navZ)));
+    // Dudukan atas-bawah lampu + lensa Fresnel menyala ber-cincin penguat + pipa kabel kecil
+    g.add(nm('navLightHousing', at(cyl(0.14, 0.15, 0.07, M.darkSteel, 10), navX + 0.02, navY + 0.18, navZ + side * 0.02)));
+    g.add(nm('navLightHousing', at(cyl(0.15, 0.16, 0.08, M.darkSteel, 10), navX + 0.02, navY - 0.17, navZ + side * 0.02)));
+    g.add(nm('navSideLight', at(cyl(0.125, 0.125, 0.28, side < 0 ? portLightMat : stbdLightMat, 12), navX + 0.02, navY, navZ + side * 0.02)));
+    for (const fy of [-0.07, 0.07]) {
+      g.add(nm('navLightHousing', at(cyl(0.135, 0.135, 0.018, M.darkSteel, 10), navX + 0.02, navY + fy, navZ + side * 0.02)));
+    }
+    g.add(pipeBetween(new THREE.Vector3(navX + 0.02, navY - 0.22, navZ), new THREE.Vector3(navX - 0.24, navY - 0.36, navZ), 0.02, M.darkSteel, 'navLightHousing', 5));
 
     // Pagar belakang sayap anjungan menyambung dari tepi cap teratas sampai ujung sayap
     const rxBack = wingBackX + 0.08;
     addRail(rxBack, side * (tTopAcc.capWid / 2 - 0.14), rxBack, side * (wingSpanHalf - 0.14), yBrBot, 1.04, 'bridgeWingRail');
     pushLifebuoy(rxBack - 0.08, yBrBot + 0.78, side * (wingSpanHalf - 1.35), Math.PI / 2);
 
-    // Konsol diagonal sayap anjungan: dari bawah lantai sayap ke dinding tier teratas (100% di bawah cap#5, 0 tembus!)
+    // Konsol diagonal sayap anjungan: bertumpu di SISI LUAR pelat dek teras di bawahnya (tPrev.capWid/2 + 0,08 m) →
+    // 100% di luar ruang koridor, 0 tembus weathertightDoor, & 0 tembus terraceHandrail (📷 MV MEDI SYDNEY)!
+    const tPrevAcc = tierInfo[tierInfo.length - 2];
+    const brAnchorZ = tPrevAcc.capWid / 2 + 0.08;
+    const brAnchorY = tPrevAcc.capTopY - 0.12;
     for (const ox of [-wingLenX * 0.32, wingLenX * 0.32]) {
-      const topAnchor = new THREE.Vector3(wingCenterX + ox, yBrBot - wingFloorT + 0.04, side * (wingSpanHalf - 0.85));
-      const wallAnchor = new THREE.Vector3(wingCenterX + ox, yBrBot - 2.30, side * (tTopAcc.wid / 2 - 0.05));
-      g.add(strutBetween(topAnchor, wallAnchor, 0.32, mats.white, 'bridgeWingBracket'));
+      const topAnchor = new THREE.Vector3(wingCenterX + ox, yBrBot - wingFloorT + 0.04, side * (wingSpanHalf - 0.75));
+      const wallAnchor = new THREE.Vector3(wingCenterX + ox, brAnchorY, side * brAnchorZ);
+      g.add(strutBetween(topAnchor, wallAnchor, 0.30, mats.white, 'bridgeWingBracket'));
+      g.add(strutBetween(
+        new THREE.Vector3(wingCenterX + ox, yBrBot - wingFloorT + 0.04, side * (tTopAcc.capWid / 2 - 0.02)),
+        new THREE.Vector3(wingCenterX + ox, yBrBot - wingFloorT + 0.04, side * (wingSpanHalf - 0.70)),
+        0.18,
+        mats.white,
+        'bridgeWingBracket'
+      ));
     }
   }
 
@@ -1157,80 +1552,251 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
   radarPivot.add(nm('radarScanner', at(rbox(0.20, 0.13, 2.0, mats.white, { bevel: 0.025, seg: 1 }), -0.11, mastH * 0.20 + 0.48, 0)));
   mergeStaticByMaterial(radarPivot, 'radarScannerPivot');
 
-  // --- 6. Sekoci Penyelamat (free-fall buritan bersih di belakang aftDeckBack; davit sisi bebas dari tangga Tier 0!) ---
-  const orangeMat = paint('#d9521b', 0.42);
+  // --- 6. Sekoci Penyelamat (free-fall di bibir buritan transom + platform naik awak + recovery davit bertali; davit sisi duduk rapat di cradle + tali falls!) ---
   let freefallFrontX = null;
   if (lifeboatType === 'freefall') {
-    const rampLen = isHandy ? 5.6 : 6.2;
-    const rampHalfProj = (rampLen / 2) * Math.cos(0.54);
-    const ffX = aftDeckBack - rampHalfProj - 0.65;
-    freefallFrontX = ffX + rampHalfProj;
-    const rampBaseY = y0;
-    const rampH = 3.1;
+    const rampLen = isHandy ? 6.0 : 6.6;
+    const rampAng = 0.56; // 32,1° (📐 standar SOLAS / Norsafe 30°–35°)
+    const cosA = Math.cos(rampAng);
+    const sinA = Math.sin(rampAng);
+    const tanA = Math.tan(rampAng);
+    const railHalfH = 0.15;
+    const railZ = 0.78; // tepat sejajar rel luncur bawah sekoci (±w * 0,34 = ±0,78 m)!
+    const transomX = -spec.loa / 2;
 
-    for (const ox of [-rampLen * 0.32, rampLen * 0.32]) {
-      for (const oz of [-1.25, 1.25]) {
-        const hCol = ox < 0 ? rampH * 0.56 : rampH * 1.18;
-        const col = rbox(0.32, hCol + 0.08, 0.32, M.darkSteel, { bevel: 0.035, seg: 1 });
-        g.add(nm('lifeboatSkidPost', at(col, ffX + ox, rampBaseY + hCol / 2 - 0.02, oz)));
-      }
+    // Ujung luncur bawah ramp menjorok tipis 0,35 m di bibir transom buritan (sejajar celah pagar ±2,35 m → terjun bersih ke laut!)
+    const rampAftX = transomX - 0.35;
+    const rampAftY = y0 + 1.08;
+    const ffX = rampAftX + (rampLen / 2) * cosA;
+    const rampMidY = rampAftY + (rampLen / 2) * sinA;
+    const rampFwdX = rampAftX + rampLen * cosA;
+    const rampFwdY = rampAftY + rampLen * sinA;
+    const yRailBottomAt = (x) => rampMidY + (x - ffX) * tanA - railHalfH / cosA;
+
+    // A. Rangka 2 rel luncur baja paralel + palang melintang + pengait pelepas (release hook) + sekoci duduk 0 celah!
+    const rampG = new THREE.Group();
+    rampG.position.set(ffX, rampMidY, 0);
+    rampG.rotation.z = rampAng;
+    for (const sz of [-1, 1]) {
+      // Balok rel luncur utama + bibir penuntun dalam (guide flange)
+      rampG.add(nm('lifeboatLaunchRamp', at(new THREE.Mesh(new THREE.BoxGeometry(rampLen, railHalfH * 2, 0.24), M.darkSteel), 0, 0, sz * railZ)));
+      rampG.add(nm('lifeboatLaunchRamp', at(new THREE.Mesh(new THREE.BoxGeometry(rampLen, 0.09, 0.06), M.darkSteel), 0, railHalfH + 0.045, sz * (railZ + 0.14))));
     }
-    const ramp = rbox(rampLen, 0.28, 2.85, M.darkSteel, { bevel: 0.045, seg: 1 });
-    ramp.position.set(ffX, rampBaseY + rampH * 0.88, 0);
-    ramp.rotation.z = 0.54;
-    g.add(nm('lifeboatLaunchRamp', ramp));
+    for (let k = 0; k < 6; k++) {
+      const rx = THREE.MathUtils.lerp(-rampLen * 0.44, rampLen * 0.44, k / 5);
+      rampG.add(nm('lifeboatLaunchRamp', at(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.20, railZ * 2 + 0.24), M.darkSteel), rx, -0.04, 0)));
+    }
+    // Blok kait pelepas (release hook) di ujung atas ramp mengunci ke buritan sekoci
+    rampG.add(nm('lifeboatLaunchRamp', at(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 0.42), M.darkSteel), rampLen * 0.46, railHalfH + 0.18, 0)));
 
-    for (const oz of [-1.22, 1.22]) {
+    const boatLen = rampLen - 0.35;
+    const boatH = 1.92;
+    const boatW = 2.30;
+    const boatG = buildLifeboatCapsule(boatLen, boatH, boatW, orangeMat, mats, { mode: 'freefall' });
+    // Dasar skid runner sekoci (y = 0) duduk tepat di permukaan atas rel luncur (y = +railHalfH → 0,000 m celah!)
+    boatG.position.set(0.05, railHalfH, 0);
+    rampG.add(boatG);
+    g.add(rampG);
+
+    // B. Rangka penopang kaki baja bersilang (braced A-frame) dihitung eksak ke bidang bawah rel (0 melayang, 0 tembus!)
+    const xPostAft = transomX + 0.55; // 55 cm kokoh di dalam tepi dek buritan
+    const xPostFwd = rampFwdX - 0.42;
+    const yPostAftTop = yRailBottomAt(xPostAft);
+    const yPostFwdTop = yRailBottomAt(xPostFwd);
+    const footZ = 1.08;
+    for (const [px, pyTop] of [[xPostAft, yPostAftTop], [xPostFwd, yPostFwdTop]]) {
+      for (const sz of [-1, 1]) {
+        g.add(nm('lifeboatSkidPost', at(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.46), M.darkSteel), px, y0 + 0.04, sz * footZ)));
+        g.add(strutBetween(
+          new THREE.Vector3(px, y0 + 0.06, sz * footZ),
+          new THREE.Vector3(px, pyTop + 0.02, sz * railZ),
+          0.22,
+          M.darkSteel,
+          'lifeboatSkidPost'
+        ));
+      }
+      // Palang melintang penstabil antar-kiri-kanan
+      g.add(pipeBetween(
+        new THREE.Vector3(px, y0 + (pyTop - y0) * 0.52, -footZ * 0.88),
+        new THREE.Vector3(px, y0 + (pyTop - y0) * 0.52, +footZ * 0.88),
+        0.075,
+        M.darkSteel,
+        'lifeboatSkidPost',
+        6
+      ));
+    }
+    // Pengaku diagonal samping (X-brace) antara kaki belakang & kaki depan
+    for (const sz of [-1, 1]) {
+      g.add(pipeBetween(
+        new THREE.Vector3(xPostAft, y0 + 0.25, sz * footZ),
+        new THREE.Vector3(xPostFwd, yPostFwdTop - 0.25, sz * railZ),
+        0.065,
+        M.darkSteel,
+        'lifeboatSkidPost',
+        6
+      ));
+      g.add(pipeBetween(
+        new THREE.Vector3(xPostFwd, y0 + 0.25, sz * footZ),
+        new THREE.Vector3(xPostAft, yPostAftTop - 0.15, sz * railZ),
+        0.065,
+        M.darkSteel,
+        'lifeboatSkidPost',
+        6
+      ));
+    }
+
+    // C. Platform & tangga naik awak berpagar (embarkation platform) di ujung atas ramp menuju pintu belakang sekoci!
+    const embX0 = rampFwdX - 0.08;
+    const embX1 = rampFwdX + 1.32;
+    const embMidX = (embX0 + embX1) / 2;
+    const embY = Math.min(rampFwdY - 0.45, y0 + 3.65);
+    const embHalfW = 1.18;
+    g.add(nm('lifeboatLaunchRamp', at(new THREE.Mesh(new THREE.BoxGeometry(embX1 - embX0, 0.14, embHalfW * 2), M.darkSteel), embMidX, embY - 0.07, 0)));
+    // 2 kolom penyangga platform ke dek utama + pengaku silang
+    for (const sz of [-1, 1]) {
+      g.add(nm('lifeboatSkidPost', at(new THREE.Mesh(new THREE.BoxGeometry(0.16, embY - y0, 0.16), M.darkSteel), embX1 - 0.12, y0 + (embY - y0) / 2, sz * (embHalfW - 0.12))));
+      g.add(pipeBetween(
+        new THREE.Vector3(embX0 + 0.08, embY - 0.10, sz * (embHalfW - 0.12)),
+        new THREE.Vector3(xPostFwd, yPostFwdTop - 0.25, sz * railZ),
+        0.07,
+        M.darkSteel,
+        'lifeboatSkidPost',
+        6
+      ));
+    }
+    // Pagar pengaman platform naik awak (menyisakan bukaan masuk di sisi tangga depan +X)
+    addRail(embX0 + 0.06, -embHalfW + 0.06, embX1 - 0.06, -embHalfW + 0.06, embY, 1.02, 'terraceHandrail');
+    addRail(embX0 + 0.06, +embHalfW - 0.06, embX1 - 0.06, +embHalfW - 0.06, embY, 1.02, 'terraceHandrail');
+    addRail(embX1 - 0.06, -embHalfW + 0.06, embX1 - 0.06, -0.45, embY, 1.02, 'terraceHandrail');
+    addRail(embX1 - 0.06, +0.45, embX1 - 0.06, +embHalfW - 0.06, embY, 1.02, 'terraceHandrail');
+
+    // Tangga naik dari dek buritan (y0) ke platform naik awak (embY), lebar 0,88 m di tengah!
+    const stRun = Math.min(2.35, Math.max(1.55, (aftDeckBack - embX1) - 1.0));
+    const stBotX = embX1 + stRun;
+    freefallFrontX = stBotX;
+    for (const sz of [-0.42, 0.42]) {
+      g.add(pipeBetween(new THREE.Vector3(stBotX, y0 + 0.05, sz), new THREE.Vector3(embX1, embY - 0.02, sz), 0.065, M.darkSteel, 'exteriorStair', 5));
+      g.add(pipeBetween(new THREE.Vector3(stBotX, y0 + 1.02, sz), new THREE.Vector3(embX1, embY + 1.02, sz), 0.028, mats.white, 'exteriorStairRail', 5));
+    }
+    const nEmbSteps = 9;
+    for (let s = 1; s < nEmbSteps; s++) {
+      const f = s / nEmbSteps;
+      dummy.position.set(THREE.MathUtils.lerp(stBotX, embX1, f), THREE.MathUtils.lerp(y0, embY, f), 0);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      stairTreadMats.push(dummy.matrix.clone());
+    }
+
+    // D. Derek penarik ulang (recovery davit A-frame) + winch + puli puncak + tali kawat sling ke kupingan sekoci!
+    const davFootX = xPostFwd - 0.35;
+    const davFootZ = 1.48;
+    const davTopX = ffX + 0.25;
+    const davTopY = y0 + 6.75;
+    const davTopZ = 0.86;
+    for (const sz of [-1, 1]) {
+      g.add(nm('lifeboatRecoveryDavit', at(new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.12, 0.56), M.darkSteel), davFootX, y0 + 0.06, sz * davFootZ)));
       g.add(strutBetween(
-        new THREE.Vector3(ffX + rampLen * 0.38, rampBaseY, oz),
-        new THREE.Vector3(ffX + rampLen * 0.12, rampBaseY + 6.2, oz * 0.72),
+        new THREE.Vector3(davFootX, y0 + 0.08, sz * davFootZ),
+        new THREE.Vector3(davTopX, davTopY, sz * davTopZ),
         0.24,
         mats.white,
         'lifeboatRecoveryDavit'
       ));
     }
     g.add(pipeBetween(
-      new THREE.Vector3(ffX + rampLen * 0.12, rampBaseY + 6.2, -0.96),
-      new THREE.Vector3(ffX + rampLen * 0.12, rampBaseY + 6.2, +0.96),
+      new THREE.Vector3(davTopX, davTopY, -(davTopZ + 0.14)),
+      new THREE.Vector3(davTopX, davTopY, +(davTopZ + 0.14)),
       0.13,
       mats.white,
       'lifeboatRecoveryDavit',
-      10
+      8
     ));
-
-    const boatG = buildLifeboatCapsule(rampLen - 0.2, 1.82, 2.30, orangeMat, mats.glass);
-    boatG.position.set(ffX + 0.12, rampBaseY + rampH * 0.88 + 1.00, 0);
-    boatG.rotation.z = 0.54;
-    g.add(boatG);
+    // Puli puncak + winch penarik di kaki starboard davit + tali kawat ke titik angkat sekoci
+    const davSheave = cyl(0.22, 0.22, 0.18, M.darkSteel, 8);
+    davSheave.rotation.x = Math.PI / 2;
+    g.add(nm('lifeboatRecoveryDavit', at(davSheave, davTopX, davTopY - 0.16, 0)));
+    // Winch penarik di kaki starboard (+Z)
+    const winX = davFootX + 0.35;
+    const winZ = davFootZ + 0.18;
+    g.add(nm('lifeboatRecoveryDavit', at(new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.62, 0.64), M.darkSteel), winX, y0 + 0.34, winZ)));
+    const winDrum = cyl(0.22, 0.22, 0.42, M.castIron, 8);
+    winDrum.rotation.x = Math.PI / 2;
+    g.add(nm('lifeboatRecoveryDavit', at(winDrum, winX, y0 + 0.42, winZ - 0.22)));
+    // Tali kawat dari winch → puli puncak → blok spreader → 2 kupingan angkat sekoci!
+    g.add(pipeBetween(new THREE.Vector3(winX, y0 + 0.58, winZ - 0.22), new THREE.Vector3(davTopX, davTopY - 0.16, 0.06), 0.024, M.castIron, 'lifeboatRecoveryDavit', 5));
+    const slingY = davTopY - 1.35;
+    g.add(pipeBetween(new THREE.Vector3(davTopX, davTopY - 0.16, 0), new THREE.Vector3(davTopX, slingY, 0), 0.028, M.castIron, 'lifeboatRecoveryDavit', 5));
+    g.add(nm('lifeboatRecoveryDavit', at(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.18), M.darkSteel), davTopX, slingY, 0)));
+    // Titik dunia 2 kupingan angkat sekoci (tepat di uPad = 0,38 & 0,74 dalam koordinat rampG → 0 celah!)
+    for (const lx of [-boatLen * 0.12 + 0.05, boatLen * 0.24 + 0.05]) {
+      const ly = railHalfH + boatH * 0.90;
+      const wx = ffX + lx * cosA - ly * sinA;
+      const wy = rampMidY + lx * sinA + ly * cosA;
+      g.add(pipeBetween(new THREE.Vector3(davTopX, slingY, 0), new THREE.Vector3(wx, wy, 0), 0.022, M.castIron, 'lifeboatRecoveryDavit', 5));
+    }
   } else {
-    // Tempatkan sekoci davit di zona depan-tengah Tier 1 agar bersih ≥ 2 m di depan tangga Main→Boat Deck!
+    // Sekoci tipe davit sisi di zona depan-tengah Tier 1 (bersih ≥ 2 m di depan tangga Main→Boat Deck!)
     const lbX = t1.xFront - (isHandy ? 4.4 : 5.2);
     const lbBaseY = y0;
     const wallZ = t1.capWid / 2;
     const lbZOff = Math.min(beam / 2 - 1.35, wallZ + 1.45);
+    const boatLen = 6.2;
+    const boatH = 1.88;
+    const boatW = 2.28;
+    const boatSeatY = lbBaseY + 2.30; // duduk rapat 0 celah di atas sadel cradle!
 
     for (const side of [-1, 1]) {
       const zBoat = side * lbZOff;
-      for (const ox of [-2.35, 2.35]) {
-        g.add(nm('lifeboatDavit', at(rbox(0.36, 4.5, 0.36, mats.white, { bevel: 0.035, seg: 1 }), lbX + ox, lbBaseY + 2.22, side * (wallZ - 0.10))));
-        g.add(nm('lifeboatDavit', at(rbox(0.32, 2.2, 0.32, mats.white, { bevel: 0.035, seg: 1 }), lbX + ox, lbBaseY + 1.08, zBoat)));
+      const zIn = side * (wallZ - 0.10);
+      for (const ox of [-2.17, 2.17]) {
+        g.add(nm('lifeboatDavit', at(rbox(0.34, 4.5, 0.34, mats.white, { bevel: 0.03, seg: 1 }), lbX + ox, lbBaseY + 2.22, zIn)));
+        g.add(nm('lifeboatDavit', at(rbox(0.30, 2.25, 0.30, mats.white, { bevel: 0.03, seg: 1 }), lbX + ox, lbBaseY + 1.12, zBoat)));
         g.add(strutBetween(
-          new THREE.Vector3(lbX + ox, lbBaseY + 4.45, side * (wallZ - 0.10)),
-          new THREE.Vector3(lbX + ox, lbBaseY + 5.25, zBoat),
-          0.26,
+          new THREE.Vector3(lbX + ox, lbBaseY + 4.42, zIn),
+          new THREE.Vector3(lbX + ox, lbBaseY + 5.22, zBoat),
+          0.25,
           mats.white,
           'lifeboatDavitArm'
         ));
+        // Balok cradle + sadel penopang tepat menyentuh dasar rel luncur sekoci (y = boatSeatY → 0 celah!)
         g.add(strutBetween(
-          new THREE.Vector3(lbX + ox, lbBaseY + 2.1, side * (wallZ - 0.10)),
-          new THREE.Vector3(lbX + ox, lbBaseY + 2.2, zBoat),
-          0.24,
+          new THREE.Vector3(lbX + ox, lbBaseY + 2.14, zIn),
+          new THREE.Vector3(lbX + ox, lbBaseY + 2.18, zBoat),
+          0.22,
           mats.white,
           'lifeboatCradle'
         ));
+        g.add(nm('lifeboatCradle', at(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, boatW * 0.78), M.darkSteel), lbX + ox, boatSeatY - 0.06, zBoat)));
+        // Puli ujung lengan davit + tali kawat falls vertikal langsung ke kupingan kait depan-belakang sekoci!
+        const sh = cyl(0.16, 0.16, 0.12, M.darkSteel, 6);
+        sh.rotation.z = Math.PI / 2;
+        g.add(nm('lifeboatDavitArm', at(sh, lbX + ox, lbBaseY + 5.20, zBoat)));
+        g.add(pipeBetween(
+          new THREE.Vector3(lbX + ox, lbBaseY + 5.16, zBoat),
+          new THREE.Vector3(lbX + ox, boatSeatY + boatH * 0.70, zBoat),
+          0.022,
+          M.castIron,
+          'lifeboatDavitArm',
+          5
+        ));
+        // Kabel tarik dari puncak lengan ke tiang winch dalam
+        g.add(pipeBetween(
+          new THREE.Vector3(lbX + ox, lbBaseY + 5.22, zBoat),
+          new THREE.Vector3(lbX + ox, lbBaseY + 4.46, zIn),
+          0.020,
+          M.castIron,
+          'lifeboatDavitArm',
+          5
+        ));
       }
-      const boat = buildLifeboatCapsule(6.2, 1.88, 2.28, orangeMat, mats.glass);
-      boat.position.set(lbX, lbBaseY + 3.25, zBoat);
+      // Kotak winch davit duduk kokoh di dek di antara kedua tiang dalam
+      g.add(nm('lifeboatDavit', at(new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.68, 0.56), M.darkSteel), lbX, lbBaseY + 0.34, zIn + side * 0.36)));
+
+      const boat = buildLifeboatCapsule(boatLen, boatH, boatW, orangeMat, mats, { mode: 'davit' });
+      // Putar 180° agar haluan tirus sekoci menghadap haluan kapal (+X) & baling-baling ke buritan (-X)
+      boat.position.set(lbX, boatSeatY, zBoat);
+      boat.rotation.y = Math.PI;
       g.add(boat);
     }
   }
@@ -1238,7 +1804,7 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
   mergeStaticByMaterial(g, 'superstructure', { recursive: true });
 
   if (railPostMats.length > 0) {
-    g.add(makeInstanced(new THREE.CylinderGeometry(0.032, 0.032, 1.0, 6), mats.white, railPostMats, 'terraceRailPost'));
+    g.add(makeInstanced(new THREE.CylinderGeometry(0.032, 0.032, 1.0, 5, 1, true), mats.white, railPostMats, 'terraceRailPost'));
   }
   if (stairTreadMats.length > 0) {
     const treadGeo = applyBoxUV(new THREE.BoxGeometry(0.30, 0.05, 0.84), 0.55);
@@ -1259,7 +1825,8 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
 
   g.userData.qcMeta = {
     tierCount: tiers.length + 1,
-    frontStyle: isHandy ? 'flush-inset' : isSupra ? 'minimal-step-inset' : 'chamfered-6T',
+    frontStyle: isHandy ? 'flush-4T' : isSupra ? 'flush-5T' : 'flush-6T',
+    frontWallX: superMaxX,
     provisionCraneCount: isPanamax ? 2 : 1,
     doorChecks,
     obstacleBoxes,

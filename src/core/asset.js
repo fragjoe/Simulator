@@ -32,12 +32,13 @@ export class Asset {
    *   Joint 'rot' otomatis punya satu pivot. Joint 'fn' yang memutar bagian wajib mengisinya;
    *   joint 'fn' tanpa titik engsel (air pasang, tegangan tali) dibiarkan kosong.
    */
-  addJoint(name, { label, obj = null, type = 'rot', axis = 'y', min = 0, max = 1, value = 0, unit, apply, pivots } = {}) {
+  addJoint(name, { label, group = null, obj = null, type = 'rot', axis = 'y', min = 0, max = 1, value = 0, unit, apply, pivots } = {}) {
     const base = obj ? obj.position[axis] : 0;
     const piv = pivots ?? (type === 'rot' && obj ? [{ obj, axis, sign: 1 }] : []);
     const j = {
       name,
       label: label ?? name,
+      group,
       obj,
       type,
       axis,

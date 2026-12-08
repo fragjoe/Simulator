@@ -51,19 +51,45 @@ Terminal mendukung **dua metode bongkar sekaligus** [👤]:
 
 ---
 
-## 3. Kelas Kapal Curah & Dimensi Standar (`📐`)
+## 3. Kelas & Tipe Kapal Curah (`📐`)
+
+### A. Kelas Ukuran & Dimensi Standar (`📐`)
 
 Semua kelas kapal di bawah didukung oleh skenario proyek [👤]:
 
 | Kelas Kapal | Bobot Mati (*DWT*) | Panjang (*LOA*) | Lebar (*Beam*) | Sarat (*Draft*) | Perlengkapan Crane |
 |---|---|---|---|---|---|
-| **Tongkang (*Barge* sungai/pesisir)** | — | `60–90 m` | `10,7–16,5 m` | `2,7–3,6 m` | Tanpa crane (*gearless*), ditarik *tugboat* [📐] |
-| **Tongkang laut (*Seagoing barge*)** | — | `76–122 m` | `22–30+ m` | `4,5–6+ m` | Umumnya *gearless* [📐] |
+| **Tongkang (*Barge* sungai/pesisir)** | `±5.000–8.000 t` *(kelas populer `270–300 ft`)* [📷 `REF-012`] | `60–90 m` (`270 ft` ≈ `82,3 m`, `300 ft` ≈ `91,4 m`) | `10,7–16,5 m` | `2,7–3,6 m` | Tanpa crane (*gearless*), ditarik *tugboat* (diukur lewat `BHP/kW` & `Bollard Pull` dalam ton) [📐/📷 `REF-012`] |
+| **Tongkang laut (*Seagoing barge*)** | `±10.000–12.000+ t` *(kelas populer `330 ft`)* [📷 `REF-012`] | `76–122 m` (`330 ft` ≈ `100,6 m`) | `22–30+ m` | `4,5–6+ m` | Umumnya *gearless*, ditarik *tugboat* [📐/📷 `REF-012`] |
 | ***Handysize*** | `10.000–39.999 DWT` | `130–180 m` | `22–28 m` | `8–11 m` | Umumnya punya crane sendiri (*geared*) [📐] |
 | ***Supramax / Ultramax*** | `50.000–65.000 DWT` | `190–200 m` | `32–34 m` | `12–13 m` | Umumnya 4 crane (`30–40 ton`) [📐] |
-| ***Panamax / Kamsarmax*** | `65.000–90.000 DWT` | `225–229 m` | Maks `32,32 m` | `12–14,5 m` | Umumnya tanpa crane (*gearless*) [📐] |
+| ***Panamax / Kamsarmax*** | `65.000–90.000 DWT` *(Kamsarmax s.d. `82.000 DWT`)* | `225–229 m` | Maks `32,32 m` | `12–14,5 m` | Umumnya tanpa crane (*gearless*) [📐] |
 
-*(Catatan: *Capesize* `100.000–400.000+ DWT`, LOA `290–360+ m`, lebar `45–63 m`, sarat `18–23 m` dicatat sebagai referensi batas atas laut dalam [📐], namun fokus utama dermaga berada pada rentang Tongkang hingga Panamax [❓].)*
+*(Catatan referensi [📐/📷 `REF-011`, `REF-012`]: di bawah Handysize terdapat ***Mini Bulk Carrier*** `< 10.000 DWT` untuk pelabuhan sungai/pesisir; di antara Handysize dan Supramax terdapat ***Handymax*** `35.000–50.000 DWT` dengan konfigurasi mirip Supramax — umumnya 5 palka + 4 crane; di atas Panamax terdapat ***Post-Panamax*** `80.000–120.000 DWT`, ***Capesize*** `120.000–200.000+ DWT` (LOA `290–300+ m`, lebar `45–50 m`, 9 palka *gearless*), hingga ***VLOC*** `200.000–400.000+ DWT` khusus bijih besi. Untuk tongkang curah regional/Indonesia lazim dikelompokkan dalam ukuran panjang kaki: **270 ft** `±5.000–6.000 t`, **300 ft** `±7.500–8.000 t`, dan **330 ft** `±10.000–12.000 t` [📷 `REF-012`]. Fokus utama dermaga biji-bijian proyek berada pada rentang Tongkang hingga Panamax/Kamsarmax [❓].)*
+
+### B. Tipe Berdasarkan Alat Bongkar-Muat di Kapal (`📐`)
+
+| Tipe | Ciri Utama (`📐`) | Dampak ke Operasi & Alat Dermaga | Status di Proyek |
+|---|---|---|---|
+| ***Geared*** *(ber-crane)* | Memiliki 3–4 crane dek sendiri (+ *grab*) di antara palka; umumnya di kelas Handysize, Handymax, Supramax, Ultramax. | Bisa bongkar muat mandiri di pelabuhan kecil atau tengah laut (*anchorage*); tetap bisa dibantu *eco-hopper* / alat dermaga. | **Masuk cakupan** (`Handysize`, `Supramax/Ultramax`) [👤] |
+| ***Gearless*** *(tanpa crane)* | Dek polos tanpa crane; umumnya di kelas besar (Panamax, Kamsarmax, Capesize, VLOC) dan tongkang. | 100% bergantung pada alat dermaga (*grab crane*, *ship unloader*, *shiploader*). | **Masuk cakupan** (`Panamax/Kamsarmax`, Tongkang) [👤] |
+| ***Self-Unloader / Self-Discharger*** | Punya pintu corong & *conveyor* di dasar palka yang tersambung ke lengan panjang (*boom conveyor*) pengayun ke darat. | Bongkar mandiri cepat tanpa crane/grab dermaga; kapasitas muat sedikit berkurang karena ruang mekanisme bawah. Umum untuk batu bara, batu kapur, atau rute danau (*Lakers*). | Referensi pengetahuan (di luar fokus awal) |
+| ***BIBO (Bulk In, Bags Out)*** | Memuat komoditas curah (mis. gula/gandum), mengemasnya menjadi karung lewat mesin di dalam kapal, lalu membongkar dalam bentuk karung. | Cocok untuk pelabuhan tujuan tanpa fasilitas silo/curah, tetapi armada jenis ini sangat terbatas. | Referensi pengetahuan (di luar fokus awal) |
+
+### C. Tipe Berdasarkan Desain Palka & Fungsi Khusus (`📐`)
+
+| Tipe | Ciri Konstruksi (`📐`) | Komoditas Utama (`📐`) |
+|---|---|---|
+| ***Conventional Bulk Carrier*** *(curah biasa)* | Dek tunggal (*single-deck*) dengan dinding palka bersudut miring atas-bawah (*topside tank* & *hopper tank*) serta *double bottom* agar curah meluncur ke tengah dan stabil. | Biji-bijian (gandum, jagung, kedelai), batu bara, pupuk, bijih besi. **(Fokus utama proyek [👤])** |
+| ***Open-Hatch Bulk Carrier (OHBC) / Box-Shaped*** | Palka berbentuk kotak lurus (tanpa sudut miring) dengan bukaan selebar palka; sering dilengkapi *gantry crane* di rel sepanjang dek. | Bubur kertas (*pulp*), kayu, gulungan baja (*steel coil*), atau sesekali petikemas. |
+| ***Dedicated / Khusus Komoditas*** | Desain khusus satu muatan: ***Ore Carrier / VLOC*** (palka sempit & ekstra kuat untuk bijih besi berat), ***Cement Carrier*** (tertutup rapat pneumatis anti-lembap), ***Woodchip Carrier*** (lambung tinggi untuk serpihan kayu ringan). | Bijih besi, semen curah, atau serpihan kayu (*woodchip*). |
+| ***Combined Carrier (OBO — Ore-Bulk-Oil)*** | Dirancang bergantian mengangkut curah kering atau minyak cair; kini jarang dibangun baru karena biaya perawatan & keselamatan tinggi. | Bijih/curah kering dan minyak mentah/produk. |
+
+### D. Cara Membaca Gabungan Tipe + Kelas Ukuran
+
+Di lapangan, **tipe kerja/desain** dan **kelas ukuran (DWT)** biasa digabung penyebutannya [📐]:
+- Contoh: ***Geared Supramax*** = ukuran Supramax (`50k–60k DWT`, 5 palka) yang memiliki 4 crane dek; ***Gearless Kamsarmax*** = ukuran Kamsarmax (`~82k DWT`, 7 palka) tanpa crane.
+- Untuk simulasi curah kering biji-bijian di proyek ini, aset kapal `K` berfokus pada dua kombinasi paling lazim untuk gandum & jagung: ***Conventional Geared*** (*Handysize* & *Supramax/Ultramax*) dan ***Conventional Gearless*** (*Panamax/Kamsarmax*) [👤].
 
 ---
 

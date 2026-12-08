@@ -212,10 +212,13 @@ const state = {
   autoRotate: false, // orbit otomatis mati secara default
   dockHidden: isMobile(),
   wireframe: false,
-  ao: true,
+  ao: false,
+  water: true,
   pivots: false,
   sockets: false,
 };
+const SPEED_STEPS = [0.25, 0.5, 1, 1.5, 2];
+const WATER_NAMES = new Set(['seaWater', 'seaBed', 'waterContext']);
 const paramsById = Object.fromEntries(
   REGISTRY.map((d) => [d.id, Object.fromEntries(Object.entries(d.params).map(([k, v]) => [k, v.value]))])
 );
@@ -388,12 +391,24 @@ function clearMarkers() {
   markers.length = 0;
 }
 
+function hasWater() {
+  for (const { asset } of actives) {
+    let found = false;
+    asset.root.traverse((o) => {
+      if (o.isMesh && WATER_NAMES.has(o.name)) found = true;
+    });
+    if (found) return true;
+  }
+  return false;
+}
+
 function applyDisplay() {
   helpers.clear();
   clearMarkers();
   for (const { asset } of actives) {
     asset.root.traverse((o) => {
       if (o.isMesh && o.material && 'wireframe' in o.material) o.material.wireframe = state.wireframe;
+      if (o.isMesh && WATER_NAMES.has(o.name)) o.visible = state.water;
     });
     asset.root.updateMatrixWorld(true);
     if (state.pivots) {
@@ -485,8 +500,126 @@ function buildList() {
 
 // ---------- Panel kontrol ----------
 let gui;
+let animUi = null;
+let animUiCache = null;
+
+function formatSpeed(s) {
+  return `${Number.isInteger(s) ? s : String(s).replace('.', ',')}×`;
+}
+
+function syncAnimUi(force = false) {
+  if (!animUi) return;
+  const { playBtn, slowerBtn, fasterBtn, speedBtn, scrub } = animUi;
+  const phasePct = Math.round(Math.max(0, Math.min(1, state.phase)) * 1000) / 10;
+  if (force || !animUiCache || animUiCache.play !== state.play) {
+    playBtn.innerHTML = ic(state.play ? 'player-pause' : 'player-play');
+    playBtn.classList.toggle('on', state.play);
+    playBtn.setAttribute('aria-label', state.play ? 'Jeda animasi' : 'Putar animasi');
+    tipOn(playBtn, state.play ? 'jeda animasi' : 'putar animasi');
+  }
+  if (force || !animUiCache || animUiCache.speed !== state.speed) {
+    speedBtn.textContent = formatSpeed(state.speed);
+    slowerBtn.disabled = state.speed <= SPEED_STEPS[0];
+    fasterBtn.disabled = state.speed >= SPEED_STEPS[SPEED_STEPS.length - 1];
+  }
+  if (!animUi.dragging && (force || !animUiCache || animUiCache.phasePct !== phasePct)) {
+    scrub.value = String(state.phase);
+    scrub.style.setProperty('--pct', `${phasePct}%`);
+  }
+  animUiCache = { play: state.play, speed: state.speed, phasePct };
+}
+
+function buildAnimPlayer(container) {
+  const wrap = document.createElement('div');
+  wrap.className = 'anim-player';
+
+  const scrub = document.createElement('input');
+  scrub.type = 'range';
+  scrub.className = 'anim-scrub';
+  scrub.min = '0';
+  scrub.max = '1';
+  scrub.step = '0.001';
+  scrub.value = String(state.phase);
+  scrub.setAttribute('aria-label', 'Posisi animasi');
+  tipOn(scrub, 'posisi animasi (0–1)');
+
+  const bar = document.createElement('div');
+  bar.className = 'anim-bar';
+
+  const resetBtn = document.createElement('button');
+  resetBtn.type = 'button';
+  resetBtn.className = 'ui-btn anim-btn';
+  resetBtn.innerHTML = ic('refresh');
+  resetBtn.setAttribute('aria-label', 'Pose awal');
+  tipOn(resetBtn, 'pose awal (reset)');
+  resetBtn.onclick = () => resetPose();
+
+  const slowerBtn = document.createElement('button');
+  slowerBtn.type = 'button';
+  slowerBtn.className = 'ui-btn anim-btn';
+  slowerBtn.innerHTML = ic('player-track-prev');
+  slowerBtn.setAttribute('aria-label', 'Perlambat');
+  tipOn(slowerBtn, 'lebih lambat');
+  slowerBtn.onclick = () => {
+    const idx = SPEED_STEPS.findIndex((v) => v >= state.speed - 1e-6);
+    const nextIdx = Math.max(0, (idx === -1 ? SPEED_STEPS.length : idx) - 1);
+    state.speed = SPEED_STEPS[nextIdx];
+    syncAnimUi();
+  };
+
+  const playBtn = document.createElement('button');
+  playBtn.type = 'button';
+  playBtn.className = 'ui-btn anim-btn play';
+  playBtn.onclick = () => {
+    state.play = !state.play;
+    syncAnimUi();
+  };
+
+  const fasterBtn = document.createElement('button');
+  fasterBtn.type = 'button';
+  fasterBtn.className = 'ui-btn anim-btn';
+  fasterBtn.innerHTML = ic('player-track-next');
+  fasterBtn.setAttribute('aria-label', 'Percepat');
+  tipOn(fasterBtn, 'lebih cepat');
+  fasterBtn.onclick = () => {
+    const idx = SPEED_STEPS.findIndex((v) => v > state.speed + 1e-6);
+    state.speed = idx === -1 ? SPEED_STEPS[SPEED_STEPS.length - 1] : SPEED_STEPS[idx];
+    syncAnimUi();
+  };
+
+  const speedBtn = document.createElement('button');
+  speedBtn.type = 'button';
+  speedBtn.className = 'ui-btn anim-speed';
+  tipOn(speedBtn, 'laju animasi (klik untuk 1×)');
+  speedBtn.onclick = () => {
+    state.speed = 1;
+    syncAnimUi();
+  };
+
+  bar.append(resetBtn, slowerBtn, playBtn, fasterBtn, speedBtn);
+  wrap.append(scrub, bar);
+  container.appendChild(wrap);
+
+  animUi = { playBtn, slowerBtn, fasterBtn, speedBtn, scrub, dragging: false };
+  scrub.addEventListener('pointerdown', () => { animUi.dragging = true; });
+  const endDrag = () => { if (animUi) animUi.dragging = false; };
+  scrub.addEventListener('pointerup', endDrag);
+  scrub.addEventListener('pointercancel', endDrag);
+  scrub.addEventListener('change', endDrag);
+  scrub.addEventListener('input', () => {
+    const v = parseFloat(scrub.value);
+    state.phase = Number.isFinite(v) ? v : 0;
+    state.play = false;
+    scrub.style.setProperty('--pct', `${(state.phase * 100).toFixed(1)}%`);
+    syncAnimUi();
+  });
+  syncAnimUi(true);
+}
+
 function buildGui() {
   if (gui) gui.destroy();
+  animUi = null;
+  animUiCache = null;
   gui = new GUI({ title: 'Kontrol' });
   gui.$title.innerHTML = `${ic('adjustments-horizontal')}Kontrol`;
   // Info aset sebagai deskripsi di bawah judul Kontrol (diisi oleh updateInfo)
@@ -505,14 +638,8 @@ function buildGui() {
     return folder;
   };
 
-  const fd = tf(gui.addFolder(''), 'player-play', 'Demo', 'demo looping');
-  t(fd.add(state, 'play').listen(), 'player-play', 'putar', 'putar / jeda demo');
-  t(fd.add(state, 'speed', 0.25, 2, 0.25), 'gauge', 'laju', 'kecepatan demo');
-  t(fd.add(state, 'phase', 0, 1, 0.001).decimals(2).listen().onChange(() => {
-    state.play = false;
-    gui.controllersRecursive().forEach((c) => c.updateDisplay());
-  }), 'clock', 'fase', 'posisi siklus (0–1)');
-  t(fd.add({ reset: () => resetPose() }, 'reset'), 'refresh', 'pose awal', 'kembali ke pose awal');
+  const fd = tf(gui.addFolder(''), 'player-play', 'Animation', 'kontrol animasi');
+  buildAnimPlayer(fd.$children);
 
   if (state.mode === 'Satu aset') {
     const { def, asset } = actives[0];
@@ -532,6 +659,7 @@ function buildGui() {
       });
     }
     for (const [k, spec] of Object.entries(def.params)) {
+      if (k === 'showSea') continue; // dipindahkan ke grup Tampilan sebagai "water"
       let c;
       if (spec.options) c = fp.add(p, k, spec.options);
       else if (typeof spec.value === 'number') c = fp.add(p, k, spec.min, spec.max, spec.step);
@@ -542,7 +670,7 @@ function buildGui() {
 
     const joints = Object.values(asset.joints);
     if (joints.length) {
-      const fj = tf(gui.addFolder(''), 'rotate-clockwise-2', 'Joint', 'joint: gerak manual (demo berhenti)');
+      const fj = tf(gui.addFolder(''), 'rotate-clockwise-2', 'Joint', 'joint: gerak manual (animasi berhenti)');
       for (const j of joints) {
         const step = j.max - j.min > 10 ? 1 : 0.01;
         fj.add(j, 'value', j.min, j.max, step)
@@ -553,6 +681,7 @@ function buildGui() {
             state.play = false;
             asset.set(j.name, v);
             gui.controllersRecursive().forEach((c) => c.updateDisplay());
+            syncAnimUi();
           });
       }
     }
@@ -560,12 +689,15 @@ function buildGui() {
 
   const fv = tf(gui.addFolder(''), 'eye', 'Tampilan', 'tampilan');
   t(fv.add(state, 'autoRotate').listen(), 'rotate-360', 'orbit', 'kamera berputar otomatis');
-  t(fv.add(state, 'ao'), 'shadow', 'bayangan sudut', 'bayangan kontak halus di sudut & celah (GTAO)');
+  t(fv.add(state, 'ao'), 'shadow', 'ambient occlusion', 'Ground-Truth Ambient Occlusion (GTAO): bayangan kontak halus di sudut & celah');
+  if (hasWater()) {
+    t(fv.add(state, 'water').onChange(applyDisplay), 'ripple', 'water', 'tampilkan permukaan air');
+  }
   t(fv.add(state, 'wireframe').onChange(applyDisplay), 'grid-pattern', 'wireframe', 'lihat segitiga penyusun');
   t(fv.add(state, 'pivots').onChange(applyDisplay), 'axis-x', 'pivot', 'tampilkan pivot (titik engsel)');
   t(fv.add(state, 'sockets').onChange(applyDisplay), 'plug-connected', 'socket', 'tampilkan socket (titik sambung)');
-  t(fv.add({ f: frame }, 'f'), 'maximize', 'reset', 'reset kamera ke bingkai awal');
-  t(fv.add({ s: screenshot }, 's'), 'photo-down', 'save', 'simpan gambar (PNG)');
+  t(fv.add({ f: frame }, 'f'), 'maximize', 'default', 'kembalikan kamera ke posisi default');
+  t(fv.add({ s: screenshot }, 's'), 'photo-down', '.PNG', 'simpan gambar (.PNG)');
   applyDock();
 }
 
@@ -598,6 +730,7 @@ function resetPose() {
     asset.onReset?.();
   }
   gui?.controllersRecursive().forEach((c) => c.updateDisplay());
+  syncAnimUi();
 }
 
 function screenshot() {
@@ -666,6 +799,7 @@ function tick() {
     if (asset.demo && (state.play || scrubbed)) asset.demo(state.phase);
   }
   state._lastPhase = state.phase;
+  syncAnimUi();
   for (const { asset } of actives) asset.update(time, dt);
   updateQc();
   controls.autoRotate = state.autoRotate;

@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { M, paint } from '../../../core/materials.js';
 import { rbox, cyl, extrude, ibeam, pipeBetween, gussetPlate, applyBoxUV, BEVEL_PRESET, at, nm, decal, canvasTexture, mergeStaticByMaterial } from '../../../core/helpers.js';
+import { hullPoint } from './hull.js';
 
 function strutBetween(a, b, thickness, mat, name) {
   const dir = new THREE.Vector3().subVectors(b, a);
@@ -172,16 +173,36 @@ function buildProvisionCrane(side, isPanamax, mats) {
   return cg;
 }
 
-// Tangga lambung (accommodation ladder / gangway terlipat di sisi kiri-kanan dek utama dekat suprastruktur 📐).
+// Tangga lambung (accommodation ladder / gangway terlipat di sisi kiri-kanan dek utama mengikuti kontur tepi dek 📐).
+// Dilengkapi 2 tiang davit ber-flens + lengan cradle penyangga nyata (R-MATE-01), turntable ujung depan, stringer bevel, & anak tangga!
 function buildStowedGangway(len, side, mats) {
   const lg = new THREE.Group();
   lg.name = side < 0 ? 'accommodationLadderPort' : 'accommodationLadderStbd';
+  const yRail = 1.18;
+  // 2 balok stringer atas & bawah tangga terlipat (posisi tegak-miring di sisi dalam bulwark)
   for (const dy of [-0.26, 0.26]) {
-    lg.add(nm('accommodationLadder', at(new THREE.Mesh(new THREE.BoxGeometry(len, 0.10, 0.14), M.steel), 0, 0.95 + dy, 0)));
+    lg.add(nm('accommodationLadder', at(new THREE.Mesh(new THREE.BoxGeometry(len, 0.09, 0.12), M.steel), 0, yRail + dy, 0)));
   }
-  lg.add(nm('accommodationLadder', at(new THREE.Mesh(new THREE.BoxGeometry(len - 0.3, 0.42, 0.08), M.grating), 0, 0.95, -side * 0.04)));
-  for (const ox of [-len * 0.36, len * 0.36]) {
-    lg.add(nm('accommodationLadderDavit', at(cyl(0.085, 0.10, 1.55, mats.white, 8), ox, 0.76, -side * 0.18)));
+  // Lantai kisi tangga terlipat + rangka anak tangga
+  lg.add(nm('accommodationLadder', at(new THREE.Mesh(new THREE.BoxGeometry(len - 0.30, 0.44, 0.06), M.grating), 0, yRail, -side * 0.03)));
+  const nRungs = Math.max(6, Math.round(len / 0.85));
+  for (let i = 0; i < nRungs; i++) {
+    const rx = -len * 0.42 + (i / (nRungs - 1)) * (len * 0.84);
+    lg.add(nm('accommodationLadder', at(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.46, 0.14), M.steel), rx, yRail, 0)));
+  }
+  // Turntable & platform pangkal di ujung depan (+X) duduk kokoh di dek
+  lg.add(nm('accommodationLadderDavit', at(cyl(0.28, 0.34, 0.14, M.darkSteel, 8), len * 0.44, 0.07, -side * 0.22)));
+  lg.add(nm('accommodationLadderDavit', at(cyl(0.10, 0.12, yRail - 0.10, mats.white, 8), len * 0.44, (yRail - 0.10) * 0.5 + 0.06, -side * 0.22)));
+  // 2 tiang davit penyangga ber-flens + lengan cradle horizontal menopang langsung bawah & belakang stringer tangga (0 celah!)
+  for (const ox of [-len * 0.35, len * 0.22]) {
+    const zPost = -side * 0.34;
+    lg.add(nm('accommodationLadderDavit', at(cyl(0.18, 0.20, 0.08, M.darkSteel, 8), ox, 0.04, zPost)));
+    lg.add(nm('accommodationLadderDavit', at(cyl(0.085, 0.10, 1.62, mats.white, 8), ox, 0.81, zPost)));
+    // Lengan cradle bawah menopang tepat di bawah stringer bawah tangga (y = yRail - 0.32)
+    lg.add(nm('accommodationLadderDavit', at(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 0.44), M.darkSteel), ox, yRail - 0.32, -side * 0.17)));
+    // Lengan kait atas menyambung puncak tiang davit ke stringer atas
+    lg.add(nm('accommodationLadderDavit', at(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.42), mats.white), ox, 1.56, -side * 0.17)));
+    lg.add(nm('accommodationLadderDavit', at(cyl(0.032, 0.032, 0.26, M.steel, 6), ox, 1.44, 0)));
   }
   return lg;
 }
@@ -639,11 +660,21 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
     }
   }
 
-  // Tangga lambung (accommodation ladder / gangway terlipat) di sisi kiri & kanan dek utama dekat suprastruktur
-  const gangLen = isHandy ? 7.8 : 9.4;
+  // Tangga lambung (accommodation ladder / gangway terlipat) mengikuti kontur tepi dek di sisi dalam gunwale (0 melayang & 0 tembus!)
+  const gangLen = isHandy ? 6.6 : 7.8;
+  const gwXMax = t1.xFront + 1.0;
+  const gwXMin = gwXMax - gangLen;
+  const uMinGw = THREE.MathUtils.clamp((gwXMin + loa / 2) / loa, 0.01, 0.99);
+  const uMaxGw = THREE.MathUtils.clamp((gwXMax + loa / 2) / loa, 0.01, 0.99);
+  // Inset 0,88 m dari tepi luar lambung → bersih di sisi dalam deckGunwale (tebal 0,22 m) & bersih dari kolom tier 1!
+  const zGwBack = hullPoint(spec, uMinGw, 1.0).zHalf - 0.88;
+  const zGwFwd = hullPoint(spec, uMaxGw, 1.0).zHalf - 0.88;
   for (const side of [-1, 1]) {
     const gw = buildStowedGangway(gangLen, side, mats);
-    gw.position.set(t1.xCenter + 1.4, y0, side * (beam * 0.455));
+    const z0 = side * zGwBack;
+    const z1 = side * zGwFwd;
+    gw.position.set((gwXMin + gwXMax) * 0.5, y0, (z0 + z1) * 0.5);
+    gw.rotation.y = -Math.atan2(z1 - z0, gwXMax - gwXMin);
     g.add(gw);
   }
 

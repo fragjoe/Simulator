@@ -7,7 +7,7 @@
 ## 2. Masukan (file hulu)
 - `spek/<aset>.md` yang sudah disetujui.
 - `src/core/helpers.js` (`BEVEL_PRESET`, `rbox`, `cyl`, `lathe`, `tube`, `pipeBetween`, `extrude`, `ibeam`, `gussetPlate`, `applyBoxUV`, `mergeStaticByMaterial`, `nm`), `materials.js` (`paint`, `paintedPlate`, `M.grating`, `M.*`), `asset.js`, `anim.js`, `rng.js`.
-- `src/komponen/` (cek apakah `ladder.js`, `fasteners.js`, `sea.js` bisa dipakai ulang).
+- `src/komponen/` (cek apakah `ladder.js`, `fasteners.js`, `sea.js`, `bulk-cargo.js` bisa dipakai ulang).
 - `skills/inti/_bersama/konvensi-penamaan.md` & `aturan-anti-slop.md`.
 
 ## 3. Langkah

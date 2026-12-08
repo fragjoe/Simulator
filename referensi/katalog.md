@@ -36,6 +36,9 @@ REF-0xx  <nama-file-atau-sumber>
 | `REF-002` | `H` Eco-Hopper — Ruang kolong truk, *telescopic spout* & *clamshell gate* | Datasheet industri (`📐`) | `spek/eco-hopper.md` | Aktif |
 | `REF-003` | `K` Kapal Curah — Dimensi utama Kamsarmax/Panamax (82k), Ultramax/Supramax (63k), Handysize (38k) | Datasheet kapal (`📐`) | `spek/bulk-carrier.md` | Aktif |
 | `REF-004` | `K` Kapal Curah — Tutup palka MacGregor (*side-rolling* & *folding*) + Crane dek GLB 30t | Datasheet pabrikan (`📐`) | `spek/bulk-carrier.md` | Aktif |
+| `REF-005` | `K` Kapal Curah — Diferensiasi suprastruktur antar-kelas (Handysize/Supramax/Panamax) | Referensi arsitektur (`📐`) | `superstructure.js` | Aktif |
+| `REF-006` | `K` Kapal Curah — Penampang melintang palka oktagonal & tangki ballast | Gambar referensi (`📷`) | `hull.js` | Aktif |
+| `REF-007` | `K` Kapal Curah — Haluan MV MEDI SYDNEY (render, wireframe, close-up haluan) | Gambar referensi (`📷`) | `hull.js` | Aktif |
 
 ---
 
@@ -177,5 +180,18 @@ REF-006  bulk-carrier-midship-octagonal-cargo-hold-section
     - [ ] Hopper Ballast Tanks miring di sudut bawah kiri & kanan menuju alas datar Inner Bottom Plating [📷]
     - [ ] Side Shell Frames (tulang vertikal di dinding samping palka) & Lower Bulkhead Stool miring di pangkal bawah sekat bergelombang [📷]
     - [ ] Bulwark / sheer strake di tepi atas main deck + hatch coaming merah bata ber-stiffener miring [📷]
+  dipakai di  : src/assets/kapal/bulk-carrier/hull.js
+```
+
+```text
+REF-007  mv-medi-sydney-bow-hull-wireframe-closeup
+  jenis       : 3 gambar referensi visual dari user (Hum3D CARGO #008 — MV MEDI SYDNEY Panamax/Kamsarmax 7 palka: 3/4 haluan berwarna, 3/4 wireframe topology, & close-up haluan) | tanggal: 2026-12-08
+  menunjukkan : bentuk nyata lambung bawah air (antifouling), haluan gembung terintegrasi (bulbous stem), pinggang cekung batas air, bow flare cekung kuat, forecastle menyatu tanpa patah + transisi belakang melandai, bulwark sewarna lambung, tabung hawsepipe jangkar miring, dan skala sarat vertikal di bahu haluan
+  fitur wajib :
+    - [ ] Haluan bawah air (antifouling + bulbousBow) berbentuk bulat-tumpul penuh menyatu mulus ke kulit lambung (bukan kapsul/sosis tempelan dengan garis lipatan) [📷]
+    - [ ] Siluet haluan S-curve: gembung bundar bawah → pinggang cekung di batas warna merah-atas → bow flare mengembang cekung keluar + raked stem + ujung depan membulat lebar (rounded bow stem) [📷]
+    - [ ] Dinding forecastleHull menyatu mulus meneruskan loft hullTopsides (0 patahan 90°) dengan transisi belakang turun melandai halus (curved sheer break) ke mainDeck [📷]
+    - [ ] Bulwark forecastle sewarna lambung atas (topsides) + lubang chock rapi; kantong jangkar berbentuk tabung hawsepipe bolster miring keluar-bawah di lengkung bow flare [📷]
+    - [ ] Garis skala sarat (draft marks) vertikal putih di bahu haluan [📷]
   dipakai di  : src/assets/kapal/bulk-carrier/hull.js
 ```

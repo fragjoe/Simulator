@@ -151,7 +151,7 @@ try {
           const g = o.geometry;
           const t = g.index ? g.index.count / 3 : g.attributes.position.count / 3;
           tris += o.isInstancedMesh ? t * o.count : t;
-          if (['hullAntifouling', 'hullBootTop', 'hullTopsides'].includes(o.name)) hullMeshes.push(o);
+          if (o.parent?.name === 'hullBody' && ['hullAntifouling', 'bulbousBow', 'hullBootTop', 'hullTopsides', 'forecastleHull'].includes(o.name)) hullMeshes.push(o);
         }
       });
       const budgetOk = tris <= 120000 && meshes <= 150;
@@ -205,22 +205,49 @@ try {
         Math.abs(ballastMinY + cfg.expectBallast) < 0.08 &&
         Math.abs(loadedMinY + cfg.expectLoaded) < 0.08;
 
-      // 4. Containment isi biji (tidak boleh tembus lunas y=0 atau naik di atas dek utama)
+      // 4. Containment & kepatuhan rongga oktagonal isi biji (R-BULK-01) + kontrol per palka + showCargo off!
       let cargoContainOk = true;
-      for (const lvl of [0.05, 0.5, 1.0]) {
+      let bulkOctagonFitOk = true;
+      for (const lvl of [0.05, 0.5, 0.85, 1.0]) {
         a.set('cargoLevel', lvl);
         a.root.updateMatrixWorld(true);
         const yDeckWorld = shipBody.position.y + cfg.expectDepth;
         const yFloorWorld = shipBody.position.y + 2.4;
         a.root.traverse((o) => {
-          if (o.name === 'grainCargoBody' || o.name === 'grainCargoPile') {
+          if (o.name === 'grainCargoPile') {
             const b = boxOf(o, a.root);
-            if (b.min.y < yFloorWorld - 0.10 || b.max.y > yDeckWorld + 0.05) {
+            if (b.min.y < yFloorWorld - 0.05 || b.max.y > yDeckWorld + 0.02) {
               cargoContainOk = false;
+            }
+            // Pada lvl >= 0.50, isi biji wajib melebar masuk ke zona sayap oktagonal (lebih lebar dari lubang palka!)
+            if (lvl >= 0.5) {
+              const halfZ = (b.max.z - b.min.z) * 0.5;
+              const minExpectedHalfZ = cfg.params.shipClass === 'Handysize' ? 7.2 : 8.0;
+              if (halfZ < minExpectedHalfZ) bulkOctagonFitOk = false;
             }
           }
         });
       }
+      // Cek isi per palka independen: kosongkan Palka #1, penuhkan Palka #2!
+      a.set('cargoLevel', 0.85);
+      a.set('cargoHold1', 0);
+      a.set('cargoHold2', 1);
+      const gp1 = a.root.getObjectByName('grainPile_1');
+      const gp2 = a.root.getObjectByName('grainPile_2');
+      const perHoldCargoOk = Boolean(gp1 && gp2 && !gp1.visible && gp2.visible);
+      a.set('cargoLevel', 0.85);
+
+      // Cek sakelar showCargo: false (0 muatan terlihat & kapal otomatis di sarat ballast!)
+      const emptyAsset = def.create({ ...cfg.params, showCargo: false, showSea: false });
+      emptyAsset.demo(0.5);
+      emptyAsset.root.updateMatrixWorld(true);
+      let anyCargoVis = false;
+      emptyAsset.root.traverse((o) => {
+        if (o.name.startsWith('grainPile_') && o.visible) anyCargoVis = true;
+      });
+      const emptyMinY = boxOf(emptyAsset.root.getObjectByName('hullBody'), emptyAsset.root).min.y;
+      const showCargoToggleOk = !anyCargoVis && Math.abs(emptyMinY + cfg.expectBallast) < 0.08;
+      emptyAsset.dispose();
 
       // 5. Pairwise tutup palka (R-COLL-02) di pose 0 / 0.5 / 1
       let hatchPairwiseOk = true;
@@ -382,9 +409,154 @@ try {
       const lightsOk = missingLights.length === 0;
 
       const hatchMeta = a.root.getObjectByName('hatchSystem')?.userData?.qcMeta;
-      const requiredHatchDetails = ['coamingCleat', 'coamingCleatBracket', 'hatchEdgeCleat', 'hatchCrossJointClamp', 'hatchRubberSeal', 'hatchLiftingPadeye'];
+      const requiredHatchDetails = ['coamingCleat', 'coamingCleatBracket', 'hatchEdgeCleat', 'hatchCrossJointClamp', 'hatchRubberSeal', 'hatchLiftingPadeye', 'holdLadder', 'bilgeWellCover', 'holdAccessHatch', 'deckPipeSupport', 'forecastleStair', 'forecastleBulwarkChock', 'anchorChain', 'bosunStoreHatch'];
       const missingHatchDetails = requiredHatchDetails.filter((k) => !foundLeaves.has(k));
       const hatchCleatOk = Boolean(hatchMeta) && hatchMeta.cleatCount >= cfg.expectHolds * 20 && missingHatchDetails.length === 0;
+
+      // 8d. Cek vertex aktual gangway (accommodationLadder) 0 melayang di luar lambung & 0 tembus gunwale/kolom,
+      //     mooringGear 0 tembus bulwark/gunwale/aftDeckColumn (R-COLL-02: vertex aktual, bukan AABB kasar benda miring!),
+      //     serta arah normal bulkheadLowerStool benar!
+      const hullMod = await import('/src/assets/kapal/bulk-carrier/hull.js');
+      const specForHull = { loa: cfg.expectLoa, beam: cfg.expectBeam, depth: cfg.expectDepth, draftLoaded: cfg.expectLoaded };
+      const vFcTopHull = hullMod.forecastleTopV(specForHull);
+      const invShip = new THREE.Matrix4().copy(shipBody.matrixWorld).invert();
+      const mergedList = [];
+      const gangwayIssues = [];
+      const mooringIssues = [];
+      const mainDeckIssues = [];
+      const deckPipeIssues = [];
+      const vt = new THREE.Vector3();
+
+      shipBody.traverse((o) => {
+        if (!o.isMesh || o.isInstancedMesh || !o.userData?.mergedParts) return;
+        const matM = new THREE.Matrix4().multiplyMatrices(invShip, o.matrixWorld);
+        const grpName = o.parent?.name || '';
+        const posA = o.geometry.attributes.position;
+        for (const mp of o.userData.mergedParts) {
+          const subPath = mp.subPath.join('/');
+          const leaf = mp.subPath[mp.subPath.length - 1];
+          const box = mp.box.clone().applyMatrix4(matM);
+          mergedList.push({ group: grpName, subPath, leaf, box });
+
+          // Cek vertex aktual setiap bagian gangway terhadap kontur tepi dalam deckGunwale (hullZ - 0,25 m)
+          if (subPath.includes('accommodationLadder')) {
+            let maxEx = -999;
+            for (let f = mp.startFace; f < mp.endFace; f++) {
+              for (let k = 0; k < 3; k++) {
+                vt.fromBufferAttribute(posA, f * 3 + k).applyMatrix4(matM);
+                const u = THREE.MathUtils.clamp((vt.x + cfg.expectLoa / 2) / cfg.expectLoa, 0, 1);
+                const zInnerLimit = hullMod.hullPoint(specForHull, u, 1.0).zHalf - 0.25;
+                const ex = Math.abs(vt.z) - zInnerLimit;
+                if (ex > maxEx) maxEx = ex;
+              }
+            }
+            if (maxEx > 0.005) gangwayIssues.push(`${subPath} exceeds inner gunwale by ${maxEx.toFixed(3)}m`);
+          }
+
+          // Cek vertex aktual mooringGear terhadap tepi dalam bulwark/gunwale (haluan pakai vFcTopHull, buritan v = 1,0!)
+          if (grpName === 'mooringGear') {
+            let maxEx = -999;
+            for (let f = mp.startFace; f < mp.endFace; f++) {
+              for (let k = 0; k < 3; k++) {
+                vt.fromBufferAttribute(posA, f * 3 + k).applyMatrix4(matM);
+                const u = THREE.MathUtils.clamp((vt.x + cfg.expectLoa / 2) / cfg.expectLoa, 0, 1);
+                const isBowV = vt.x > 0;
+                const insetLim = isBowV ? 0.28 : 0.24;
+                const zInnerLimit = hullMod.hullPoint(specForHull, u, isBowV ? vFcTopHull : 1.0).zHalf - insetLim;
+                const ex = Math.abs(vt.z) - zInnerLimit;
+                if (ex > maxEx) maxEx = ex;
+              }
+            }
+            if (maxEx > 0.005) mooringIssues.push(`${leaf} exceeds inner bulwark/gunwale by ${maxEx.toFixed(3)}m`);
+          }
+          // Cek vertex aktual mainDeck tidak pernah menembus keluar kulit lambung (terutama bow flare depan!)
+          if (leaf === 'mainDeck') {
+            let maxPoke = -999;
+            for (let f = mp.startFace; f < mp.endFace; f++) {
+              for (let k = 0; k < 3; k++) {
+                vt.fromBufferAttribute(posA, f * 3 + k).applyMatrix4(matM);
+                const u = THREE.MathUtils.clamp((vt.x + cfg.expectLoa / 2) / cfg.expectLoa, 0, 1);
+                const hp = hullMod.hullPoint(specForHull, u, Math.max(0.05, vt.y / cfg.expectDepth));
+                const ex = Math.abs(vt.z) - hp.zHalf;
+                if (ex > maxPoke) maxPoke = ex;
+              }
+            }
+            if (maxPoke > 0.005) mainDeckIssues.push(`mainDeck pokes hull by ${maxPoke.toFixed(3)}m`);
+          }
+
+          // Cek vertex aktual deckPipeLine: 100% di dalam lambung & tidak keluar gunwale di depan/belakang
+          if (leaf === 'deckPipeLine') {
+            let maxEx = -999;
+            for (let f = mp.startFace; f < mp.endFace; f++) {
+              for (let k = 0; k < 3; k++) {
+                vt.fromBufferAttribute(posA, f * 3 + k).applyMatrix4(matM);
+                const u = THREE.MathUtils.clamp((vt.x + cfg.expectLoa / 2) / cfg.expectLoa, 0, 1);
+                const zLim = hullMod.hullPoint(specForHull, u, 1.0).zHalf - 0.30;
+                const ex = Math.abs(vt.z) - zLim;
+                if (ex > maxEx) maxEx = ex;
+              }
+            }
+            if (maxEx > 0.005) deckPipeIssues.push(`deckPipeLine exceeds inner gunwale by ${maxEx.toFixed(3)}m`);
+          }
+        }
+      });
+
+      // Cek tambahan tabrakan terhadap kolom vertikal axis-aligned (tierSupportColumn & aftDeckColumn) & deckPipeLine vs trackwayLeg
+      for (const p of mergedList) {
+        if (p.subPath.includes('accommodationLadder')) {
+          for (const o of mergedList) {
+            if (o.leaf === 'tierSupportColumn' && boxOverlap3D(p.box, o.box, 0.015)) {
+              gangwayIssues.push(`${p.subPath} hits tierSupportColumn`);
+            }
+          }
+        }
+        if (p.group === 'mooringGear') {
+          for (const o of mergedList) {
+            if (o.leaf === 'aftDeckColumn' && boxOverlap3D(p.box, o.box, 0.015)) {
+              mooringIssues.push(`${p.leaf} hits aftDeckColumn`);
+            }
+          }
+        }
+        if (p.leaf === 'deckPipeLine') {
+          for (const o of mergedList) {
+            if (['trackwayLeg', 'hatchCoaming', 'deckVentStem'].includes(o.leaf) && boxOverlap3D(p.box, o.box, 0.015)) {
+              deckPipeIssues.push(`deckPipeLine hits ${o.leaf}`);
+            }
+          }
+        }
+      }
+      const gangwayCleanOk = gangwayIssues.length === 0;
+      const mooringCleanOk = mooringIssues.length === 0;
+      const mainDeckCleanOk = mainDeckIssues.length === 0;
+      const deckPipeCleanOk = deckPipeIssues.length === 0;
+
+      // Cek arah kemiringan bulkheadLowerStool: muka lereng harus menghadap ke atas (+Y), bukan terbalik (-Y)!
+      let stoolSlopeUpCount = 0;
+      let stoolSlopeDownCount = 0;
+      const holdInt = a.root.getObjectByName('cargoHoldInterior');
+      holdInt?.traverse((o) => {
+        if (!o.isMesh || !o.userData?.mergedParts) return;
+        const posA = o.geometry.attributes.position;
+        const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3();
+        const ee1 = new THREE.Vector3(), ee2 = new THREE.Vector3(), nn = new THREE.Vector3();
+        for (const mp of o.userData.mergedParts) {
+          if (mp.leaf !== 'bulkheadLowerStool' && mp.subPath[mp.subPath.length - 1] !== 'bulkheadLowerStool') continue;
+          for (let f = mp.startFace; f < mp.endFace; f++) {
+            v1.fromBufferAttribute(posA, f * 3);
+            v2.fromBufferAttribute(posA, f * 3 + 1);
+            v3.fromBufferAttribute(posA, f * 3 + 2);
+            ee1.subVectors(v2, v1);
+            ee2.subVectors(v3, v1);
+            nn.crossVectors(ee1, ee2).normalize();
+            // Muka miring memiliki |nx| > 0.3 dan |ny| > 0.3
+            if (Math.abs(nn.x) > 0.3 && Math.abs(nn.y) > 0.3) {
+              if (nn.y > 0.3) stoolSlopeUpCount++;
+              else stoolSlopeDownCount++;
+            }
+          }
+        }
+      });
+      const lowerStoolDirOk = stoolSlopeUpCount >= cfg.expectHolds * 4 && stoolSlopeDownCount === 0;
 
       // Cek pemisahan part tutup palka (R-PART-01): buka hanya Palka #1, pastikan Palka #2 & coaming diam!
       a.set('hatchOpen', 0);
@@ -468,6 +640,18 @@ try {
         badWinding,
         scaleOk,
         cargoContainOk,
+        bulkOctagonFitOk,
+        perHoldCargoOk,
+        showCargoToggleOk,
+        gangwayCleanOk,
+        mooringCleanOk,
+        mainDeckCleanOk,
+        deckPipeCleanOk,
+        lowerStoolDirOk,
+        gangwayIssues,
+        mooringIssues,
+        mainDeckIssues,
+        deckPipeIssues,
         hatchPairwiseOk,
         hatchNotes,
         craneClearOk,
@@ -521,6 +705,14 @@ try {
         r.windingOk &&
         r.scaleOk &&
         r.cargoContainOk &&
+        r.bulkOctagonFitOk &&
+        r.perHoldCargoOk &&
+        r.showCargoToggleOk &&
+        r.gangwayCleanOk &&
+        r.mooringCleanOk &&
+        r.mainDeckCleanOk &&
+        r.deckPipeCleanOk &&
+        r.lowerStoolDirOk &&
         r.hatchPairwiseOk &&
         r.craneClearOk &&
         r.endpointSupportOk &&

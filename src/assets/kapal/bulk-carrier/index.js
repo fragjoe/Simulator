@@ -15,12 +15,14 @@
  *             ❓ kurva lambung stasiun Cb ≈ 0,84, posisi detail deck gear
  * Orientasi : +X haluan, -X buritan, -Z sisi dermaga (port), y = 0 muka air
  * Parameter : shipClass (Panamax/Supramax/Handysize), hullColor (4 warna),
- *             grainType (Gandum/Jagung), lifeboatType (freefall/davit), showSea
- * Joint     : hatchOpen (0..1), cargoLevel (0..1), craneSlew (-180..+180°),
- *             craneLuff (15..75°), rudderAngle (-35..+35°)
+ *             grainType (Gandum/Jagung), lifeboatType (freefall/davit), showCargo, showSea
+ * Joint     : hatchOpen (0..1), hatchHold1..N (0..1), cargoLevel (0..1),
+ *             cargoHold1..N (0..1), craneSlew (-180..+180°), craneLuff (15..75°),
+ *             rudderAngle (-35..+35°)
  * Socket    : hold_1..hold_N (hatch_opening), portHullContact (hull_fender),
  *             chock_bow_1/2 & chock_stern_1/2 (mooring_line)
- * Pakai ulang: addSea (src/komponen/sea.js), mergeStaticByMaterial (helpers.js)
+ * Pakai ulang: addSea (src/komponen/sea.js), createBulkCargoVolume (src/komponen/bulk-cargo.js),
+ *              mergeStaticByMaterial (helpers.js)
  * ============================================================================ */
 import * as THREE from 'three';
 import { Asset } from '../../../core/asset.js';
@@ -147,6 +149,15 @@ export default {
       hullColor: 'Biru Navy',
       grainType: 'Gandum',
       lifeboatType: 'freefall',
+      showCargo: true,
+      showSea: true,
+    },
+    'Kamsarmax 82k DWT (Panamax · Kosong/QC Palka)': {
+      shipClass: 'Panamax',
+      hullColor: 'Biru Navy',
+      grainType: 'Gandum',
+      lifeboatType: 'freefall',
+      showCargo: false,
       showSea: true,
     },
     'Kamsarmax 82k DWT (Panamax · Hitam)': {
@@ -154,6 +165,7 @@ export default {
       hullColor: 'Hitam',
       grainType: 'Jagung',
       lifeboatType: 'freefall',
+      showCargo: true,
       showSea: true,
     },
     'Ultramax 63k DWT (Supramax · 4 Crane)': {
@@ -161,6 +173,7 @@ export default {
       hullColor: 'Hijau Laut',
       grainType: 'Jagung',
       lifeboatType: 'davit',
+      showCargo: true,
       showSea: true,
     },
     'Handysize 38k DWT (Pelabuhan Dangkal)': {
@@ -168,6 +181,7 @@ export default {
       hullColor: 'Merah Marun',
       grainType: 'Gandum',
       lifeboatType: 'davit',
+      showCargo: true,
       showSea: true,
     },
   },
@@ -188,6 +202,7 @@ export default {
       value: 'freefall',
       options: { 'Buritan (Free-fall)': 'freefall', 'Sisi anjungan (Davit)': 'davit' },
     },
+    showCargo: { label: 'Tampilkan muatan biji', value: true },
     showSea: { label: 'Tampilkan permukaan air', value: true },
   },
   labels: {
@@ -200,29 +215,38 @@ export default {
     bulbousBow: 'Haluan gembung (bulbous bow)',
     forecastleDeck: 'Geladak haluan (forecastle)',
     forecastleHull: 'Dinding geladak haluan',
+    forecastleBreakwater: 'Dinding belakang forecastle',
     forecastleFloor: 'Lantai geladak haluan',
+    forecastleStair: 'Tangga naik geladak haluan',
+    forecastleRearRail: 'Pagar belakang geladak haluan',
     forecastleBulwark: 'Pagar depan haluan',
+    forecastleBulwarkChock: 'Lubang tambat pagar haluan',
+    bosunStoreHatch: 'Palka gudang haluan (bosun store)',
     anchorWindlass: 'Mesin jangkar (windlass)',
-    anchorWindlassDrum: 'Drum rantai jangkar',
+    anchorWindlassDrum: 'Drum tali & roda rantai windlass',
     anchorWindlassMotor: 'Motor mesin jangkar',
-    anchorPocket: 'Kantong jangkar',
+    anchorChain: 'Rantai jangkar haluan',
+    anchorPocket: 'Tabung hawsepipe jangkar',
     bowAnchor: 'Jangkar haluan',
     foremast: 'Tiang lampu haluan',
     foremastBase: 'Dudukan tiang haluan',
     foremastYard: 'Palang tiang haluan',
-    foremastStay: 'Penopang miring tiang haluan',
+    foremastStay: 'Kabel penahan tiang haluan',
     foremastPlatform: 'Platform lampu haluan',
     chainStopper: 'Penghenti rantai jangkar',
     mainDeckGroup: 'Dek utama & ruang palka',
     mainDeck: 'Dek utama berlubang palka',
     deckGunwale: 'Tepi pengaman samping dek',
     gunwaleCap: 'Bibir atas bulwark dek',
-    deckPipeLine: 'Jalur pipa hidrolik dek',
+    deckPipeLine: 'Jalur pipa hidrolik & pemadam dek',
+    deckPipeSupport: 'Penopang rak pipa dek',
     deckVentStem: 'Pipa ventilator dek',
     deckVentCap: 'Topi ventilator jamur',
     holdAccessHatch: 'Palka akses tangga palka',
     cargoHoldInterior: 'Ruang dalam palka',
     holdFloor: 'Dasar palka (tank top)',
+    bilgeWellCover: 'Penutup sumur bilga palka',
+    holdLadder: 'Tangga akses dalam palka',
     holdBulkhead: 'Sekat melintang palka',
     bulkheadCorrugation: 'Rusuk bergelombang sekat palka',
     holdSideWall: 'Dinding samping palka',
@@ -250,6 +274,7 @@ export default {
     sternFlagstaff: 'Tiang bendera buritan',
     hullMarkings: 'Marka lambung & Plimsoll',
     plimsollMark: 'Marka Plimsoll',
+    bowDraftMark: 'Skala sarat haluan',
     shipNameMark: 'Nama lambung kapal',
     hatchSystem: 'Sistem palka & muatan biji',
     hatchCoamingGroup: 'Dinding bibir palka (coaming)',
@@ -423,10 +448,12 @@ export default {
       coaming: paintedPlate('#782e27', 0.54),
       hatchCover: paintedPlate('#6a2923', 0.50),
       holdInterior: paint('#565d66', 0.78),
+      holdFloor: paint('#3e454d', 0.84),
       holdSlope: paint('#494f57', 0.80),
       white: paintedPlate('#e5e8eb', 0.44),
       crane: paintedPlate('#d4a017', 0.46),
       grain: paint(GRAIN_COLORS[p.grainType] ?? GRAIN_COLORS.Gandum, 0.92),
+      ropeCoil: paint('#5e2621', 0.88), // 📷 MV MEDI SYDNEY REF-007: gulungan tali tambat merah-cokelat di drum windlass
       bronze: new THREE.MeshStandardMaterial({ color: 0xb88a3e, roughness: 0.30, metalness: 0.86 }),
       glass: new THREE.MeshStandardMaterial({ color: 0x162b3d, roughness: 0.08, metalness: 0.38, envMapIntensity: 1.5 }),
       lightWarm: new THREE.MeshStandardMaterial({ color: 0xfff5db, emissive: 0xffdf99, emissiveIntensity: 1.15, roughness: 0.18 }),
@@ -444,8 +471,9 @@ export default {
     const hull = buildHullAssembly(spec, holds, mats);
     shipBody.add(hull.group);
 
-    // 2. Palka coaming, rel/tutup palka bergerak, dan tumpukan biji curah
-    const hatches = buildHatchesAndCargo(spec, holds, hull.holdFloorY, mats);
+    // 2. Palka coaming, rel/tutup palka bergerak, dan volume curah oktagonal (R-BULK-01)
+    const showCargo = p.showCargo !== false;
+    const hatches = buildHatchesAndCargo(spec, holds, hull.holdCavitySpec, mats, { showCargo });
     shipBody.add(hatches.group);
 
     // 3. Rumah anjungan 5 tingkat, cerobong, tiang radar, dan sekoci
@@ -499,19 +527,46 @@ export default {
       });
     }
 
+    const updateDraftFromCargo = () => {
+      const avg = hatches.getAverageCargoLevel();
+      const draft = THREE.MathUtils.lerp(spec.draftBallast, spec.draftLoaded, avg);
+      shipBody.position.y = -draft;
+    };
+
     a.addJoint('cargoLevel', {
-      label: 'Isi biji & sarat kapal',
+      label: 'Isi semua palka & sarat',
       type: 'fn',
       min: 0,
       max: 1,
-      value: 0.85,
+      value: showCargo ? 0.85 : 0,
       unit: '',
       apply: (v) => {
         hatches.applyCargoLevel(v);
-        const draft = THREE.MathUtils.lerp(spec.draftBallast, spec.draftLoaded, v);
-        shipBody.position.y = -draft;
+        for (const h of holds) {
+          const cj = a.joints[`cargoHold${h.index}`];
+          if (cj) cj.value = v;
+        }
+        updateDraftFromCargo();
       },
     });
+
+    // Joint isi muatan per palka agar tiap palka bisa kosong/isi terpisah (sarat ikut rata-rata isi seluruh palka 📐)
+    for (const h of holds) {
+      a.addJoint(`cargoHold${h.index}`, {
+        label: `Isi palka #${h.index}`,
+        type: 'fn',
+        min: 0,
+        max: 1,
+        value: showCargo ? 0.85 : 0,
+        unit: '',
+        apply: (v) => {
+          hatches.applyHoldCargoLevel(h.index, v);
+          const cjAll = a.joints.cargoLevel;
+          if (cjAll) cjAll.value = hatches.getAverageCargoLevel();
+          updateDraftFromCargo();
+        },
+      });
+    }
 
     if (spec.craneCount > 0) {
       a.addJoint('craneSlew', {
@@ -563,24 +618,35 @@ export default {
       a.addSocket(name, shipBody, c.x, c.y, c.z, { type: 'mooring_line' });
     }
 
-    // --- Siklus Demo (t = 0..1): buka palka → bongkar & naik sarat → tutup palka hujan → pulih ---
+    // --- Siklus Demo (t = 0..1): buka palka bergantian → bongkar bertahap (sebagian sampai 0 kosong) → tutup palka → pulih ---
     a.demoDuration = 14;
     a.demo = (t) => {
-      const openWave = hold(t, 0.04, 0.22, 0.66, 0.82);
-      a.set('hatchOpen', openWave);
+      const nHolds = holds.length;
+      let sumOpen = 0;
+      for (let i = 0; i < nHolds; i++) {
+        const h = holds[i];
+        // Buka & tutup bertahap antar palka (offset 0,022 per palka) agar langsung terlihat tiap palka terbuka masing-masing!
+        const shift = (i / Math.max(1, nHolds - 1)) * 0.11;
+        const openH = hold(t, 0.03 + shift, 0.16 + shift, 0.64 + shift * 0.65, 0.77 + shift * 0.65);
+        a.set(`hatchHold${h.index}`, openH);
+        sumOpen += openH;
 
-      // Bongkar biji bertahap saat palka terbuka, lalu pulih mulus di akhir loop
-      let lvl = 0.85;
-      if (t >= 0.22 && t <= 0.66) {
-        const u = (t - 0.22) / 0.44;
-        lvl = THREE.MathUtils.lerp(0.85, 0.15, u);
-      } else if (t > 0.66 && t < 0.84) {
-        lvl = 0.15;
-      } else if (t >= 0.84) {
-        const u = (t - 0.84) / 0.16;
-        lvl = THREE.MathUtils.lerp(0.15, 0.85, u);
+        // Bongkar biji bertahap: palka ganjil dibongkar hingga 0 (kosong penuh), palka genap hingga 0,25 → pulih mulus di akhir loop
+        const minLvl = h.index % 2 === 1 ? 0.0 : 0.25;
+        let lvl = 0.85;
+        if (t >= 0.20 + shift * 0.5 && t <= 0.66) {
+          const u = (t - (0.20 + shift * 0.5)) / Math.max(0.08, 0.46 - shift * 0.5);
+          lvl = THREE.MathUtils.lerp(0.85, minLvl, THREE.MathUtils.clamp(u, 0, 1));
+        } else if (t > 0.66 && t < 0.84) {
+          lvl = minLvl;
+        } else if (t >= 0.84) {
+          const u = (t - 0.84) / 0.16;
+          lvl = THREE.MathUtils.lerp(minLvl, 0.85, u);
+        }
+        a.set(`cargoHold${h.index}`, lvl);
       }
-      a.set('cargoLevel', lvl);
+      if (a.joints.hatchOpen) a.joints.hatchOpen.value = sumOpen / nHolds;
+      updateDraftFromCargo();
 
       if (spec.craneCount > 0) {
         const craneActive = hold(t, 0.12, 0.24, 0.60, 0.72);

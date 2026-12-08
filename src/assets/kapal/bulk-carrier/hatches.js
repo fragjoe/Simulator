@@ -1,12 +1,14 @@
-// Submodul palka muatan (Revisi Detail Tersier R-DETAIL-01 & Pemisahan Part R-PART-01):
+// Submodul palka muatan (Revisi Detail Tersier R-DETAIL-01, Pemisahan Part R-PART-01, & Volume Curah Terklip R-BULK-01):
 // - Hatch coaming 4 sisi + stiffener gusset + bibir rel + baut/klem tepi keliling 4 sisi (InstancedMesh) + hidrolik folding
 // - Rel trackway + kaki penyangga vertikal menancap kokoh ke mainDeck (Panamax side-rolling)
 // - Tutup palka bergerak terpisah per palka & per panel (side-rolling Port/Stbd & folding 2+2 berengsel ganda):
 //   dilengkapi lug klem tepi, klem sambungan tengah, seal karet, engsel silinder, padeye angkat, & rumah roda
-// - Tumpukan biji curah (angle of repose 27°) dengan isi dinamis di atas holdFloorY
+// - Volume muatan biji curah mengikuti kontur rongga palka oktagonal (src/komponen/bulk-cargo.js, angle of repose 27°),
+//   bisa diatur per palka (0..1) dan dapat dimatikan penuh lewat parameter showCargo
 import * as THREE from 'three';
 import { M } from '../../../core/materials.js';
-import { rbox, cyl, ibeam, gussetPlate, applyBoxUV, BEVEL_PRESET, at, nm, mergeStaticByMaterial } from '../../../core/helpers.js';
+import { rbox, cyl, ibeam, gussetPlate, BEVEL_PRESET, at, nm, mergeStaticByMaterial } from '../../../core/helpers.js';
+import { createBulkCargoVolume } from '../../../komponen/bulk-cargo.js';
 
 function makeInstanced(geo, mat, matrices, name) {
   const im = new THREE.InstancedMesh(geo, mat, matrices.length);
@@ -19,45 +21,64 @@ function makeInstanced(geo, mat, matrices, name) {
   return nm(name, im);
 }
 
-// Gundukan biji piramida tumpul sudut lereng ~27° (angle of repose gandum/jagung 📐 curah-kering.md).
-function buildGrainPileGeometry(len, wid, ridgeH) {
-  const hx = len * 0.48;
-  const hz = wid * 0.48;
-  const run = ridgeH / Math.tan((27 * Math.PI) / 180);
-  const rx = Math.max(0.4, hx - run);
-  const rz = Math.max(0.4, hz - run);
+// Profil rongga dalam palka oktagonal untuk komponen bulk-cargo.js (satu sumber kebenaran dari holdCavitySpec, R-BULK-01 & R-SCALE-01).
+function buildHoldCavityProfile(spec, h, holdCavitySpec) {
+  const { holdFloorY, holdTopY, slopeBotH, slopeTopH, stoolH, stoolRun } = holdCavitySpec;
+  const height = holdTopY - holdFloorY;
+  const wingOut = Math.min(2.3, (spec.beam - h.wid) * 0.28);
+  const eps = 0.03; // celah anti-z-fighting 3 cm dari pelat baja palka
 
-  const b0 = [-hx, 0, +hz];
-  const b1 = [+hx, 0, +hz];
-  const b2 = [+hx, 0, -hz];
-  const b3 = [-hx, 0, -hz];
-  const t0 = [-rx, ridgeH, +rz];
-  const t1 = [+rx, ridgeH, +rz];
-  const t2 = [+rx, ridgeH, -rz];
-  const t3 = [-rx, ridgeH, -rz];
-
-  const pos = [];
-  const pushQuad = (p0, p1, p2, p3) => {
-    pos.push(...p0, ...p1, ...p2, ...p0, ...p2, ...p3);
+  return {
+    height,
+    // Batas sumbu X: memotong tepat di permukaan miring Lower Bulkhead Stool pada y < stoolH!
+    xHalf(y) {
+      const yc = THREE.MathUtils.clamp(y, 0, height);
+      const stoolInset = yc < stoolH ? stoolRun * (1 - yc / stoolH) : 0;
+      return Math.max(0.5, h.len / 2 - stoolInset - eps);
+    },
+    // Batas sumbu Z: melebar di Hopper Tank bawah → lurus di Side Wall → menyempit di Topside Wing Tank atas!
+    zHalf(y) {
+      const yc = THREE.MathUtils.clamp(y, 0, height);
+      if (yc < slopeBotH) {
+        return h.wid / 2 + wingOut * (yc / slopeBotH) - eps;
+      }
+      if (yc > height - slopeTopH) {
+        const tTop = (yc - (height - slopeTopH)) / slopeTopH;
+        return h.wid / 2 + wingOut * (1 - tTop) - eps;
+      }
+      return h.wid / 2 + wingOut - eps;
+    },
+    // Langit-langit miring di bawah Topside Wing Tank agar saat penuh (100%) material meniru bentuk oktagon atas!
+    yCeiling(_x, z) {
+      const az = Math.abs(z);
+      const openHalfW = h.wid / 2 - eps;
+      if (az <= openHalfW) return height - 0.14;
+      const tWing = THREE.MathUtils.clamp((az - openHalfW) / Math.max(0.05, wingOut), 0, 1);
+      return height - slopeTopH * tWing - 0.08;
+    },
+    // Lantai efektif (memperhitungkan lereng hopper & lower stool bila titik berada di zona tepi bawah)
+    yFloor(x, z) {
+      const ax = Math.abs(x);
+      const az = Math.abs(z);
+      let yf = 0;
+      const stoolStart = h.len / 2 - stoolRun;
+      if (ax > stoolStart) {
+        yf = Math.max(yf, stoolH * THREE.MathUtils.clamp((ax - stoolStart) / Math.max(0.05, stoolRun), 0, 1));
+      }
+      if (az > h.wid / 2) {
+        yf = Math.max(yf, slopeBotH * THREE.MathUtils.clamp((az - h.wid / 2) / Math.max(0.05, wingOut), 0, 1));
+      }
+      return yf;
+    },
   };
-  pushQuad(b0, b1, t1, t0);
-  pushQuad(b1, b2, t2, t1);
-  pushQuad(b2, b3, t3, t2);
-  pushQuad(b3, b0, t0, t3);
-  pushQuad(t0, t1, t2, t3);
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.computeVertexNormals();
-  applyBoxUV(geo, 3.0);
-  return geo;
 }
 
-export function buildHatchesAndCargo(spec, holds, holdFloorY, mats) {
+export function buildHatchesAndCargo(spec, holds, holdCavitySpec, mats, { showCargo = true } = {}) {
   const root = new THREE.Group();
   root.name = 'hatchSystem';
 
   const { depth, coamingH, hatchType } = spec;
+  const { holdFloorY } = holdCavitySpec;
   const yDeck = depth;
   const yCoamingTop = yDeck + coamingH;
   const wallT = 0.34;
@@ -160,25 +181,24 @@ export function buildHatchesAndCargo(spec, holds, holdFloorY, mats) {
     }
     staticCoamings.add(cg);
 
-    // --- 2. Tumpukan biji curah di dalam palka ---
-    const ridgeH = Math.min(2.4, h.wid * 0.14);
-    const pileGeo = buildGrainPileGeometry(h.len - 0.12, h.wid - 0.12, ridgeH);
+    // --- 2. Volume muatan biji curah mengikuti rongga palka oktagonal (R-BULK-01, angle of repose 27° 📐) ---
+    const cavity = buildHoldCavityProfile(spec, h, holdCavitySpec);
+    const bulkVol = createBulkCargoVolume({
+      cavity,
+      material: mats.grain,
+      name: 'grainCargoPile',
+      angleOfReposeDeg: 27,
+      nx: 10,
+      nz: 10,
+      uvScale: 3.0,
+    });
     const pileGroup = new THREE.Group();
     pileGroup.name = `grainPile_${h.index}`;
-    const pileTop = new THREE.Mesh(pileGeo, mats.grain);
-    pileTop.castShadow = true;
-    pileTop.receiveShadow = true;
-    pileGroup.add(nm('grainCargoPile', pileTop));
-
-    const fillBody = rbox(h.len - 0.14, 1.0, h.wid - 0.14, mats.grain, { bevel: 0, seg: 1 });
-    fillBody.position.set(h.x, holdFloorY + 0.5, 0);
-    root.add(nm('grainCargoBody', fillBody));
-
-    const yMinPile = holdFloorY + 0.35;
-    const yMaxPile = yDeck - ridgeH - 0.45;
-    pileGroup.position.set(h.x, yMinPile, 0);
+    pileGroup.position.set(h.x, holdFloorY, 0);
+    pileGroup.add(bulkVol.mesh);
+    pileGroup.visible = showCargo;
     root.add(pileGroup);
-    grainPiles.push({ group: pileGroup, fillBody, yMin: yMinPile, yMax: yMaxPile });
+    grainPiles.push({ index: h.index, group: pileGroup, volume: bulkVol, level: 0.85, cavity });
 
     // --- 3. Mekanisme Tutup Palka (Terpisah per palka & per panel, R-PART-01 & R-DETAIL-01) ---
     if (hatchType === 'side-rolling') {
@@ -405,18 +425,38 @@ export function buildHatchesAndCargo(spec, holds, holdFloorY, mats) {
     for (const c of holdControllers) c.apply(u);
   };
 
+  let cargoEnabled = Boolean(showCargo);
+
+  const applyHoldCargoLevel = (holdIndex, lvl) => {
+    const gp = grainPiles.find((g) => g.index === holdIndex);
+    if (!gp) return;
+    const v = THREE.MathUtils.clamp(lvl, 0, 1);
+    gp.level = v;
+    gp.group.visible = cargoEnabled && v > 0.012;
+    gp.volume.setLevel(v);
+  };
+
   const applyCargoLevel = (lvl) => {
     const v = THREE.MathUtils.clamp(lvl, 0, 1);
     for (const gp of grainPiles) {
-      const show = v > 0.015;
-      gp.group.visible = show;
-      gp.fillBody.visible = show;
-      const yPile = THREE.MathUtils.lerp(gp.yMin, gp.yMax, v);
-      gp.group.position.y = yPile;
-      const bodyH = Math.max(0.1, yPile - holdFloorY + 0.06);
-      gp.fillBody.scale.y = bodyH;
-      gp.fillBody.position.y = holdFloorY + bodyH / 2;
+      gp.level = v;
+      gp.group.visible = cargoEnabled && v > 0.012;
+      gp.volume.setLevel(v);
     }
+  };
+
+  const setCargoVisible = (show) => {
+    cargoEnabled = Boolean(show);
+    for (const gp of grainPiles) {
+      gp.group.visible = cargoEnabled && gp.level > 0.012;
+    }
+  };
+
+  const getAverageCargoLevel = () => {
+    if (!cargoEnabled || grainPiles.length === 0) return 0;
+    let sum = 0;
+    for (const gp of grainPiles) sum += gp.level;
+    return sum / grainPiles.length;
   };
 
   root.userData.qcMeta = {
@@ -424,7 +464,17 @@ export function buildHatchesAndCargo(spec, holds, holdFloorY, mats) {
     holdCount: holds.length,
     cleatCount: cleatBoltMats.length,
     panelNames,
+    cargoEnabled,
   };
 
-  return { group: root, applyHatchOpen, applyHoldOpen, applyCargoLevel, pivotsForQc };
+  return {
+    group: root,
+    applyHatchOpen,
+    applyHoldOpen,
+    applyCargoLevel,
+    applyHoldCargoLevel,
+    setCargoVisible,
+    getAverageCargoLevel,
+    pivotsForQc,
+  };
 }

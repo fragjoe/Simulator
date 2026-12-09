@@ -716,7 +716,7 @@ export function buildSuperstructureAndBoom(spec, mats, hoistRig) {
   }
 
   // --- 7. Kabel Baja Hoist Dinamis (winch → rearApex → frontApex → tip → headblock) ---
-  const ropeGeo = new THREE.CylinderGeometry(0.030, 0.030, 1.0, 6, 1, true);
+  const ropeGeo = new THREE.CylinderGeometry(0.030, 0.030, 1.0, 36, 1, true);
   const makeRope = (name) => {
     const m = nm(name, new THREE.Mesh(ropeGeo, mats.wireRope));
     m.castShadow = true;
@@ -744,7 +744,7 @@ export function buildSuperstructureAndBoom(spec, mats, hoistRig) {
   // Grup tali jatuh keluar eksak dari setiap alur tipSheave (activeRopeZs!)
   const hoistAnchorGroup = pivot('hoistRigGroup', 0, 0, 0);
   superGroup.add(hoistAnchorGroup);
-  const dropRopeGeo = new THREE.CylinderGeometry(0.026, 0.026, 1.0, 6, 1, true);
+  const dropRopeGeo = new THREE.CylinderGeometry(0.026, 0.026, 1.0, 36, 1, true);
   dropRopeGeo.translate(0, -0.5, 0);
   const dropRopes = activeRopeZs.map((rz) => {
     const m = nm('hoistDropRope', new THREE.Mesh(dropRopeGeo, mats.wireRope));

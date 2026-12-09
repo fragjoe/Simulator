@@ -13,6 +13,7 @@ import {
   nm,
   pivot,
   decal,
+  arcSeg,
   mergeStaticByMaterial,
 } from '../../../core/helpers.js';
 import { createChevronTexture } from './undercarriage.js';
@@ -183,7 +184,7 @@ function buildClamshellAttachment(mats, { showCargo = true } = {}) {
   lowerBeam.add(cargoMesh);
 
   // Aliran tuang biji kerucut saat capit dibuka di atas hopper
-  const pourGeo = new THREE.CylinderGeometry(0.32, 0.85, 1.0, 10, 1, true);
+  const pourGeo = new THREE.CylinderGeometry(0.32, 0.85, 1.0, arcSeg(0.85), 1, true);
   pourGeo.translate(0, -0.5, 0);
   const pourMesh = nm('grabPour', new THREE.Mesh(pourGeo, mats.grain));
   pourMesh.visible = false;

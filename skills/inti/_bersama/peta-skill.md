@@ -1,6 +1,6 @@
 # Peta Skill & Alur Kerja (T1 & T2)
 
-> Catatan: 4 skill inti alur aset (`pencatat-referensi`, `spesifikasi-aset`, `bangun-aset`, `qc-anti-slop`) sudah dibekukan setelah aset pertama **`H` Eco-Hopper** melewati alur lengkap di Tahap C. Skill rakit dunia, adegan, dan render (7–9) akan dibekukan saat tahapnya berjalan.
+> Catatan: 4 skill inti alur aset (`pencatat-referensi`, `spesifikasi-aset`, `bangun-aset`, `qc-anti-slop`) sudah stabil pasca `H` Eco-Hopper dan hanya diperbarui saat ada aturan baru (`R-*`) yang dipromosikan dari `catatan/temuan.md`. Skill rakit dunia, adegan, dan render (7–9) akan dibuat saat tahapnya berjalan.
 
 ## 1. Pengarah (*Router*) — T1
 
@@ -49,7 +49,7 @@ Agar hemat token, setiap skill memakai format ramping:
   6. DILARANG (*MUST NOT DO*)
   7. Pertanyaan kemungkinan
 
-> Catatan penundaan: salin skill lintas alat (**T6**) dan skrip QC otomatis (**T7**) ditunda hingga skill stabil atau benar-benar dibutuhkan.
+> Catatan penundaan: salin skill lintas alat (**T6**) ditunda hingga skill stabil atau benar-benar dibutuhkan; skrip QC otomatis (**T7**) sudah aktif dipakai per aset di `tools/qc/`.
 
 ## 4. Pertanyaan Kemungkinan (Lintas Semua Skill)
 

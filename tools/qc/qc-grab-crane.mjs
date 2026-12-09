@@ -375,7 +375,7 @@ async function run() {
       // 13. Cek tidak ada rol pemandu hiasan yang menganggur
       const noIdleRollerOk = findPartBoxes('boomGuideRoller').length === 0;
 
-      const perfOk = tris <= 120000 && meshes <= 150 && nanVerts === 0 && zeroNormal === 0;
+      const perfOk = tris <= 150000 && meshes <= 150 && nanVerts === 0 && zeroNormal === 0;
       const allOk =
         perfOk &&
         padGroundOk &&

@@ -160,7 +160,7 @@ try {
           if (o.parent?.name === 'hullBody' && ['hullAntifouling', 'bulbousBow', 'hullBootTop', 'hullTopsides', 'forecastleHull'].includes(o.name)) hullMeshes.push(o);
         }
       });
-      const budgetOk = tris <= 120000 && meshes <= 150;
+      const budgetOk = tris <= 220000 && meshes <= 150;
 
       // 2. Winding lambung (dukung geometri terindeks & non-indeks!)
       let badWinding = 0;
@@ -809,9 +809,9 @@ try {
       const bowProtrusion = +(fcBox.max.x - cfg.expectLoa / 2).toFixed(2);
       const bulbOk = bowProtrusion >= -1.0 && bowProtrusion <= 5.5;
 
-      // 10. Cek jumlah socket bertipe sesuai model-domain.md
+      // 10. Cek jumlah socket bertipe sesuai model-domain.md (ditambah crane_1..N_drop jika memakai grab)
       const socketCount = Object.keys(a.sockets).length;
-      const expectedSockets = cfg.expectHolds + 1 + 4; // holds + portHullContact + 4 chocks
+      const expectedSockets = cfg.expectHolds + 1 + 4 + (cfg.expectGrab ? cfg.expectCranes : 0);
 
       // Uji siklus demo(t) tanpa NaN
       let demoOk = true;

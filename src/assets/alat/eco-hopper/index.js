@@ -122,7 +122,7 @@ function buildCentrifugalFan(matHouse, matMotor) {
   // Profil 2D keong sentrifugal di bidang XY (lebar ~0,56 m, tinggi ~0,54 m), extrude sepanjang Z (tebal 0,34 m)
   const s = new THREE.Shape();
   const cx = 0, cy = 0.28;
-  const pts = 10;
+  const pts = 32;
   for (let i = 0; i <= pts; i++) {
     const t = i / pts;
     const ang = -Math.PI * 0.15 + t * Math.PI * 1.65;
@@ -138,7 +138,7 @@ function buildCentrifugalFan(matHouse, matMotor) {
   s.lineTo(0.30, 0.22);
   s.closePath();
 
-  const volute = extrude(s, 0.34, matHouse, { bevel: 0.012, curveSegments: 4, bevelSegments: 1 });
+  const volute = extrude(s, 0.34, matHouse, { bevel: 0.012, curveSegments: 8, bevelSegments: 3 });
   volute.geometry.translate(0, 0, -0.17);
   fg.add(nm('extractorFanBox', volute));
 

@@ -1,6 +1,7 @@
 # Anggaran Performa (*Performance Budget*)
 
 > Semua angka batas di bawah berstatus sementara (**❓**) dan akan dikalibrasi ulang setelah uji performa WebGPU + TSL di PC Windows + RTX.
+> **Prinsip prioritas:** kehalusan lengkung (`R-SMOOTH-01`) **didahulukan** agar benda melengkung tidak terlihat patah-patah atau kotak. Anggaran segitiga dilonggarkan mengikuti hasil `R-SMOOTH-01`; efisiensi tetap dijaga lewat *merge* (`mergeStaticByMaterial`), `InstancedMesh`, dan *LOD* untuk objek jauh di adegan penuh.
 
 ## 1. Delapan Tuas Ringan di Browser
 
@@ -19,7 +20,8 @@
 
 | Kelas aset | Contoh | Batas segitiga (❓) | Batas mesh / *draw call* (❓) |
 |---|---|---|---|
-| **Kecil / perlengkapan** | Bollard, fender, lampu, tiang | ≤ 15.000 segitiga | ≤ 30 mesh |
-| **Sedang / muatan / kendaraan** | Container, hopper, truk curah | ≤ 50.000 segitiga | ≤ 100 mesh |
-| **Besar / mesin utama** | Grab crane, ship unloader, kapal curah | ≤ 120.000 segitiga | ≤ 150 mesh |
-| **Infrastruktur berulang** | Quay, breakwater (banyak batu) | ≤ 150.000 segitiga | Pakai `InstancedMesh` (≤ 50 *draw call*) |
+| **Kecil / perlengkapan** | Bollard, fender, lampu, tiang | ≤ 25.000 segitiga | ≤ 30 mesh |
+| **Sedang / muatan / kendaraan / hopper** | Container (`C`), eco-hopper (`H`), truk curah (`T`) | ≤ 80.000 segitiga | ≤ 100 mesh |
+| **Besar / mesin utama** | Grab crane (`G`), ship unloader (`U`), shiploader (`L`), silo (`S`) | ≤ 150.000 segitiga | ≤ 150 mesh |
+| **Kapal utama** | Kapal curah (`K`: Panamax/Supramax/Handysize) | ≤ 220.000 segitiga | ≤ 150 mesh |
+| **Infrastruktur berulang** | Quay (`D`), breakwater (`P` banyak batu) | ≤ 180.000 segitiga | Pakai `InstancedMesh` (≤ 50 *draw call*) |

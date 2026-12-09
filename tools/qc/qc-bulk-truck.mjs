@@ -468,7 +468,7 @@ async function run() {
       }
       const demoGroundOk = demoMinY >= -0.025;
 
-      const perfOk = tris <= 50000 && meshes <= 100 && nanVerts === 0 && zeroNormal === 0;
+      const perfOk = tris <= 80000 && meshes <= 100 && nanVerts === 0 && zeroNormal === 0;
       const allOk =
         perfOk &&
         dimensionsOk &&

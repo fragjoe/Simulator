@@ -14,7 +14,7 @@
 //   * Lampu lengkap & tertambat fisik: 4 lampu sorot dek + braket + lensa menyala, lampu navigasi sisi berumah & visor rapat, searchlight sayap, lampu dinding teras, lampu tiang radar, lampu buritan, & lampu sorot cerobong
 import * as THREE from 'three';
 import { M, paint } from '../../../core/materials.js';
-import { rbox, cyl, lathe, extrude, ibeam, pipeBetween, gussetPlate, applyBoxUV, BEVEL_PRESET, at, nm, decal, canvasTexture, mergeStaticByMaterial } from '../../../core/helpers.js';
+import { rbox, cyl, lathe, extrude, ibeam, pipeBetween, gussetPlate, applyBoxUV, BEVEL_PRESET, at, nm, decal, canvasTexture, arcSeg, mergeStaticByMaterial } from '../../../core/helpers.js';
 import { hullPoint } from './hull.js';
 
 function strutBetween(a, b, thickness, mat, name) {
@@ -383,7 +383,7 @@ function buildLifeboatCapsule(len, h, w, orangeMat, mats, { mode = 'freefall' } 
 
   // 6. Sirip skeg bawah + pelindung baling-baling (Kort nozzle) + hub + kemudi mini di buritan (+X)
   bg.add(nm('lifeboatHull', at(new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.24, 0.08), orangeMat), halfL * 0.80, 0.18, 0)));
-  const noz = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.24, 8, 1, true), M.darkSteel);
+  const noz = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.24, arcSeg(0.20), 1, true), M.darkSteel);
   noz.rotation.z = Math.PI / 2;
   bg.add(nm('lifeboatHull', at(noz, halfL * 0.94, 0.24, 0)));
   bg.add(nm('lifeboatHull', at(cyl(0.06, 0.06, 0.22, M.darkSteel, 6), halfL * 0.94, 0.24, 0)));
@@ -1484,7 +1484,8 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
   }
 
   g.add(nm('compassBinnacle', at(cyl(0.24, 0.30, 1.18, mats.white, 12), roofFront - 1.25, mastBaseY + 0.59, 0)));
-  g.add(nm('compassBinnacleDome', at(new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 8), mats.bronze), roofFront - 1.25, mastBaseY + 1.22, 0)));
+  const compSeg = arcSeg(0.24);
+  g.add(nm('compassBinnacleDome', at(new THREE.Mesh(new THREE.SphereGeometry(0.24, compSeg, Math.max(12, Math.ceil(compSeg / 2))), mats.bronze), roofFront - 1.25, mastBaseY + 1.22, 0)));
 
   const mastX = brCenter - 0.25;
   const mastH = isHandy ? 9.6 : isPanamax ? 9.8 : 10.6;
@@ -1532,7 +1533,8 @@ export function buildSuperstructure(spec, lifeboatType, mats) {
     g.add(nm('mastheadLight', at(cyl(0.09, 0.09, 0.20, sz < 0 ? portLightMat : lightWhiteMat, 8), mastX - 0.48, yy + 0.20, yz)));
   }
 
-  const domeGeo = new THREE.SphereGeometry(0.66, 14, 10);
+  const vsatSeg = arcSeg(0.66);
+  const domeGeo = new THREE.SphereGeometry(0.66, vsatSeg, Math.max(12, Math.ceil(vsatSeg / 2)));
   for (const sz of [-1, 1]) {
     const dz = sz * (brWid * 0.32);
     g.add(nm('vsatPedestal', at(cyl(0.30, 0.38, 0.70, mats.white, 10), brCenter + 1.10, mastBaseY + 0.35, dz)));

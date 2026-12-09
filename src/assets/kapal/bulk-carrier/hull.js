@@ -7,7 +7,7 @@
 // - Nama kapal & marka Plimsoll/sarat terbaca utuh tanpa terpotong
 import * as THREE from 'three';
 import { M } from '../../../core/materials.js';
-import { rbox, cyl, lathe, extrude, pipeBetween, applyBoxUV, BEVEL_PRESET, at, nm, decal, canvasTexture, mergeStaticByMaterial } from '../../../core/helpers.js';
+import { rbox, cyl, lathe, extrude, pipeBetween, applyBoxUV, BEVEL_PRESET, at, nm, decal, canvasTexture, arcSeg, smoothCreased, mergeStaticByMaterial } from '../../../core/helpers.js';
 
 // Lubang tali tambat besi cor oval berlubang nyata (Panama chock, 📐 standar tambat kapal curah).
 function buildPanamaChock(mat) {
@@ -789,8 +789,10 @@ function buildMainDeckAndHolds(spec, holds, deckOutline, mats, { lifeboatType = 
       g.add(pipeBetween(p0, p1, rad, mat, name, 8));
       g.add(pipeBetween(p1, p2, rad, mat, name, 8));
       // Siku penyambung bulat (elbow) di kedua belokan agar 0 celah di sudut 90°
-      g.add(nm(name, at(new THREE.Mesh(new THREE.SphereGeometry(rad * 1.15, 6, 5), mat), xFrom, yPipe, zFrom)));
-      g.add(nm(name, at(new THREE.Mesh(new THREE.SphereGeometry(rad * 1.15, 6, 5), mat), xFrom, yPipe, zTarget)));
+      const elSeg = arcSeg(rad * 1.15);
+      const elGeo = new THREE.SphereGeometry(rad * 1.15, elSeg, Math.max(10, Math.ceil(elSeg / 2)));
+      g.add(nm(name, at(new THREE.Mesh(elGeo, mat), xFrom, yPipe, zFrom)));
+      g.add(nm(name, at(new THREE.Mesh(elGeo, mat), xFrom, yPipe, zTarget)));
       // Penopang dek di tengah segmen belok
       g.add(nm(supportName, at(new THREE.Mesh(new THREE.BoxGeometry(0.14, yPipe - depth, 0.16), M.darkSteel), xFrom, depth + (yPipe - depth) * 0.5, (zFrom + zTarget) * 0.5)));
     }
@@ -1097,16 +1099,17 @@ function buildBowAndForecastle(spec, loft, mats) {
     fcFloorShape.lineTo(fcFloorPts[i].x, +fcFloorPts[i].z);
   }
   fcFloorShape.closePath();
-  const fcTopGeo = new THREE.ExtrudeGeometry(fcFloorShape, {
+  const fcTopRaw = new THREE.ExtrudeGeometry(fcFloorShape, {
     depth: 0.10,
     bevelEnabled: true,
     bevelThickness: 0.02,
     bevelSize: 0.02,
-    bevelSegments: 1,
+    bevelSegments: 3,
+    curveSegments: arcSeg(spec.beam * 0.5),
   });
-  fcTopGeo.translate(0, 0, 0.02);
-  fcTopGeo.rotateX(-Math.PI / 2);
-  const fcTop = new THREE.Mesh(fcTopGeo, mats.deck);
+  fcTopRaw.translate(0, 0, 0.02);
+  fcTopRaw.rotateX(-Math.PI / 2);
+  const fcTop = new THREE.Mesh(smoothCreased(fcTopRaw), mats.deck);
   fcTop.position.y = fcFloorY;
   fcTop.castShadow = true;
   fcTop.receiveShadow = true;
@@ -1143,9 +1146,9 @@ function buildBowAndForecastle(spec, loft, mats) {
     const hole = new THREE.Path();
     hole.absellipse(0, 0, CHOCK_IW, CHOCK_IH, 0, Math.PI * 2, true, 0);
     outer.holes.push(hole);
-    const ringGeo = new THREE.ExtrudeGeometry(outer, { depth: depthCh, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.015, bevelSegments: 1, curveSegments: 10 });
-    ringGeo.translate(0, 0, -depthCh / 2);
-    return nm('forecastleBulwarkChock', new THREE.Mesh(ringGeo, M.darkSteel));
+    const ringRaw = new THREE.ExtrudeGeometry(outer, { depth: depthCh, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.015, bevelSegments: 3, curveSegments: arcSeg(CHOCK_OW) });
+    ringRaw.translate(0, 0, -depthCh / 2);
+    return nm('forecastleBulwarkChock', new THREE.Mesh(smoothCreased(ringRaw), M.darkSteel));
   };
 
   // Helper segmen dinding bulwark: jika hasChock = true, dinding pelat dilubangi oval tembus pandang sungguhan!
@@ -1664,10 +1667,16 @@ function buildMooringGear(spec, holds, mats, bowChockSockets = [], { lifeboatTyp
       bolSide.rotation.y = yaw;
       g.add(bolSide);
 
-      // Fairlead / chock tambat samping tepat di bibir pinggir dek dekat bollard (untuk spring line & tali tunda)
+      // Fairlead / chock tambat samping tepat di dalam bibir pinggir dek dekat bollard (0 tembus batas gunwale)
+      const xCh = sx + 1.45;
+      const uCh = THREE.MathUtils.clamp((xCh + loa / 2) / loa, 0.05, 0.95);
+      const pCh0 = hullPoint(spec, Math.max(0.01, uCh - 0.008), 1.0);
+      const pCh1 = hullPoint(spec, Math.min(0.99, uCh + 0.008), 1.0);
+      const zChEdge = hullPoint(spec, uCh, 1.0).zHalf;
+      const yawCh = -Math.atan2(side * (pCh1.zHalf - pCh0.zHalf), pCh1.x - pCh0.x);
       const chSide = new THREE.Group();
-      chSide.position.set(sx + 1.45, depth, side * (zEdge - 0.42));
-      chSide.rotation.y = yaw;
+      chSide.position.set(xCh, depth, side * (zChEdge - 0.50));
+      chSide.rotation.y = yawCh;
       chSide.add(nm('mooringChock', at(new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.12, 0.36), M.castIron), 0, 0.06, 0)));
       chSide.add(nm('mooringChock', at(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.36, 0.24), M.castIron), -0.34, 0.30, 0)));
       chSide.add(nm('mooringChock', at(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.36, 0.24), M.castIron), +0.34, 0.30, 0)));

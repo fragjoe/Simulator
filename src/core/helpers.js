@@ -18,6 +18,154 @@ export const BEVEL_PRESET = {
   concrete:   { bevel: 0.025, seg: 1 }, // 📐 beton cor (chamfer bekisting)
 };
 
+// Resolusi lengkung otomatis (R-SMOOTH-01), meniru "Subdivision Surface" di Blender:
+// kode aset cukup menentukan bentuk; jumlah segmen lengkung dihitung dari ukuran benda.
+// - maxStepDeg: sudut maksimum per potongan lengkung (10° ≈ 36 segmen per putaran) ❓ dinilai user di viewer
+// - minChord  : potongan yang lebih pendek dari ini (4 cm) tidak terlihat bersudut, jadi benda kecil boleh lebih kasar
+// - creaseDeg : sudut di bawah ini dibayang halus (seperti Auto Smooth Blender); di atasnya tetap tepi tajam
+// Untuk render video berkualitas tinggi, maxStepDeg/minChord bisa diturunkan tanpa mengubah kode aset.
+export const SMOOTH = { maxStepDeg: 10, minChord: 0.04, minSeg: 8, maxSeg: 64, creaseDeg: 35 };
+
+// Bentuk bersegi yang disengaja (mur segi-6, pipa segi-8, dll.): cyl(r, r, h, mat, facets(6)).
+export function facets(n) {
+  return { facets: n };
+}
+
+// Jumlah segmen keliling untuk jari-jari r. Angka yang diminta (req) hanya bisa MENAIKKAN, bukan menurunkan;
+// untuk sengaja bersegi pakai facets(n).
+export function arcSeg(r, req) {
+  if (req && typeof req === 'object' && req.facets) return req.facets;
+  const byAngle = Math.ceil(360 / SMOOTH.maxStepDeg);
+  const byChord = Math.ceil((2 * Math.PI * Math.abs(r)) / SMOOTH.minChord);
+  let n = Math.ceil(Math.min(byAngle, byChord) / 4) * 4;
+  n = Math.min(SMOOTH.maxSeg, Math.max(SMOOTH.minSeg, n));
+  return Math.max(n, typeof req === 'number' ? req : 0);
+}
+
+// Info resolusi lengkung sebuah geometri (dipakai mergeStaticByMaterial & skrip QC faceting).
+// Mengembalikan { stepDeg, chord } terburuk, atau null bila bukan bentuk lengkung yang dikenali.
+export function arcInfo(geo, scale = 1) {
+  const p = geo.parameters || {};
+  let r = 0, seg = 0, span = 2 * Math.PI;
+  if (geo.userData?.arc) ({ r, seg } = geo.userData.arc);
+  else if (geo.userData?.facets) return null;
+  else if (geo.type === 'CylinderGeometry') { r = Math.max(p.radiusTop, p.radiusBottom); seg = p.radialSegments; span = p.thetaLength; }
+  else if (geo.type === 'LatheGeometry') { r = Math.max(...p.points.map((v) => Math.abs(v.x))); seg = p.segments; span = p.phiLength; }
+  else if (geo.type === 'TubeGeometry') { r = p.radius; seg = p.radialSegments; }
+  else if (geo.type === 'TorusGeometry') { r = p.tube; seg = p.radialSegments; }
+  else if (geo.type === 'SphereGeometry') { r = p.radius; seg = p.widthSegments; span = p.phiLength; }
+  else if (geo.type === 'CircleGeometry') { r = p.radius; seg = p.segments; span = p.thetaLength; }
+  else return null;
+  if (!seg || !r) return null;
+  const step = span / seg;
+  return { stepDeg: +((step * 180) / Math.PI).toFixed(1), chord: +(2 * r * scale * Math.sin(step / 2)).toFixed(3) };
+}
+
+// Normal halus dengan batas sudut (setara Auto Smooth Blender): muka yang terhubung rusuk < creaseDeg
+// masuk satu kelompok halus agar dua ujung rusuk pasti berbagi normal identik; tekukan tajam tetap jadi tepi.
+export function smoothCreased(geo, creaseDeg = SMOOTH.creaseDeg) {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  const pos = g.attributes.position;
+  const n = pos.count;
+  const nTris = Math.floor(n / 3);
+  const faceN = new Float32Array(nTris * 3);
+  const faceU = new Float32Array(nTris * 3);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let t = 0; t < nTris; t++) {
+    a.fromBufferAttribute(pos, t * 3); b.fromBufferAttribute(pos, t * 3 + 1); c.fromBufferAttribute(pos, t * 3 + 2);
+    const nn = b.sub(a).cross(c.sub(a)); // panjang = 2 × luas (pembobot luas)
+    faceN[t * 3] = nn.x; faceN[t * 3 + 1] = nn.y; faceN[t * 3 + 2] = nn.z;
+    const len = nn.length();
+    if (len > 1e-12) {
+      faceU[t * 3] = nn.x / len; faceU[t * 3 + 1] = nn.y / len; faceU[t * 3 + 2] = nn.z / len;
+    }
+  }
+  const key = (i) => `${Math.round(pos.getX(i) * 1e4)},${Math.round(pos.getY(i) * 1e4)},${Math.round(pos.getZ(i) * 1e4)}`;
+  const vKey = new Array(n);
+  const groups = new Map();
+  for (let i = 0; i < n; i++) {
+    const k = key(i);
+    vKey[i] = k;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(i);
+  }
+  // Kumpulkan pasangan segitiga yang berbagi rusuk geometris pada setiap titik
+  const edgeMap = new Map();
+  for (let t = 0; t < nTris; t++) {
+    const ks = [vKey[t * 3], vKey[t * 3 + 1], vKey[t * 3 + 2]];
+    for (let e = 0; e < 3; e++) {
+      const ka = ks[e], kb = ks[(e + 1) % 3];
+      if (ka === kb) continue;
+      const ek = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
+      let list = edgeMap.get(ek);
+      if (!list) { list = []; edgeMap.set(ek, list); }
+      list.push(t);
+    }
+  }
+  const cosLim = Math.cos((creaseDeg * Math.PI) / 180);
+  const smoothAdj = Array.from({ length: nTris }, () => []);
+  for (const tris of edgeMap.values()) {
+    for (let u = 0; u < tris.length; u++) {
+      for (let v = u + 1; v < tris.length; v++) {
+        const ta = tris[u], tb = tris[v];
+        const dot = faceU[ta * 3] * faceU[tb * 3] + faceU[ta * 3 + 1] * faceU[tb * 3 + 1] + faceU[ta * 3 + 2] * faceU[tb * 3 + 2];
+        if (dot >= cosLim) {
+          smoothAdj[ta].push(tb);
+          smoothAdj[tb].push(ta);
+        }
+      }
+    }
+  }
+  const out = new Float32Array(n * 3);
+  const sum = new THREE.Vector3();
+  for (const ids of groups.values()) {
+    const m = ids.length;
+    const localTris = ids.map((i) => Math.floor(i / 3));
+    const triSet = new Set(localTris);
+    const parent = Array.from({ length: m }, (_, idx) => idx);
+    const find = (x) => (parent[x] === x ? x : (parent[x] = find(parent[x])));
+    const unite = (x, y) => { const rx = find(x), ry = find(y); if (rx !== ry) parent[ry] = rx; };
+    const idxByTri = new Map();
+    for (let idx = 0; idx < m; idx++) {
+      const ti = localTris[idx];
+      if (!idxByTri.has(ti)) idxByTri.set(ti, []);
+      idxByTri.get(ti).push(idx);
+    }
+    for (let idx = 0; idx < m; idx++) {
+      const ti = localTris[idx];
+      for (const adj of smoothAdj[ti]) {
+        if (!triSet.has(adj)) continue;
+        for (const jdx of idxByTri.get(adj)) unite(idx, jdx);
+      }
+    }
+    const compSum = new Map();
+    for (let idx = 0; idx < m; idx++) {
+      const r = find(idx);
+      let rec = compSum.get(r);
+      if (!rec) { rec = { seen: new Set(), x: 0, y: 0, z: 0 }; compSum.set(r, rec); }
+      const ti = localTris[idx];
+      if (!rec.seen.has(ti)) {
+        rec.seen.add(ti);
+        rec.x += faceN[ti * 3]; rec.y += faceN[ti * 3 + 1]; rec.z += faceN[ti * 3 + 2];
+      }
+    }
+    for (let idx = 0; idx < m; idx++) {
+      const rec = compSum.get(find(idx));
+      sum.set(rec.x, rec.y, rec.z);
+      if (sum.lengthSq() < 1e-20) {
+        const ti = localTris[idx];
+        sum.set(faceU[ti * 3], faceU[ti * 3 + 1], faceU[ti * 3 + 2]);
+      } else {
+        sum.normalize();
+      }
+      const vi = ids[idx];
+      out[vi * 3] = sum.x; out[vi * 3 + 1] = sum.y; out[vi * 3 + 2] = sum.z;
+    }
+  }
+  g.setAttribute('normal', new THREE.BufferAttribute(out, 3));
+  return g;
+}
+
 function finish(mesh) {
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -32,26 +180,30 @@ export function rbox(w, h, d, mat, { bevel = BEVEL, seg = 2 } = {}) {
 }
 
 // Silinder tegak (sumbu Y), alas di tengah.
-export function cyl(rTop, rBot, h, mat, seg = 24) {
-  return finish(new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat));
+// seg: kosongkan (otomatis dari ukuran, R-SMOOTH-01), angka = batas bawah, facets(n) = sengaja bersegi.
+export function cyl(rTop, rBot, h, mat, seg) {
+  const g = new THREE.CylinderGeometry(rTop, rBot, h, arcSeg(Math.max(rTop, rBot), seg));
+  if (seg?.facets) g.userData.facets = true;
+  return finish(new THREE.Mesh(g, mat));
 }
 
 // Lathe: profil 2D [[radius, y], ...] diputar mengelilingi sumbu Y.
 // Tepi diberi sedikit pembulatan otomatis dengan menambah titik di sudut.
-export function lathe(profile, mat, seg = 32) {
+export function lathe(profile, mat, seg) {
   const pts = profile.map(([r, y]) => new THREE.Vector2(r, y));
-  const g = new THREE.LatheGeometry(pts, seg);
+  const g = new THREE.LatheGeometry(pts, arcSeg(Math.max(...profile.map(([r]) => Math.abs(r))), seg));
+  if (seg?.facets) g.userData.facets = true;
   g.computeVertexNormals();
   return finish(new THREE.Mesh(g, mat));
 }
 
 // Pipa yang mengikuti kurva (tali, railing, selang).
-export function tube(curve, radius, mat, tubular = 48, radial = 8) {
-  return finish(new THREE.Mesh(new THREE.TubeGeometry(curve, tubular, radius, radial, false), mat));
+export function tube(curve, radius, mat, tubular = 48, radial) {
+  return finish(new THREE.Mesh(new THREE.TubeGeometry(curve, tubular, radius, arcSeg(radius, radial), false), mat));
 }
 
 // Pipa silinder lurus antara dua titik 3D (untuk pegangan tangga, railing, pipa udara).
-export function pipeBetween(a, b, radius, mat, name, radial = 10) {
+export function pipeBetween(a, b, radius, mat, name, radial) {
   const dir = new THREE.Vector3().subVectors(b, a);
   const len = dir.length();
   const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
@@ -232,8 +384,18 @@ function offsetPolygon(rawPts, dist) {
 
 // Extrude: bentuk 2D (THREE.Shape) ditarik sejauh depth sepanjang +Z (rentang [0, depth]).
 // Bevel dikompensasi ke dalam (inset XY + kurangi innerDepth) agar dimensi akhir tidak membesar.
+// curveSegments & bevelSegments hanya bisa dinaikkan otomatis (R-SMOOTH-01); normal dihaluskan dengan batas sudut
+// (smoothCreased) agar lengkung tidak berpita-pita, sedangkan sudut tajam tetap tajam.
 export function extrude(shape, depth, mat, { bevel = BEVEL, curveSegments = 8, bevelSegments = 2 } = {}) {
   let b = bevel > 0 ? Math.min(bevel, depth / 2 - 1e-4) : 0;
+  const bb = new THREE.Box2().setFromPoints(shape.getPoints(4));
+  const shapeR = Math.max(bb.max.x - bb.min.x, bb.max.y - bb.min.y) / 2;
+  const arcSegShape = arcSeg(shapeR);
+  const hasWideArc = (shape.curves || [])
+    .concat((shape.holes || []).flatMap((h) => h.curves || []))
+    .some((c) => c.isEllipseCurve && Math.abs((c.aEndAngle ?? 0) - (c.aStartAngle ?? 0)) > Math.PI * 1.1);
+  curveSegments = Math.max(curveSegments, hasWideArc ? arcSegShape : Math.ceil(arcSegShape / 4));
+  if (b >= 0.01) bevelSegments = Math.max(bevelSegments, 3);
   let targetShape = shape;
 
   if (b > 0) {
@@ -266,7 +428,9 @@ export function extrude(shape, depth, mat, { bevel = BEVEL, curveSegments = 8, b
     bevelSegments,
   });
   if (b > 0) g.translate(0, 0, b);
-  return finish(new THREE.Mesh(g, mat));
+  const sg = smoothCreased(g);
+  sg.userData.arc = { r: shapeR, seg: curveSegments * 4 };
+  return finish(new THREE.Mesh(sg, mat));
 }
 
 // Posisi singkat: at(mesh, x, y, z) → mesh
@@ -345,6 +509,9 @@ export function mergeStaticByMaterial(group, fallbackName, { recursive = false }
         const mat = child.material;
         if (!mat || mat.transparent || mat.polygonOffset || mat.userData?.noMerge) continue;
         if (mat.map && !mat.userData?.proceduralTile) continue;
+        const ws = new THREE.Vector3();
+        child.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), ws);
+        const arc = arcInfo(child.geometry, Math.max(Math.abs(ws.x), Math.abs(ws.y), Math.abs(ws.z)));
         let g = child.geometry.clone();
         if (g.index) g = g.toNonIndexed();
         const m = child.matrixWorld.clone().premultiply(invRoot);
@@ -369,6 +536,7 @@ export function mergeStaticByMaterial(group, fallbackName, { recursive = false }
               name: p.name,
               subPath: [...relPath, ...p.subPath],
               box: p.box.clone().applyMatrix4(m),
+              arc: p.arc,
             });
           }
         } else {
@@ -380,6 +548,7 @@ export function mergeStaticByMaterial(group, fallbackName, { recursive = false }
             name: partName,
             subPath: [...relPath, partName],
             box: g.boundingBox ? g.boundingBox.clone() : new THREE.Box3(),
+            arc,
           });
         }
         bucket.faceCursor += faceCount;

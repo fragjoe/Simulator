@@ -23,15 +23,16 @@ Urutan kerja: **primer → sekunder → tersier**. Jangan menambah detail tersie
 
 Jalankan pengecekan koordinat, *bounding box*, dan struktur kode sebelum menyerahkan aset ke user:
 
-1. **Ukuran & proporsi (`R-SCALE-01`):** panjang × lebar × tinggi total sesuai `spek/<aset>.md`.
+1. **Ukuran, sub-zona & proporsi (`R-SCALE-01`, `R-PROP-01`):** panjang × lebar × tinggi total dan batas sub-zona utama sesuai `spek/<aset>.md`; mesh efek `visible = false` terparkir rapi di dalam bodi (`scale ≤ 0,01`).
 2. **Tidak melayang & uji keterhubungan ujung (`R-MATE-01`, `R-MATE-02`):** setiap bagian menempel pada penopangnya, serta ujung konsol/tangga/bordes/pagar lolos *endpoint support check* (jarak ≤ 8 cm ke struktur/tiang).
-3. **Tidak tembus, *pairwise* & segitiga aktual (`R-KIN-01`, `R-COLL-01`, `R-COLL-02`):** uji pose joint pada `min`, `tengah`, dan `maks`, uji tabrakan berpasangan (*pairwise*) antar-komponen berdekatan, dan pakai irisan segitiga aktual (bukan AABB kasar) untuk ruang bebas pada mesh gabungan.
-4. **Bentuk asli, bevel, artikulasi & material (`R-BEVEL-01`, `R-FORM-01`, `R-ART-01`, `R-MAT-01`):** gunakan `BEVEL_PRESET` per material; rangka baja memakai `ibeam`/`gussetPlate`, pagar pakai `pipeBetween`, roda/bagian lengkung pakai `lathe`/`extrude` (bukan `rbox` polos); bukaan berlapis; marka tetap datar; permukaan memakai material bertekstur prosedural (`materials.js`) dengan UV seragam.
+3. **Tidak tembus, *pairwise*, pose ekstrem & jalur kabel (`R-KIN-01`, `R-KIN-02`, `R-COLL-01`, `R-COLL-02`, `R-COLL-03`):** uji pose joint pada `min`, `tengah`, `maks`, pose lipat/parkir (*stowed*), sudut kemudi ekstrem, pemandu geser/dongkrak 2 fase, jalur kabel/puli bebas tembus, tabrakan berpasangan (*pairwise*), dan pakai irisan segitiga aktual (bukan AABB kasar) untuk ruang bebas pada mesh gabungan.
+4. **Bentuk asli, lofting, kurva, normal, bevel, artikulasi & material (`R-BEVEL-01`, `R-FORM-01`, `R-FORM-02`, `R-SURF-01`, `R-MESH-01`, `R-ART-01`, `R-MAT-01`, `R-LOOK-01`):** gunakan `BEVEL_PRESET` per material; rangka baja memakai `ibeam`/`gussetPlate`, pagar pakai `pipeBetween`, roda/bagian lengkung pakai `lathe`/`extrude`, bodi meruncing pakai *lofting* terindeks dengan sudut selaras induknya; garis/trim/marka ikut kurva induk dan aman dari bevel; *normal* menghadap keluar dan lubang penting dilubangi fisik; bukaan berlapis; permukaan memakai material bertekstur prosedural (`materials.js`) dengan UV seragam dan pemisahan kontras terang-gelap/`roughness`.
 5. **Deterministik & performa (`R-DET-01`, `R-PERF-01`):** tanpa `Math.random()` / `Date.now()`; bagian statis digabung (`mergeStaticByMaterial` di `src/core/helpers.js`); jumlah segitiga dan mesh masuk anggaran.
 6. **Label asal (`R-SRC-01`):** semua asumsi `❓` tertulis jelas di spek dan komentar kode.
-7. **Kelengkapan fitur wajib (`R-DETAIL-01`):** setiap butir "fitur wajib" di kartu `REF-0xx` punya bagian bernama (`mesh.name`) di aset; laporkan yang belum ada beserta tingkatnya (primer/sekunder/tersier).
+7. **Kelengkapan detail & urutan komponen (`R-DETAIL-01`, `R-ORDER-01`):** setiap butir "fitur wajib" di kartu `REF-0xx` punya bagian bernama (`mesh.name`) di aset, tersusun mengikuti urutan kategori di spek; laporkan yang belum ada beserta tingkatnya (primer/sekunder/tersier).
 8. **Pemisahan part (`R-PART-01`):** bagian yang punya joint atau yang di dunia nyata terpisah tidak ikut tergabung (`mergeStaticByMaterial`) dengan bodi statis.
-9. **Air tidak tembus (`R-WATER-01`):** untuk aset terapung/berair, tidak ada permukaan air yang terlihat di dalam lambung/palka/ruang tertutup pada sarat (draft) minimum dan maksimum.
+9. **Air tidak tembus & muatan curah (`R-WATER-01`, `R-BULK-01`):** untuk aset terapung/berair, tidak ada permukaan air yang terlihat di dalam lambung/palka/ruang tertutup pada sarat (draft) minimum dan maksimum; untuk wadah curah kering, volume biji mengikuti kontur rongga dan lereng `27°` tanpa celah atau tembus dinding.
+10. **Lengkung halus (`R-SMOOTH-01`):** jalankan `node tools/qc/cek-faceting.mjs <kode>`; laporkan bagian "lengkung kasar" (sudut per potongan terlalu besar) dan "pita bayangan" (normal datar pada lengkung).
 
 ---
 
@@ -41,10 +42,10 @@ User membandingkan hasil 3D di viewer dengan kartu referensi `REF-0xx`, lalu men
 
 | Kategori | Yang diperhatikan |
 |---|---|
-| **1. Sudut & komposisi** | Arah depan aset benar, tampak wajar dari sudut ¾ dan samping. |
-| **2. Siluet & proporsi** | Bentuk garis luar dan perbandingan antar-massa utama mirip referensi. |
-| **3. Detail permukaan & bentuk** | Profil baja (H/I-beam, pipa, *gusset*), lengkung asli, panel, rusuk, bukaan berlapis, dan bevel per material terlihat realistis bersih (bukan balok kaku). |
-| **4. Material & warna** | Kontras warna industri natural; tekstur permukaan halus (pelat, baja, kisi *grating*, karet) terbaca alami tanpa kesan plastik polos. |
+| **1. Sudut & komposisi (`R-LOOK-01`)** | Arah depan aset benar, cocok disandingkan dengan sudut kamera foto referensi (depan, samping, atas, serong ¾). |
+| **2. Siluet & proporsi (`R-PROP-01`)** | Bentuk garis luar dan rasio antar-bagian dalam/sub-zona mirip referensi. |
+| **3. Detail permukaan & bentuk (`R-FORM-01`, `R-FORM-02`, `R-SURF-01`, `R-MESH-01`)** | Profil baja, lengkung asli, bodi meruncing/sudut miring selaras, garis aman dari bevel, lubang tembus nyata, bukaan berlapis, dan bevel per material terlihat realistis bersih. |
+| **4. Material, warna & kontras (`R-MAT-01`, `R-LOOK-01`)** | Kontras terang-gelap & kilap (*roughness*) memisahkan karet, rongga gelap, cat, kaca, dan logam; tekstur permukaan halus terbaca alami tanpa kesan plastik polos. |
 | **5. Penopang (*tectonics*)** | Kaki, *bracket*, pelat dasar, dan baut sambungan terlihat masuk akal. |
 | **6. Gerak (*joint*)** | Saat slider / `demo(t)` dijalankan, gerak terasa natural dan tidak menabrak bodi. |
 | **7. Kelengkapan detail** | Primer, sekunder, dan tersier sesuai status *hero*/latar; ciri khas (mis. baut/klem palka) ada. Bila terasa "gak nyata", cocokkan dengan `penanda-nyata.md`. |

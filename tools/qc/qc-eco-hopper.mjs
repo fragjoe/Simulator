@@ -358,7 +358,7 @@ async function main() {
           },
           info: asset.info,
           stats: st,
-          budgetOk: st.tris <= 50000 && st.meshes <= 100,
+          budgetOk: st.tris <= 80000 && st.meshes <= 100,
           sockets: Object.fromEntries(Object.entries(asset.sockets).map(([k, s]) => [k, s.userData.socketType])),
           windingIssues,
           laneHits,

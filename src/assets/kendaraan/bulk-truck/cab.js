@@ -22,6 +22,7 @@ import {
   pivot,
   decal,
   canvasTexture,
+  arcSeg,
   mergeStaticByMaterial,
 } from '../../../core/helpers.js';
 
@@ -721,7 +722,8 @@ export function buildCabAndChassis(parent, cfg, mats) {
   }
   for (const rx of rearAxles) {
     staticG.add(nm('rearAxleHousing', at(rbox(0.18, 0.18, 1.48, M.darkSteel, BEVEL_PRESET.plate), rx, WHEEL_R, 0)));
-    staticG.add(nm('rearDifferential', at(new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), M.castIron), rx, WHEEL_R, 0)));
+    const diffSeg = arcSeg(0.24);
+    staticG.add(nm('rearDifferential', at(new THREE.Mesh(new THREE.SphereGeometry(0.24, diffSeg, Math.max(12, Math.ceil(diffSeg / 2))), M.castIron), rx, WHEEL_R, 0)));
   }
   // Poros kopel / driveshaft dari transmisi bawah kabin ke gardan belakang 1 -> gardan belakang 2!
   staticG.add(pipeBetween(new THREE.Vector3(cabX0 + 0.40, 0.66, 0), new THREE.Vector3(rearAxles[0], WHEEL_R, 0), 0.055, M.darkSteel, 'driveShaftMain', 8));

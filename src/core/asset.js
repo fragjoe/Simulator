@@ -1,6 +1,6 @@
 // Kerangka aset "rig-ready".
 // Setiap aset punya:
-//   root     → THREE.Group utama (alas di y=0, depan menghadap +Z)
+//   root     → THREE.Group utama (alas di y=0, depan mengikuti konvensi aset: +X atau +Z sesuai profil/spek)
 //   joints   → bagian yang bisa digerakkan, dengan batas min/max
 //   sockets  → titik sambung untuk aset lain (spreader, tali, chassis, dll.)
 //   demo(t)  → gerak looping untuk preview, t = 0..1 satu siklus

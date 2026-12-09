@@ -6,7 +6,7 @@
 // - 2 opsi ujung angkat: Blok Kait (Hook) & Capit Curah Clamshell Grab (kinematika slider-crank nyata: kepala atas + balok engsel bawah naik-turun + 2 tali holding + 2 tali closing + clearance guard anti-benturan palka!)
 import * as THREE from 'three';
 import { M } from '../../../core/materials.js';
-import { rbox, cyl, lathe, extrude, pipeBetween, BEVEL_PRESET, at, nm, mergeStaticByMaterial } from '../../../core/helpers.js';
+import { rbox, cyl, lathe, extrude, pipeBetween, BEVEL_PRESET, at, nm, arcSeg, mergeStaticByMaterial } from '../../../core/helpers.js';
 
 // Geometri roda puli kabel beralur V + palang spoke (radius unit = 1, sumbu Z) agar putaran roda terlihat jelas.
 function buildUnitGroovedSheaveGeo() {
@@ -279,7 +279,7 @@ export function buildDeckCranes(
     grabCargoIM.castShadow = true;
     grabCargoIM.frustumCulled = false;
 
-    const pourGeo = new THREE.CylinderGeometry(0.24, 0.56, 1.0, 6, 1, true);
+    const pourGeo = new THREE.CylinderGeometry(0.24, 0.56, 1.0, arcSeg(0.56), 1, true);
     grabPourIM = new THREE.InstancedMesh(pourGeo, mats.grain || M.safetyYel, craneXs.length);
     grabPourIM.name = 'craneGrabPour';
     grabPourIM.frustumCulled = false;

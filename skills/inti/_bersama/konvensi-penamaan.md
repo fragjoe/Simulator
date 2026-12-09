@@ -3,7 +3,7 @@
 ## 1. Bahasa di Kode vs Tampilan
 
 - **ID kode (nama mesh, parameter, joint, socket, nama fungsi):** wajib **bahasa Inggris** (`camelCase`, misalnya `rightDoor`, `lockRod`, `hingePivot`).
-  - *Catatan kondisi saat ini:* 5 aset awal (`container`, `bollard`, `fender`, `quay`, `breakwater`) masih memakai ID bahasa Indonesia dan akan dirapikan ke bahasa Inggris pada Langkah 4.
+  - *Status saat ini:* seluruh aset (termasuk 5 aset awal `container`, `bollard`, `fender`, `quay`, `breakwater` sejak Langkah 4) sudah memakai ID bahasa Inggris.
 - **Label tampilan (UI viewer & rilis):** **bahasa Indonesia sederhana**. Untuk versi rilis nanti, gunakan nama umum *part* yang dipakai di lapangan.
 - **Aturan simpan dari preview:** label tampilan dan nilai parameter boleh disimpan dari antarmuka preview; **ID kode tidak boleh diubah dari preview**.
 
@@ -35,5 +35,5 @@ Setiap aset yang didaftarkan di `REGISTRY` (`src/viewer/viewer.js`) memiliki kod
 - **Format kode QC dari user:**
   - Singkat: `<KodeAset>:<namaBagian>` atau `<KodeAset>:<grup> › <namaBagian>`
   - Dengan tingkat keparahan (T5): `<KodeAset>:<namaBagian> [Tingkat] <catatan singkat>`
-  - Contoh: `P:jalanPuncak [Minor] celah terlihat saat zoom` atau `C:pintuKanan › batangPengunci`
+  - Contoh: `P:crestRoad [Minor] celah terlihat saat zoom` atau `C:rightDoor › lockRod`
 - **Aturan eksekusi:** jika user mengirim kode QC, kerjakan **hanya bagian yang disebut** pada kode tersebut.

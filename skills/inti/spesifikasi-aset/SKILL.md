@@ -14,8 +14,8 @@
 1. Periksa posisi aset di `pengetahuan/model-domain.md` (zona, konvensi arah `+X/-X/+Y/+Z/-Z`, dan *socket* bertipe agar tidak ada *socket* yatim).
 2. Isi `spek/<aset>.md` mengikuti `spek/TEMPLAT-SPEK.md`:
    - Identitas, kode 1 huruf, model acuan `📐`, dan rujukan `REF-0xx`.
-   - Dimensi utama (*single source of truth*, `R-SCALE-01`) dan dimensi turunan.
-   - Daftar bagian, bentuk struktural asli (`R-FORM-01`: `ibeam`, `pipeBetween`, `lathe`, `extrude`, `gussetPlate`), kelas bevel (`BEVEL_PRESET`, `R-BEVEL-01`), material bertekstur (`R-MAT-01`), penopang fisiknya (*tectonics*, `R-MATE-01`), serta daftar cek pasangan berdekatan untuk audit *pairwise* (`R-COLL-02`).
+   - Dimensi utama (*single source of truth*, `R-SCALE-01`), dimensi turunan, **rasio & batas sub-zona** (`R-PROP-01`), serta sudut kemiringan khas (`R-FORM-02`).
+   - Daftar bagian disusun berurut sesuai kategori (`R-ORDER-01` di `spek/TEMPLAT-SPEK.md` §4), mencantumkan bentuk struktural asli (`R-FORM-01`, `R-FORM-02` *lofting* terindeks), keselarasan kurva & jarak aman bevel (`R-SURF-01`, `BEVEL_PRESET`, `R-BEVEL-01`), lubang fisik & ketebalan dinding (`R-MESH-01`), material bertekstur & kontras (`R-MAT-01`, `R-LOOK-01`), penopang fisiknya (*tectonics*, `R-MATE-01`), serta daftar cek pasangan berdekatan untuk audit *pairwise* (`R-COLL-02`).
    - Parameter selektif (`R-PARAM-01`) & Preset referensi nyata.
    - *Kinematic first* (`R-KIN-01`): daftar *joint* (sumbu, pivot, min/maks, kecepatan nyata, gerak `demo(t)`).
    - Daftar *socket* bertipe & pasangannya.

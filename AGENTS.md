@@ -8,14 +8,19 @@ Balas user dalam **bahasa Indonesia sederhana**. User awam 3D dan **tidak mengub
 
 ## 1. Aturan kerja (wajib)
 - **Jangan bertindak tanpa instruksi.** Jangan langsung mengerjakan revisi atau langkah berikutnya. Usulkan dulu, lalu tunggu "ya / lanjut / kerjakan" dari user.
-- **Kerjakan hanya yang diminta.** Kode QC seperti `P:jalanPuncak` berarti hanya bagian itu.
+- **Kerjakan hanya yang diminta.** Kode QC seperti `P:crestRoad` atau `C:rightDoor › lockRod` berarti hanya bagian itu.
 - **Verifikasi lewat teks**, bukan screenshot: hitung, raycast, dan cek lewat JS di tab browser terpisah atau Node. Ambil screenshot hanya jika user meminta. Jangan mengganggu tab viewer milik user.
 - **Tandai sumber** setiap bentuk, ukuran, atau fakta: 📷 gambar referensi, 📐 standar/datasheet, 👤 pengalaman user, ❓ asumsi. Asumsi juga ditandai di komentar kode (`// ❓ asumsi: …`).
 - **Pertanyaan berulang:** jika user bertanya hal yang mekanismenya sudah pernah dibahas, sebutkan dulu bagian HISTORI-nya dan benang merahnya.
 - **Jujur soal hasil:** laporkan yang gagal atau belum dicek. Jangan menulis "sudah jalan" tanpa bukti.
 - **Hemat token:** perubahan kecil langsung di file yang tepat, jangan membaca ulang file besar tanpa alasan.
 - **Keamanan:** jangan pakai atau menyarankan `--dangerously-skip-permissions` atau mode lewati-izin sejenis.
-- **Catatan:** setelah satu langkah selesai, perbarui `KONTEKS.md` (status) dan tambahkan bagian baru di `catatan/HISTORI.md` bila ada pelajaran baru. Diskusi gaya low-poly tidak dicatat.
+- **Catatan & perawatan otomatis:** setelah satu langkah/aset selesai, jalankan `node tools/qc/cek-dokumen.mjs`, lalu:
+  - Perbarui `KONTEKS.md` secara **ringkas** (aset selesai maks 2–3 baris status + rujukan `§N`; pangkas rincian revisi yang sudah ada di `HISTORI.md`).
+  - Tambahkan bagian baru `§N` di `catatan/HISTORI.md` bila ada pelajaran baru (bila `> 2.200` baris, tawarkan arsip bab lama). Diskusi gaya low-poly tidak dicatat.
+  - Simpan kartu referensi baru ke `referensi/kartu/<aset>.md` dan baris indeksnya ke `referensi/katalog.md`.
+  - Sinkronkan rujukan aturan `R-*` bila ada aturan baru dan bersihkan catatan usang.
+  - Laporkan bila ada temuan `Baru` di `catatan/temuan.md` atau peluang ekstrak komponen ke `src/komponen/` (tunggu "ya" user sebelum mengubah aturan/anggaran atau memecah file besar).
 
 ## 2. Menjalankan
 ```bash
@@ -26,16 +31,16 @@ Buka `http://localhost:5173`. Server tanpa cache dan **live reload**: halaman me
 ## 3. Konvensi kode
 - Three.js prosedural murni: **tanpa file .glb atau tekstur dari luar**.
 - Skala **1 unit = 1 meter**. Bevel minimum `BEVEL = 0.01` (1 cm), hanya di tepi yang terlihat.
-- Helper ada di `src/core/helpers.js` (`rbox`, `lathe`, `tube`, `extrude`, …). Peringatan: `extrude` saat ini membesarkan bentuk 2 cm, jadi perbaiki dulu sebelum dipakai.
+- Helper ada di `src/core/helpers.js` (`rbox`, `lathe`, `tube`, `pipeBetween`, `ibeam`, `gussetPlate`, `extrude`, `mergeStaticByMaterial`, …).
 - Material bersama ada di `src/core/materials.js`.
 - Setiap aset adalah turunan class `Asset` (`src/core/asset.js`), yang menyediakan:
   - `params` (ukuran/varian) dan `addJoint(name, {obj, type:'rot'|'pos'|'fn', axis, min, max, value, unit, apply, pivots})`;
   - `sockets` (titik sambung bernama) dan `demo(t)` (gerak looping, t = 0..1);
   - opsional: `onUpdate`, `focus`, `hideGround`.
-- Aset didaftarkan di `REGISTRY` dalam `src/viewer/viewer.js`. Kode aset satu huruf: C container, B bollard, F fender, D dermaga, P pemecah ombak.
+- Aset didaftarkan di `REGISTRY` dalam `src/viewer/viewer.js`. Daftar lengkap kode aset satu huruf ada di `skills/inti/_bersama/konvensi-penamaan.md`.
 - Nama bagian (`mesh.name`) menjadi kode QC, jadi beri nama yang bermakna.
 - Pakai seed (mulberry32) untuk variasi acak. Jangan pakai `Math.random()` atau `Date.now()` di geometri/animasi, agar render tetap deterministik.
-- Rencana: ID kode bahasa Inggris + label tampilan bahasa Indonesia (belum diterapkan; lihat KONTEKS §7).
+- Seluruh ID di kode wajib bahasa Inggris (`camelCase`) dan label tampilan bahasa Indonesia (`skills/inti/_bersama/konvensi-penamaan.md`).
 
 ## 4. Yang tidak boleh di-commit
 Lihat `.gitignore`: `out/` (hasil render), cache, file sistem, dan setelan lokal agen.

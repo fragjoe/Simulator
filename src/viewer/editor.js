@@ -38,6 +38,10 @@ const ed = {
   redo: [],
   orig: new Map(), // obj -> { snap, rootMat }
   anchors: new Map(), // obj -> { x|y|z: 'min' | 'max' } sisi yang ditahan saat tarik sisi terakhir
+  checks: new Map(), // obj -> { sig, floating, hits: Mesh[] } hasil cek melayang/tembus
+  baseline: new Map(), // obj -> { floating, hits: Set<Mesh> } keadaan asli (sebelum diedit)
+  warnBoxes: [], // kotak merah bagian yang bermasalah
+  checkTimer: null,
   keys: new Map(), // obj -> { key, path: string[], idx, total }
   byKey: new Map(), // key -> obj
   viewHidden: new Map(), // obj -> visible sebelumnya (sembunyi sementara, tidak masuk prompt)
@@ -257,6 +261,7 @@ function afterChange() {
   refreshSelectionUi();
   renderChanges();
   markTree();
+  scheduleChecks();
 }
 
 // ---------- Seleksi ----------
@@ -552,6 +557,207 @@ function applyAxisLock() {
   ed.tc.showZ = !l || l === 'z';
 }
 
+// ---------- Pengaman: melayang & tembus ----------
+// Dicek hanya untuk bagian yang diedit, dibandingkan dengan keadaan aslinya (yang sudah menempel/menembus
+// sejak awal tidak dilaporkan). "Melayang" = kotak batas bagian tidak menyentuh bagian lain sama sekali
+// (pasti). "Tembus" = ada sisi segitiga yang memotong permukaan bagian lain (uji sinar per sisi, disampel).
+const TOUCH_TOL = 0.005; // 5 mm
+const EDGE_CAP = 500; // sisi per arah uji (sampel)
+const NEIGHBOR_CAP = 14;
+const SKIP_NAMES = new Set(['seaWater', 'seaBed', 'waterContext']);
+let meshCache = null; // { root, list: Mesh[] }
+
+function checkableMesh(m) {
+  return m.isMesh && m.geometry?.attributes?.position && isEditable(m) && !SKIP_NAMES.has(m.name) && !m.material?.transparent;
+}
+function allMeshes() {
+  const root = rootObj();
+  if (meshCache?.root !== root) {
+    const list = [];
+    root?.traverse((m) => { if (checkableMesh(m)) list.push(m); });
+    meshCache = { root, list };
+  }
+  return meshCache.list;
+}
+const worldBox = (m) => new THREE.Box3().setFromObject(m);
+
+// Sisi segitiga mesh dalam koordinat dunia (disampel rata hingga cap), opsional hanya yang menyentuh kotak filter.
+function edgesOf(mesh, filterBox, cap) {
+  if (mesh.isInstancedMesh) return [];
+  const pos = mesh.geometry.attributes.position;
+  const idx = mesh.geometry.index;
+  const triCount = (idx ? idx.count : pos.count) / 3;
+  const mw = mesh.matrixWorld;
+  const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
+  const seg = new THREE.Box3();
+  const cand = [];
+  const get = (i, v) => v.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(mw);
+  for (let t = 0; t < triCount; t++) {
+    get(t * 3, va); get(t * 3 + 1, vb); get(t * 3 + 2, vc);
+    for (const [p, q] of [[va, vb], [vb, vc], [vc, va]]) {
+      if (filterBox) {
+        seg.makeEmpty().expandByPoint(p).expandByPoint(q);
+        if (!seg.intersectsBox(filterBox)) continue;
+      }
+      cand.push([p.clone(), q.clone()]);
+    }
+  }
+  if (cand.length <= cap) return cand;
+  const out = [];
+  const step = cand.length / cap;
+  for (let i = 0; i < cap; i++) out.push(cand[Math.floor(i * step)]);
+  return out;
+}
+
+const rc = new THREE.Raycaster();
+function edgesCut(edges, target) {
+  const dir = new THREE.Vector3();
+  for (const [p, q] of edges) {
+    dir.subVectors(q, p);
+    const len = dir.length();
+    if (len < 1e-4) continue;
+    dir.divideScalar(len);
+    rc.set(p, dir);
+    rc.near = 0;
+    rc.far = len;
+    const hit = rc.intersectObject(target, false)[0];
+    // Titik potong minimal 5 mm dari kedua ujung sisi: sentuhan/tembus < 5 mm diabaikan (toleransi).
+    if (hit && hit.distance > TOUCH_TOL && hit.distance < len - TOUCH_TOL) return true;
+  }
+  return false;
+}
+
+// Titik di dalam mesh tertutup: jumlah perpotongan sinar ganjil (dihitung per jarak unik).
+function pointInside(pt, mesh) {
+  rc.set(pt, new THREE.Vector3(0.5774, 0.5774, 0.5774));
+  rc.near = 0;
+  rc.far = Infinity;
+  const ds = [];
+  for (const h of rc.intersectObject(mesh, false)) if (!ds.some((d) => Math.abs(d - h.distance) < 1e-4)) ds.push(h.distance);
+  return ds.length % 2 === 1;
+}
+
+// Uji dua arah: sisi bagian A memotong B, atau sisi B (di sekitar A) memotong A.
+function meshesCut(aList, b) {
+  const bBox = worldBox(b);
+  const sides = new Map();
+  const dbl = (m) => {
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
+    for (const mt of mats) if (mt && !sides.has(mt)) { sides.set(mt, mt.side); mt.side = THREE.DoubleSide; }
+  };
+  try {
+    for (const a of aList) {
+      const aBox = worldBox(a);
+      if (!aBox.intersectsBox(bBox)) continue;
+      dbl(a); dbl(b);
+      const zone = aBox.clone().intersect(bBox).expandByScalar(TOUCH_TOL);
+      if (edgesCut(edgesOf(a, zone, EDGE_CAP), b)) return true;
+      if (edgesCut(edgesOf(b, zone, EDGE_CAP), a)) return true;
+      // Tertanam utuh di dalam B (tidak ada sisi yang memotong): uji paritas sinar dari pusat A.
+      if (bBox.containsBox(aBox) && pointInside(aBox.getCenter(new THREE.Vector3()), b)) return true;
+    }
+    return false;
+  } finally {
+    for (const [mt, side] of sides) mt.side = side;
+  }
+}
+
+function analyze(o) {
+  o.updateMatrixWorld(true);
+  const own = [];
+  o.traverse((m) => { if (checkableMesh(m)) own.push(m); });
+  if (!own.length) return { floating: false, hits: new Set(), depth: new Map() };
+  const ownSet = new Set(own);
+  const ownBoxes = own.map((m) => worldBox(m).expandByScalar(TOUCH_TOL));
+  const ownBox = ownBoxes.reduce((acc, b) => acc.union(b), new THREE.Box3());
+  const center = ownBox.getCenter(new THREE.Vector3());
+  const touching = [];
+  const depth = new Map(); // kedalaman tumpang tindih kotak batas (sumbu terkecil), dipakai menyaring perubahan kecil
+  const tight = ownBoxes.map((b) => b.clone().expandByScalar(-TOUCH_TOL));
+  for (const m of allMeshes()) {
+    if (ownSet.has(m)) continue;
+    const b = worldBox(m);
+    if (!b.intersectsBox(ownBox)) continue;
+    if (!ownBoxes.some((ob) => ob.intersectsBox(b))) continue;
+    touching.push({ m, d: b.distanceToPoint(center) });
+    let dmax = 0;
+    for (const tb of tight) {
+      if (!tb.intersectsBox(b)) continue;
+      const sz = tb.clone().intersect(b).getSize(new THREE.Vector3());
+      dmax = Math.max(dmax, Math.min(sz.x, sz.y, sz.z));
+    }
+    depth.set(m, dmax);
+  }
+  touching.sort((x, y) => x.d - y.d);
+  const hits = new Set();
+  for (const { m } of touching.slice(0, NEIGHBOR_CAP)) if (meshesCut(own, m)) hits.add(m);
+  return { floating: touching.length === 0, hits, depth };
+}
+
+// Keadaan asli dihitung sekali per bagian: pasang sementara transform aslinya, uji, lalu kembalikan.
+function baselineOf(o) {
+  let b = ed.baseline.get(o);
+  if (b) return b;
+  const r = ed.orig.get(o);
+  const cur = snapOf(o);
+  applySnap(o, r.snap);
+  b = analyze(o);
+  applySnap(o, cur);
+  ed.baseline.set(o, b);
+  return b;
+}
+
+const sigOf = (o) => { const s = snapOf(o); return [...s.p.toArray(), ...s.q.toArray(), ...s.s.toArray()].map((n) => n.toFixed(5)).join(','); };
+
+// Hasil untuk satu bagian yang diedit: { floating: bool, hits: Mesh[] } (hanya yang BARU dibanding aslinya).
+function issuesOf(o) {
+  if (!isChanged(o)) return null;
+  const sig = sigOf(o);
+  const c = ed.checks.get(o);
+  if (c?.sig === sig) return c;
+  const base = baselineOf(o);
+  const now = analyze(o);
+  // Tembus BARU: memotong sekarang, tidak terdeteksi di keadaan asli, dan tumpang tindihnya bertambah > 5 mm
+  // (menyaring bagian yang sejak awal tertanam, mis. kepala baut di pelat, yang hanya bergeser sedikit).
+  const grew = (m) => (now.depth.get(m) ?? 0) > (base.depth.get(m) ?? 0) + TOUCH_TOL;
+  const res = { sig, floating: now.floating && !base.floating, hits: [...now.hits].filter((m) => !base.hits.has(m) && grew(m)) };
+  ed.checks.set(o, res);
+  return res;
+}
+const hasIssue = (r) => Boolean(r && (r.floating || r.hits.length));
+function issueText(r) {
+  const out = [];
+  if (r.floating) out.push('melayang (tidak menyentuh bagian lain)');
+  if (r.hits.length) out.push(`tembus ke ${r.hits.slice(0, 4).map((m) => nameOf(m)).join(', ')}${r.hits.length > 4 ? ` +${r.hits.length - 4}` : ''}`);
+  return out.join('; ');
+}
+
+function scheduleChecks() {
+  clearTimeout(ed.checkTimer);
+  ed.checkTimer = setTimeout(runChecks, 120);
+}
+function runChecks() {
+  if (!ed.on) return;
+  for (const b of ed.warnBoxes) {
+    ctx.scene.remove(b);
+    b.geometry.dispose();
+    b.material.dispose();
+  }
+  ed.warnBoxes = [];
+  for (const o of changedList()) {
+    const r = issuesOf(o);
+    if (!hasIssue(r)) continue;
+    const box = new THREE.BoxHelper(o, 0xe5484d);
+    box.material.depthTest = false;
+    box.renderOrder = 19;
+    box.userData.target = o;
+    ctx.scene.add(box);
+    ed.warnBoxes.push(box);
+  }
+  renderChanges();
+  refreshSelectionUi();
+}
+
 // ---------- Prompt ----------
 function describeChange(o) {
   const r = ed.orig.get(o);
@@ -619,6 +825,11 @@ export function buildPrompt() {
   list.forEach((o, i) => {
     out.push(`${i + 1}. \`${codeOf(o)}\` (${nameOf(o)}):`);
     for (const l of describeChange(o)) out.push(`   - ${l}`);
+    const iss = issuesOf(o);
+    if (hasIssue(iss)) {
+      if (iss.floating) out.push('   - ⚠ setelah diubah bagian ini MELAYANG (tidak menyentuh bagian lain): tambahkan/sesuaikan penopangnya.');
+      if (iss.hits.length) out.push(`   - ⚠ setelah diubah bagian ini TEMBUS ke ${iss.hits.map((m) => `\`${codeOf(m)}\``).join(', ')}: sesuaikan salah satunya agar menempel tanpa tembus.`);
+    }
   });
   out.push('');
   out.push('Catatan: "lokal" = sumbu bagian itu sendiri; "aset" = sumbu aset (+Y atas). Bila bagian lain harus ikut menyesuaikan agar tidak melayang/tembus, sesuaikan juga dan sebutkan.');
@@ -810,6 +1021,10 @@ function buildPanel() {
   ui.pullInfo = document.createElement('div');
   ui.pullInfo.className = 'ed-hint';
   p.body.appendChild(ui.pullInfo);
+  ui.selWarn = document.createElement('div');
+  ui.selWarn.className = 'ed-warn';
+  ui.selWarn.style.display = 'none';
+  p.body.appendChild(ui.selWarn);
 
   // Pohon bagian
   const tr = sec('Pohon bagian', 'list-tree', 'ed-tree-sec');
@@ -895,6 +1110,10 @@ function refreshSelectionUi(fromDrag = false) {
     if (ui.fields.size[a] !== active) ui.fields.size[a].value = fmt(size[a]);
   }
   ui.revertSel.disabled = !isChanged(o);
+  const iss = ed.checks.get(o);
+  const warnOn = !fromDrag && iss?.sig === sigOf(o) && hasIssue(iss);
+  ui.selWarn.innerHTML = warnOn ? `${ic('alert-triangle')}${esc(issueText(iss))}` : '';
+  ui.selWarn.style.display = warnOn ? '' : 'none';
   if (ed.drag && fromDrag) {
     ui.pullInfo.textContent = `Tarik sisi ${ed.drag.sign > 0 ? '+' : '−'}${ed.drag.axis.toUpperCase()}: ${fmtSigned(ed.drag.delta ?? 0)} m`;
   } else {
@@ -916,7 +1135,9 @@ function renderChanges() {
     const row = document.createElement('div');
     row.className = 'ed-change';
     const lines = describeChange(o).slice(0, -1);
-    row.innerHTML = `<div class="ed-ch-main"><b>${esc(nameOf(o))}</b><span class="ed-dim">${esc(lines.join(' · ') || 'perubahan sangat kecil')}</span></div>`;
+    const iss = ed.checks.get(o);
+    const warn = iss?.sig === sigOf(o) && hasIssue(iss) ? `<span class="ed-warn">${ic('alert-triangle')}${esc(issueText(iss))}</span>` : '';
+    row.innerHTML = `<div class="ed-ch-main"><b>${esc(nameOf(o))}</b><span class="ed-dim">${esc(lines.join(' · ') || 'perubahan sangat kecil')}</span>${warn}</div>`;
     row.querySelector('.ed-ch-main').onclick = () => select(o);
     tipOn(row.querySelector('.ed-ch-main'), esc(codeOf(o)));
     btn(row, ic('x'), 'buang perubahan ini', () => revert([o]));
@@ -1041,6 +1262,19 @@ function markTree() {
 }
 
 // ---------- Masuk / keluar mode ----------
+function resetChecks() {
+  clearTimeout(ed.checkTimer);
+  for (const b of ed.warnBoxes) {
+    ctx.scene.remove(b);
+    b.geometry.dispose();
+    b.material.dispose();
+  }
+  ed.warnBoxes = [];
+  ed.checks.clear();
+  ed.baseline.clear();
+  meshCache = null;
+}
+
 export function isEditing() {
   return ed.on;
 }
@@ -1070,6 +1304,7 @@ export function exitEdit({ rebuild = true } = {}) {
   mergeSettings.enabled = true;
   ed.orig.clear();
   ed.anchors.clear();
+  resetChecks();
   ed.undo.length = 0;
   ed.redo.length = 0;
   ed.viewHidden.clear();
@@ -1083,6 +1318,7 @@ export function editorOnBuild() {
   if (!ed.on) return;
   ed.orig.clear();
   ed.anchors.clear();
+  resetChecks();
   ed.undo.length = 0;
   ed.redo.length = 0;
   ed.viewHidden.clear();
@@ -1106,6 +1342,7 @@ export function editorOnBuild() {
 export function updateEditor() {
   if (!ed.on) return;
   if (ed.box) ed.box.update();
+  for (const b of ed.warnBoxes) b.update();
   if (ed.handles?.visible && !ed.drag) syncHandles();
 }
 
@@ -1200,7 +1437,7 @@ export function setupEditor(c) {
 export const editorDebug = {
   get ed() { return ed; },
   enterEdit, exitEdit, select, setTool, setSpace, setSnap, undo, redo, revert, buildPrompt,
-  changedList, codeOf, sizeOf, setSize, setAssetPos, setRotDeg, toggleIsolate, focusSelected,
+  changedList, codeOf, sizeOf, runChecks, issuesOf, issueText, setSize, setAssetPos, setRotDeg, toggleIsolate, focusSelected,
   byKey: (key) => ed.byKey.get(key),
   keys: () => [...ed.byKey.keys()],
   // Simulasikan tarik sisi tanpa mouse: delta meter pada sumbu & arah tertentu.

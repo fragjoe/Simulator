@@ -563,3 +563,5 @@ body.edit-mode #editPanel {
   body.edit-mode #modeSwitch { left: var(--ui-gap); transform: none; }
   body.edit-mode #modeSwitch .txt { display: none; }
 }
+#editPanel .ed-warn { display: flex; align-items: flex-start; gap: 4px; margin-top: 3px; color: #c62828; font-size: 11px; line-height: 1.35; }
+#editPanel .ed-warn .ti { font-size: 13px; flex: 0 0 auto; }

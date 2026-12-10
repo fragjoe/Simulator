@@ -8,8 +8,10 @@
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 
-const PORT = Number(process.argv[2] || 5191);
-const ONLY = process.argv.slice(3).map((s) => s.toUpperCase());
+const args = process.argv.slice(2);
+const hasPort = args.length > 0 && /^\d+$/.test(args[0]);
+const PORT = hasPort ? Number(args[0]) : 5191;
+const ONLY = (hasPort ? args.slice(1) : args).map((s) => s.toUpperCase());
 const URL = `http://127.0.0.1:${PORT}/`;
 const TOL = 0.02; // m
 
@@ -41,6 +43,8 @@ const ASSETS = [
   ['G', 'alat/grab-crane'], ['T', 'kendaraan/bulk-truck'], ['K', 'kapal/bulk-carrier'],
   ['V', 'angkut/enclosed-conveyor'], ['S', 'simpan/grain-silo'], ['E', 'angkut/bucket-elevator'], ['U', 'alat/ship-unloader'], ['N', 'kapal/barge'], ['W', 'infrastruktur/weighbridge'], ['L', 'alat/shiploader'], ['A', 'kapal/tugboat'],
   ['X', 'angkut/transfer-tower'], ['M', 'properti/high-mast-light'], ['R', 'properti/rail-buffer'],
+  ['RP', 'angkut/receiving-pit'], ['WL', 'kendaraan/wheel-loader'], ['GP', 'alat/grain-probe'], ['GH', 'properti/gatehouse'],
+  ['CB', 'infrastruktur/control-building'], ['BU', 'alat/bagging-unit'], ['FC', 'kapal/floating-crane'],
 ].filter(([c]) => !ONLY.length || ONLY.includes(c));
 
 async function run() {

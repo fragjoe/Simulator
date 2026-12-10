@@ -30,6 +30,13 @@ import shiploader from '../assets/alat/shiploader/index.js';
 import transferTower from '../assets/angkut/transfer-tower/index.js';
 import highMastLight from '../assets/properti/high-mast-light/index.js';
 import railBuffer from '../assets/properti/rail-buffer/index.js';
+import receivingPit from '../assets/angkut/receiving-pit/index.js';
+import wheelLoader from '../assets/kendaraan/wheel-loader/index.js';
+import grainProbe from '../assets/alat/grain-probe/index.js';
+import gatehouse from '../assets/properti/gatehouse/index.js';
+import controlBuilding from '../assets/infrastruktur/control-building/index.js';
+import baggingUnit from '../assets/alat/bagging-unit/index.js';
+import floatingCrane from '../assets/kapal/floating-crane/index.js';
 import { createTerminalWorld } from '../dunia/index.js';
 import { ScenarioRunner, SCENARIOS, QUICK_VIEWS } from '../adegan/index.js';
 
@@ -37,6 +44,8 @@ const REGISTRY = [
   container, bollard, fender, quay, breakwater, ecoHopper, grabCrane, bulkTruck,
   bulkCarrier, enclosedConveyor, grainSilo, bucketElevator, transferTower,
   barge, weighbridge, shipUnloader, shiploader, tugboat, highMastLight, railBuffer,
+  receivingPit, wheelLoader, grainProbe, gatehouse,
+  controlBuilding, baggingUnit, floatingCrane,
 ];
 
 // ---------- Renderer, scene, cahaya ----------

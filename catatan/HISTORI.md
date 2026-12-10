@@ -2064,6 +2064,20 @@ Berdasarkan QC visual user pada mode Dunia & Adegan, dilakukan audit forensik 3D
 4. **Belok truk mulus (`src/adegan/vehicle-path.js`):** Jalur `T_1` memakai segmen lurus + 2 busur lingkaran `R = 12 m` terparameterisasi panjang busur beserta `steerAngle`, lag `articulation`, dan `wheelTravel` kontinyu (`max|Δyaw| = 5,37° < 8°` per `0,25 s`, `max|steer| = 22,21°`, `max|artic| = 32,25°` di tikungan, `1,38° < 3°` saat melintasi `W_main`).
 5. **Ruang bebas palka & akurasi alat (`src/adegan/skenario/`):** `G_mhc` menyendok tepat di pusat `hold_2` (`[51,56, 2,15, 17,45]`) dan menuang tepat ke `H_eco.intakeMouth` (galat `0,005 m`); `U_unloader` (`x = +4,25`) menyedot di pusat `hold_4` (margin `7,12–7,75 m`); `L_loader` (`slew = 50,5°, luff = 4°`) menuang tepat di pusat `hold_5` (`maxChuteZ = 18,27 m`, margin `7,83–7,91 m`, nol tumpah ke laut).
 
+### §103. 7 Aset Pelengkap Terminal: Batch A (`RP, WL, GP, GH`) & Batch B (`CB, BU, FC`) (`REF-026..032`, 10 Desember 2026)
+
+Seluruh 7 aset pelengkap terminal dibangun modular (`<= 450` baris/file) mengikuti spek & kartu referensi `REF-026..032`, terdaftar di `REGISTRY` Viewer (total **27 aset**; konvensi kode diperluas ke **1–2 huruf kapital** sejak Batch A), dan lulus 100% audit otomatis:
+1. **Batch A (4 aset):**
+   - `RP` (`angkut/receiving-pit`, `REF-026`): lubang bongkar truk curah `4,2–8,4 m` + kisi baja + konveyor penarik + kanopi opsional (`<= 29,7k` tris, `58–62` mesh, `0` Major/`0` Minor, Box3 `0,000 m`, 3/3 preset).
+   - `WL` (`kendaraan/wheel-loader`, `REF-027`): CAT 950 / Komatsu WA380-8 artikulasi ±40° + Z-bar + *grain bucket* `3,5–5,0 m³` (`44,7k` tris, `62` mesh, `0` Major/`3` Minor velg, Box3 `0,000 m`, 3/3 preset).
+   - `GP` (`alat/grain-probe`, `REF-028`): Gamet Apollo / InterSystems pos uji sampel truk hidrolik (`<= 10,3k` tris, `20–31` mesh, `0` Major/`0` Minor, Box3 `0,000 m`, 3/3 preset).
+   - `GH` (`properti/gatehouse`, `REF-029`): gerbang truk 2 lajur ISPS + pos sekuriti + pagar modular (`<= 26,5k` tris, `4–73` mesh, `0` Major/`0` Minor, Box3 `0,000 m`, 3/3 preset).
+2. **Batch B (3 aset):**
+   - `CB` (`infrastruktur/control-building`, `REF-030`): gedung kontrol terminal 2 lantai (`12×8×8,2 m`, kaca observasi 2 arah `+Z`/`-Z`, meja kontrol & monitor, tangga baja luar, panel & 3 AC atap; `31,9k–35,0k` tris, `93–96` mesh, 6 joint, 5 socket, `0` Major/`0` Minor, Box3 `0,000 m`, 3/3 preset).
+   - `BU` (`alat/bagging-unit`, `REF-031`): Nectar Compac M140 / XL 120 kontainer 20 ft kembar + corong atas + 4 kaki hidrolik (`y = 0`) + kanopi lipat + 2 konveyor keluar berkarung (`29,7k–33,5k` tris, `98–99` mesh, 6 joint, 4 socket, `0` Major/`0` Minor, Box3 `0,000 m`, 3/3 preset).
+   - `FC` (`kapal/floating-crane`, `REF-032`): Liebherr CBG 300/350 ponton baja `42–66 m` + `showSea` cutout (`R-WATER-01`) + boom `28–36 m` + *clamshell grab* `14 m³` + 2 spud + hopper/conveyor buang (`39,8k–48,4k` tris, `66–73` mesh, 6 joint, 9 socket, `0` Major/`3` Minor tali kawat, Box3 `0,000 m`, 4/4 konfigurasi termasuk `showSea: false`).
+3. **Verifikasi lintas proyek:** `cek-dokumen.mjs` lulus `0` error / `0` perhatian untuk seluruh 27 aset. Menunggu QC visual user di Viewer.
+
 ---
 
 > Glosarium istilah dipindahkan ke `catatan/glosarium.md`; peta file terkini berada di `KONTEKS.md` §5.

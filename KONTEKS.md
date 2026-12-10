@@ -57,20 +57,15 @@ src/dunia/, src/adegan/          dunia 2 lapis (inti/ + terminal/curah-kering/) 
 src/assets/custom-presets.json   preset kustom yang disimpan user dari Viewer
 src/assets/muatan/container/     index.js, doors.js (C)
 src/assets/tambat/bollard/, tambat/fender/  index.js (B, F)
-src/assets/infrastruktur/        quay/ (D), breakwater/ (P), weighbridge/ (W)
-src/assets/alat/eco-hopper/      index.js, undercarriage.js, mechanisms.js (H)
-src/assets/alat/grab-crane/      index.js, undercarriage.js, boom.js, attachments.js (G)
-src/assets/kendaraan/bulk-truck/ index.js, cab.js, tipper.js, hopper-trailer.js (T)
-src/assets/kapal/bulk-carrier/   index.js, hull.js, hatches.js, superstructure.js, deck-crane.js (K)
-src/assets/kapal/barge/ (N), kapal/tugboat/ (A)  index.js, hull.js, deck.js + cargo.js (N) / house.js (A)
-src/assets/angkut/enclosed-conveyor/ index.js, trestle.js, housing.js, mechanisms.js (V)
-src/assets/angkut/bucket-elevator/   index.js, tower.js, casing.js, mechanisms.js (E); transfer-tower/ (X)
-src/assets/properti/                 high-mast-light/ (M), rail-buffer/ (R)
-src/assets/alat/ship-unloader/   index.js, gantry.js, turret.js, boom.js, intake.js, parts.js (U)
-src/assets/alat/shiploader/      index.js, kit.js, portal.js, boom.js, chute.js, feed.js (L)
+src/assets/infrastruktur/        quay/ (D), breakwater/ (P), weighbridge/ (W), control-building/ (CB)
+src/assets/alat/                 eco-hopper/ (H), grab-crane/ (G), ship-unloader/ (U), shiploader/ (L), grain-probe/ (GP), bagging-unit/ (BU)
+src/assets/kendaraan/            bulk-truck/ (T), wheel-loader/ (WL)
+src/assets/kapal/                bulk-carrier/ (K), barge/ (N), tugboat/ (A), floating-crane/ (FC)
+src/assets/angkut/               enclosed-conveyor/ (V), bucket-elevator/ (E), transfer-tower/ (X), receiving-pit/ (RP)
+src/assets/properti/             high-mast-light/ (M), rail-buffer/ (R), gatehouse/ (GH)
 src/assets/simpan/grain-silo/    index.js, flat-silo.js, hopper-silo.js, warehouse.js (S)
 tools/spike/                     webgpu.html, webgpu.js, run-spike.mjs (spike sementara)
-tools/qc/                        qc-playwright.mjs, qc-batch-awal.mjs, qc-<aset>.mjs (11 aset), qc-dunia-adegan.mjs, cek-faceting.mjs, cek-box3.mjs, cek-dokumen.mjs
+tools/qc/                        qc-playwright.mjs, qc-batch-awal.mjs, qc-<aset>.mjs (18 aset), qc-dunia-adegan.mjs, cek-faceting.mjs, cek-box3.mjs, cek-dokumen.mjs
 tools/render/                    kerangka folder (ditunda ke tahap berikutnya sesuai arahan user)
 profil/                          profil-proyek.md
 skills/inti/_bersama/            peta-skill.md, label-asal.md, aturan-anti-slop.md, konvensi-penamaan.md, anggaran-performa.md, daftar-cek-qc.md
@@ -112,6 +107,7 @@ catatan/                         HISTORI.md, glosarium.md, TEMUAN-blender-skills
 17. ✅ **`A` Kapal Tunda** (`1.200/2.000/3.200 HP`, tipe towing, tali `towLineOut` ke `N.towPoint`): QC Playwright, `cek-faceting` (`0` Major) & `cek-box3` lulus 100%. **Menunggu QC visual user.** (§100)
 18. ✅ **3 Aset Properti (`X` Transfer Tower, `M` High-Mast Light, `R` Rail Buffer):** selesai teknis (`0` Major/`0` Minor, Box3 gap `0,000 m`), terdaftar di Viewer. **Menunggu QC visual user.** (§101)
 19. ✅ **Dunia 2 Lapis (`src/dunia/`) & 3 Skenario (`src/adegan/`) + Viewer:** `inti/` + `terminal/curah-kering/` (`46`/`42` aset, `cutawaySilo2: true`), 5 revisi QC (prosedur ketat, transfer lurus + galeri atas datar, `W_main` timur `x=124`, belok truk `R=12m`, palka `#2/#4/#5`) lulus 100% (`0` error/NaN, `detDiffs = 0`). `tools/render/` ditunda. **Menunggu QC visual & revisi user sekalian tes PC rumah (RTX 5060 Ti).** (§101–102)
+20. ✅ **7 Aset Tambahan Batch A (`RP, WL, GP, GH`) & Batch B (`CB, BU, FC`) — total 27 aset di Viewer:** seluruhnya lulus 100% QC Playwright, `cek-faceting` (`0` Major), `cek-box3` (`0,000 m`), & `cek-dokumen` (`0` error/perhatian). **Menunggu QC visual user.** (§103)
 
 **Alat bantu QC:** 🔄 **Mode Edit Viewer** (§93): langkah 1 (View/Edit, pohon bagian, gizmo, tarik sisi, panel angka, batal/ulang, Salin prompt), langkah 3 (pengaman melayang/tembus), & perapihan UI selaras mode View (dock toggle, folder lipat, info statistik, bar sembunyi/isolasi, teks ringkas) selesai & lulus uji headless; berikutnya versi 2 (manusia patokan, overlay foto, sapu joint, ukur jarak). **Menunggu QC visual user.**
 

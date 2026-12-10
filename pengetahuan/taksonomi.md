@@ -4,7 +4,7 @@
 
 ---
 
-## 1. Daftar Kode Aset Satu Huruf
+## 1. Daftar Kode Aset (1–2 Huruf Kapital)
 
 | Kode | ID Aset (`src/assets/...`) | Label Indonesia | Status |
 |---|---|---|---|
@@ -28,6 +28,13 @@
 | `X` | `angkut/transfer-tower` | Menara transfer conveyor | Selesai teknis — menunggu QC visual (`5–16 m`, katup pengarah & pintu inspeksi) |
 | `M` | `properti/high-mast-light` | Tiang lampu sorot pelabuhan | Selesai teknis — menunggu QC visual (`20 / 25 / 30 m`, 6–8 LED, 360°/180°) |
 | `R` | `properti/rail-buffer` | Bumper ujung rel dermaga | Selesai teknis — menunggu QC visual (Crane Berat & Shiploader Sedang) |
+| `RP` | `angkut/receiving-pit` | Lubang bongkar truk (*receiving pit*) | Selesai teknis — menunggu QC visual (`8,4 m` + kanopi / terbuka / ringkas `4,2 m`) |
+| `WL` | `kendaraan/wheel-loader` | Wheel loader curah | Selesai teknis — menunggu QC visual (Standar `5,0 m³` / High-Lift / Kompak `3,5 m³`) |
+| `GP` | `alat/grain-probe` | Pos uji sampel truk (*grain probe*) | Selesai teknis — menunggu QC visual (Standar / Tiang Saja / Ganda) |
+| `GH` | `properti/gatehouse` | Gerbang, pos & pagar terminal | Selesai teknis — menunggu QC visual (Gerbang Lengkap / Gerbang Saja / Pagar Modular) |
+| `CB` | `infrastruktur/control-building` | Gedung kontrol terminal 2 lantai | Selesai teknis — menunggu QC visual (Standar Dermaga / Pos Kompak / Pusat Kendali) |
+| `BU` | `alat/bagging-unit` | Mobile bagging unit | Selesai teknis — menunggu QC visual (Compac M140 / XL 120 Big Bag / Mode Transport) |
+| `FC` | `kapal/floating-crane` | Floating crane ponton | Selesai teknis — menunggu QC visual (Liebherr CBG 300 / CBG 350 / Kompak Sungai) |
 
 ---
 
@@ -42,6 +49,7 @@
 | **Kapal Curah (*Bulk Carrier*)** | *Handysize* | Lipat depan-belakang (*folding*) [👤] | `10k–40k DWT`, LOA `130–180 m`, lebar `22–28 m`, sarat `8–11 m`, umumnya *geared* |
 | **Kapal Curah (*Bulk Carrier*)** | *Supramax / Ultramax* | Lipat depan-belakang (*folding*) [👤] | `50k–65k DWT`, LOA `190–200 m`, lebar `32–34 m`, sarat `12–13 m`, 4 crane (`30–40 t`) |
 | **Kapal Curah (*Bulk Carrier*)** | *Panamax / Kamsarmax* | Geser kiri-kanan (*side-rolling*) [👤] | `65k–90k DWT`, LOA `225–229 m`, lebar maks `32,32 m`, sarat `12–14,5 m`, *gearless* |
+| **Floating Crane (`FC`)** | Ponton *transshipment* + spud + hopper | — (*clamshell grab* `14 m³`) | **Liebherr CBG 300 / CBG 350**: ponton `42–66 × 18–26 m`, boom `28–36 m`, angkat `25–45 t`, spud `8 m` |
 
 ### B. Kategori `alat` — Alat Bongkar & Muat Dermaga (`G`, `H`, `U`, `L`)
 
@@ -53,6 +61,8 @@
 | `U` | **Ship Unloader** *(semua jenis [👤])* | **Mekanis (*Marine Leg*)** — rantai/ember vertikal | **Bühler Portalino / Portalink** | *Portalino* s.d. `330 TPH` (tongkang/kecil); *Portalink* `300–1.300 TPH` (besar) |
 | `U` | **Ship Unloader** *(semua jenis [👤])* | **Mekanis Sekrup** (*Enclosed Screw*) | **Bruks Siwertell (Mobile / Rail)** | Mobile `100–500 TPH`; Rel `200–1.500+ TPH`, tertutup rapat nol debu |
 | `L` | **Shiploader** | Rel dermaga + boom *luffing/slewing* + *telescopic chute* | **Neuero SL500DNS / Rail Loader** | `500–3.000 TPH`, jangkauan boom `~24,5 m`, *Dust Loading Head* (DLH) |
+| `GP` | **Grain Probe** | Pengambil sampel biji hidrolik di pos truk | **Gamet Apollo / InterSystems** | Tiang `4,6–5,0 m`, jangkauan `1,8–5,2 m`, tombak vakum `2,4–2,6 m`, pos grading opsional |
+| `BU` | **Mobile Bagging Unit** | Unit pengantongan curah kontainer 20 ft kembar | **Nectar Compac M140 / XL 120** | Kontainer `6,06×2,44×2,59 m`, `120–140 TPH`, karung `50 kg` / Big Bag `1 t`, 4 kaki hidrolik + 2 konveyor |
 
 ### C. Kategori `angkut` — Pemindah Horizontal & Vertikal Tertutup (`V`, `E`)
 
@@ -60,6 +70,7 @@
 |---|---|---|---|
 | `V` | ***Conveyor* Tertutup** | Sabuk tertutup (*enclosed / air-cushion belt*) & rantai (*chain*) | `100–2.000+ TPH`, selubung tahan hujan & debu (`IP55/IP65`), panel pelepas ledakan |
 | `E` | ***Bucket Elevator*** | Menara angkat vertikal kecepatan rendah | Menjaga biji pecah `< 0,5%`, menghubungkan terowongan bawah ke galeri puncak silo |
+| `RP` | **Receiving Pit** | Lubang bongkar truk (*drive-over*) + konveyor penarik | Kisi baja `4,2–8,4 m`, bunker `2,2–2,8 m`, kanopi anti-hujan, keluar `conveyorOut` `y = 1,20 m` |
 
 ### D. Kategori `simpan` — Penyimpanan Biji-Bijian Tertutup (`S`)
 
@@ -76,3 +87,13 @@
 | `T` | **Truk Curah** *(semua tipe [👤])* | **Truk bak curah berterpal** (*bulk tipper / dump truck*) | Pengisian terbuka dari *eco-hopper* lalu ditutup terpal saat jalan [❓] |
 | `T` | **Truk Curah** *(semua tipe [👤])* | **Truk tangki/hopper biji tertutup** (*grain hopper trailer*) | Pengisian lewat palka atas tertutup, bongkar lewat corong bawah [📐] |
 | `W` | **Jembatan Timbang** | *Above-ground / Pit-less* (dengan tanjakan *ramp*) | Panjang `18–24 m`, lebar `3,0–3,5 m`, kapasitas `80–120 t` (berat `150 t`), palang & lampu otomatis |
+| `WL` | **Wheel Loader Curah** | Loader artikulasi ±40° + *Z-bar* + *grain bucket* | Kelas 19 t (**CAT 950 / Komatsu WA380-8**), ban `23.5R25`, bucket `3,5–5,0 m³`, tinggi pin `3,75–4,65 m` |
+| `CB` | **Gedung Kontrol 2 Lantai** | Ruang kontrol & SCADA maritim panoramik | `12×8×8,2 m` (varian Kompak/Besar), kaca observasi 2 arah (`+Z` dermaga & `-Z` silo), tangga baja luar, panel & AC atap |
+
+### F. Kategori `properti` — Utilitas & Pengamanan Terminal (`M`, `R`, `GH`)
+
+| Kode | Jenis | Tipe | Spesifikasi Acuan (`📐`) |
+|---|---|---|---|
+| `M` | **Tiang Lampu Sorot** | *High-mast* poligonal 12-sisi *slip-joint* | Tinggi `20 / 25 / 30 m`, `6–8` lampu LED sorot `360° / 180°` |
+| `R` | **Bumper Ujung Rel** | *Rail buffer stop* dermaga | Penahan akhir crane berat (`G`/`U`) & shiploader (`L`) |
+| `GH` | **Gerbang, Pos & Pagar** | Gerbang 2 lajur ISPS + pos sekuriti + pagar modular | Kanopi `12,4 × 5,6 m` (*clearance* `5,2 m`), palang otomatis ganda, pagar BRC `2,4 m` + kawat duri Y |

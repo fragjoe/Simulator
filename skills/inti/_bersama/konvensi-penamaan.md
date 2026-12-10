@@ -7,9 +7,9 @@
 - **Label tampilan (UI viewer & rilis):** **bahasa Indonesia sederhana**. Untuk versi rilis nanti, gunakan nama umum *part* yang dipakai di lapangan.
 - **Aturan simpan dari preview:** label tampilan dan nilai parameter boleh disimpan dari antarmuka preview; **ID kode tidak boleh diubah dari preview**.
 
-## 2. Kode Aset Satu Huruf
+## 2. Kode Aset (1–2 Huruf Kapital)
 
-Setiap aset yang didaftarkan di `REGISTRY` (`src/viewer/viewer.js`) memiliki kode satu huruf kapital:
+Setiap aset yang didaftarkan di `REGISTRY` (`src/viewer/viewer.js`) memiliki kode 1 atau 2 huruf kapital (aset awal memakai 1 huruf; aset tambahan sejak Batch A memakai 2 huruf agar tetap singkat dan bebas bentrok):
 
 | Kode | Aset | Kategori folder |
 |---|---|---|
@@ -33,6 +33,13 @@ Setiap aset yang didaftarkan di `REGISTRY` (`src/viewer/viewer.js`) memiliki kod
 | `X` | Transfer Tower (*menara transfer conveyor*, §101) | `angkut/transfer-tower` |
 | `M` | High-Mast Light (*tiang lampu sorot pelabuhan*, §101) | `properti/high-mast-light` |
 | `R` | Rail Buffer (*bumper ujung rel dermaga*, §101) | `properti/rail-buffer` |
+| `RP` | Receiving Pit (*lubang bongkar truk curah*) | `angkut/receiving-pit` |
+| `WL` | Wheel Loader (*wheel loader curah*) | `kendaraan/wheel-loader` |
+| `GP` | Grain Probe (*pos uji sampel truk*) | `alat/grain-probe` |
+| `GH` | Gatehouse (*gerbang, pos & pagar terminal*) | `properti/gatehouse` |
+| `CB` | Control Building (*gedung kontrol terminal 2 lantai*) | `infrastruktur/control-building` |
+| `BU` | Bagging Unit (*mobile bagging unit*) | `alat/bagging-unit` |
+| `FC` | Floating Crane (*floating crane ponton*) | `kapal/floating-crane` |
 
 ## 3. Penamaan Bagian (`mesh.name`) & Kode QC
 

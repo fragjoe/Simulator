@@ -49,7 +49,7 @@ Simulator 3D industri maritim/pelabuhan dengan **Three.js murni prosedural**: se
 ```
 index.html                       viewer (importmap Three.js 0.160 WebGL, lil-gui, ikon Tabler, font Inter)
 serve.py                         server lokal tanpa cache + live reload + POST /__save-presets (python serve.py 5173)
-src/viewer/                      viewer.js (environment outdoor, GTAO, Animation player, preset JSON/localStorage), qc.js (klik via mergedParts, tembus lapis 1/N, hover 3D, V/Shift+V), editor.js (Mode Edit: koreksi bagian tanpa merge → Salin prompt untuk AI, §92), ui.css
+src/viewer/                      viewer.js (environment outdoor, GTAO, Animation player, preset JSON/localStorage), qc.js (klik via mergedParts, tembus lapis 1/N, hover 3D, V/Shift+V), editor.js (Mode Edit: koreksi bagian tanpa merge → Salin prompt untuk AI, §93), ui.css
 src/core/                        materials.js (tekstur prosedural deterministik: cat, pelat las, baja, karet, kisi grating, beton), helpers.js (BEVEL, BEVEL_PRESET, rbox, lathe, tube, pipeBetween, ibeam, gussetPlate, applyBoxUV, extrude terkompensasi, mergeStaticByMaterial ber-peta bagian mergedParts, …), asset.js, anim.js, rng.js
 src/komponen/                    ladder.js, fasteners.js, sea.js, bulk-cargo.js, catenary.js
 src/dunia/, src/adegan/          kerangka folder (kosong, siap diisi)
@@ -106,7 +106,7 @@ catatan/                         HISTORI.md, glosarium.md, TEMUAN-blender-skills
 14. ✅ **`E` Bucket Elevator** (Bühler RGEL / AGI Sweet / Chief Agri `18 / 24 / 30 m`, NFPA 61): modular 4 file (`bootIn 1,20 m`, kaki kembar kaca intip fisik, ember isi biji bergerak, *Y-diverter* 2 arah/tunggal, menara H-beam + tangga berkurung). QC Playwright 5 konfigurasi & `cek-faceting` (`0` Major, `0` Minor) lulus 100% (`71,1k–117,7k` tris, `65–72` mesh). **Menunggu QC visual user.** (§91)
     Aset *flow* selanjutnya: *ship unloader* (`U`), *shiploader* (`L`), jembatan timbang (`W`), tongkang (`K`/terpisah).
 
-**Alat bantu QC:** 🔄 **Mode Edit Viewer** (§92): langkah 1 (tombol View/Edit, pohon bagian, gizmo, tarik sisi, panel angka, batal/ulang, Salin prompt) selesai & lulus uji headless; berikutnya langkah 3 pengaman melayang/tembus, lalu versi 2 (manusia patokan, overlay foto, sapu joint, ukur jarak). **Menunggu QC visual user.**
+**Alat bantu QC:** 🔄 **Mode Edit Viewer** (§93): langkah 1 (tombol View/Edit, pohon bagian, gizmo, tarik sisi, panel angka, batal/ulang, Salin prompt) selesai & lulus uji headless; berikutnya langkah 3 pengaman melayang/tembus, lalu versi 2 (manusia patokan, overlay foto, sapu joint, ukur jarak). **Menunggu QC visual user.**
 
 **Skill inti alur aset** (`pencatat-referensi`, `spesifikasi-aset`, `bangun-aset`, `qc-anti-slop`) sudah stabil pasca Eco-Hopper dan disinkronkan saat ada aturan baru yang dipromosikan dari `catatan/temuan.md` (terakhir `R-PROP-01`, `R-FORM-02`, `R-SURF-01`, `R-MESH-01`, `R-LOOK-01`, §84–86). (§64, §84–86)
 

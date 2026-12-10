@@ -15,6 +15,7 @@
 | `P` | `infrastruktur/breakwater` | Pemecah ombak | Sudah ada |
 | `K` | `kapal/bulk-carrier` | Kapal curah | Menunggu QC visual (Panamax/Supramax/Handysize) |
 | `N` | `kapal/barge` | Tongkang curah (270 / 300 / 330 ft) | Menunggu QC visual |
+| `A` | `kapal/tugboat` | Kapal tunda penarik tongkang (1.200 / 2.000 / 3.200 HP) | Menunggu QC visual |
 | `G` | `alat/grab-crane` | Grab crane pelabuhan (MHC) | Selesai teknis — menunggu QC visual (LHM 550 & LHM 420) |
 | `H` | `alat/eco-hopper` | Eco-hopper anti-debu | Selesai (Tahap C) |
 | `U` | `alat/ship-unloader` | Ship unloader kontinu | Selesai teknis — menunggu QC visual (Pneumatis / Rantai / Sekrup; gauge `12` & `30,48 m`) |

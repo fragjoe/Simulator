@@ -8,6 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import GUI from 'lil-gui';
 import { setupQc, onBuild, updateQc, pickInfoAt, pickStackInfoAt, pickPanelText, tipOn, ic } from './qc.js';
 import { createRng } from '../core/rng.js';
+import { setupEditor, editorOnBuild, updateEditor, isEditing, exitEdit, editorDebug } from './editor.js';
 
 import container from '../assets/muatan/container/index.js';
 import bollard from '../assets/tambat/bollard/index.js';
@@ -233,6 +234,13 @@ let customPresets = {}; // { [assetId]: { [presetName]: { ...params } } }
 
 function mergedPresets(def) {
   return { ...(def.presets || {}), ...(customPresets[def.id] || {}) };
+}
+
+// Nama preset yang cocok persis dengan parameter saat ini (atau 'Kustom').
+function matchedPresetName(def) {
+  const p = paramsById[def.id];
+  const all = mergedPresets(def);
+  return Object.keys(all).find((name) => Object.entries(all[name]).every(([pk, pv]) => p[pk] === pv)) ?? 'Kustom';
 }
 
 function showNotice(text) {
@@ -480,6 +488,7 @@ function build({ reframe = true } = {}) {
   buildGui();
   updateInfo();
   onBuild();
+  editorOnBuild();
   scheduleSave();
 }
 
@@ -703,6 +712,7 @@ function buildList() {
   g.className = `ui-btn${state.mode === 'Galeri' ? ' on' : ''}`;
   g.onclick = () => {
     list.classList.remove('open');
+    if (isEditing()) exitEdit({ rebuild: false }); // Mode Edit hanya untuk satu aset
     state.mode = 'Galeri';
     buildList();
     build();
@@ -1048,6 +1058,7 @@ function tick() {
   syncAnimUi();
   for (const { asset } of actives) asset.update(time, dt);
   updateQc();
+  updateEditor();
   controls.autoRotate = state.autoRotate;
   controls.update();
   renderFrame();
@@ -1063,6 +1074,20 @@ addEventListener('resize', () => {
 });
 
 setupQc({ renderer, camera, controls, scene, state, getActives: () => actives, fitDist });
+setupEditor({
+  renderer, camera, controls, scene, state, fitDist,
+  getActives: () => actives,
+  assetInfo: () => {
+    const def = actives[0]?.def ?? REGISTRY.find((d) => d.id === state.id);
+    return { id: def.id, code: def.code ?? def.id, label: def.label, params: { ...paramsById[def.id] }, preset: matchedPresetName(def), phase: state.phase };
+  },
+  // Masuk/keluar Mode Edit: aset dibangun ulang (Mode Edit tanpa penggabungan mesh).
+  onModeChange: () => {
+    if (state.mode === 'Galeri') state.mode = 'Satu aset';
+    buildList();
+    build({ reframe: false });
+  },
+});
 await loadCustomPresets();
 const restored = loadSession();
 buildList();
@@ -1095,6 +1120,7 @@ window.__viewer = {
   deletePreset: (id, name, opts) => deletePresetFor(id, name, opts),
   getCustomPresets: () => structuredClone(customPresets),
   get actives() { return actives; },
+  editor: editorDebug,
   // Bangun ulang aset tertentu (dipakai untuk pemeriksaan otomatis)
   show(id, params = {}) {
     state.mode = 'Satu aset';

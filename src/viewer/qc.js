@@ -635,6 +635,7 @@ export function setupQc(c) {
   let down = null;
   dom.addEventListener('pointerdown', (e) => (down = { x: e.clientX, y: e.clientY, b: e.button }));
   dom.addEventListener('pointerup', (e) => {
+    if (ctx.state.editMode) return; // Mode Edit punya pemilihan bagian sendiri (editor.js)
     if (!down || down.b !== 0) return;
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
     down = null;
@@ -670,7 +671,7 @@ export function setupQc(c) {
       select(null);
       return;
     }
-    if (isTyping(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (isTyping(e.target) || e.ctrlKey || e.metaKey || e.altKey || ctx.state.editMode) return;
     if (e.key.toLowerCase() === 'v') {
       if (e.shiftKey) {
         if (hiddenMap.size) {

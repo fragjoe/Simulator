@@ -496,7 +496,12 @@ export function nm(name, obj) {
 // mesh.userData.mergedParts agar klik QC & hover di viewer tetap menunjuk bagian aslinya.
 // Catatan: mesh gabungan berjauhan punya AABB melintasi ruang kosong; cek clearance wajib pakai
 // irisan segitiga aktual (bukan AABB kasar).
+// Saklar penggabungan mesh. Mode Edit di viewer mematikannya sebelum membangun aset supaya
+// setiap bagian tetap menjadi mesh sendiri dan bisa digeser/diputar satu per satu.
+export const mergeSettings = { enabled: true };
+
 export function mergeStaticByMaterial(group, fallbackName, { recursive = false } = {}) {
+  if (!mergeSettings.enabled) return group;
   group.updateMatrixWorld(true);
   const invRoot = group.matrixWorld.clone().invert();
   const buckets = new Map();

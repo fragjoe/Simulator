@@ -18,8 +18,11 @@ import ecoHopper from '../assets/alat/eco-hopper/index.js';
 import grabCrane from '../assets/alat/grab-crane/index.js';
 import bulkTruck from '../assets/kendaraan/bulk-truck/index.js';
 import bulkCarrier from '../assets/kapal/bulk-carrier/index.js';
+import enclosedConveyor from '../assets/angkut/enclosed-conveyor/index.js';
+import grainSilo from '../assets/simpan/grain-silo/index.js';
+import bucketElevator from '../assets/angkut/bucket-elevator/index.js';
 
-const REGISTRY = [container, bollard, fender, quay, breakwater, ecoHopper, grabCrane, bulkTruck, bulkCarrier];
+const REGISTRY = [container, bollard, fender, quay, breakwater, ecoHopper, grabCrane, bulkTruck, bulkCarrier, enclosedConveyor, grainSilo, bucketElevator];
 
 // ---------- Renderer, scene, cahaya ----------
 const app = document.getElementById('app');

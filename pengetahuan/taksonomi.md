@@ -18,9 +18,9 @@
 | `H` | `alat/eco-hopper` | Eco-hopper anti-debu | Selesai (Tahap C) |
 | `U` | `alat/ship-unloader` | Ship unloader kontinu | Rencana Tahap C |
 | `L` | `alat/shiploader` | Shiploader dermaga | Rencana Tahap C |
-| `V` | `angkut/enclosed-conveyor` | Conveyor tertutup | Rencana Tahap C |
-| `E` | `angkut/bucket-elevator` | Bucket elevator | Rencana Tahap C |
-| `S` | `simpan/grain-silo` | Silo & gudang biji-bijian | Rencana Tahap C |
+| `V` | `angkut/enclosed-conveyor` | Conveyor tertutup | Selesai teknis — menunggu QC visual (Sabuk & Rantai; *Apron* / Tanjakan 15° / Galeri) |
+| `E` | `angkut/bucket-elevator` | Bucket elevator | Selesai teknis — menunggu QC visual (`18 / 24 / 30 m`; *Y-diverter* 2 arah & tunggal) |
+| `S` | `simpan/grain-silo` | Silo & gudang biji-bijian | Selesai teknis — menunggu QC visual (Flat-Bottom / Hopper Drive-Through / Gudang Datar) |
 | `T` | `kendaraan/bulk-truck` | Truk curah biji-bijian | Selesai teknis — menunggu QC visual (Tipper 6×4 & Hopper Trailer 40 ft) |
 | `W` | `infrastruktur/weighbridge` | Jembatan timbang truk | Rencana Tahap C |
 

@@ -46,3 +46,6 @@ REF-0xx  <nama-file-atau-sumber>
 | `REF-012` | Lintas Jenis Kapal & Tongkang — Parameter & 9 kategori | PDF (`📷`/`📐`) | `referensi/kartu/lintas-domain.md` | `curah-kering.md`, `taksonomi.md` | Aktif |
 | `REF-013` | `G` Grab Crane (MHC) — Liebherr LHM 550 & LHM 420 | Datasheet (`📐`/`👤`) | `referensi/kartu/grab-crane.md` | `spek/grab-crane.md` | Aktif |
 | `REF-014` | `T` Truk Curah — Tipper 6×4 & Hopper Trailer 40 ft | Datasheet (`📐`/`👤`) | `referensi/kartu/bulk-truck.md` | `spek/bulk-truck.md` | Aktif |
+| `REF-015` | `V` Conveyor Tertutup — Hi Roller / Bruks Belt & Bühler / Tramco Chain | Datasheet (`📐`/`👤`) | `referensi/kartu/enclosed-conveyor.md` | `spek/enclosed-conveyor.md` | Aktif |
+| `REF-016` | `S` Silo & Gudang — GSI 40-Series Flat/Hopper & Flat Storage Warehouse | Datasheet (`📐`/`❓`) | `referensi/kartu/grain-silo.md` | `spek/grain-silo.md` | Aktif |
+| `REF-017` | `E` Bucket Elevator — Bühler RGEL / AGI Sweet / Chief (NFPA 61) | Datasheet (`📐`/`👤`) | `referensi/kartu/bucket-elevator.md` | `spek/bucket-elevator.md` | Aktif |

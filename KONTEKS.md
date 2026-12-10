@@ -2,7 +2,7 @@
 
 > Baca file ini di awal setiap sesi, bersama `AGENTS.md`.
 > `catatan`/arsip lengkap ada di `catatan/HISTORI.md` (±1.800 baris). **Jangan dibaca penuh**: buka bagian yang dirujuk saja (nomor bagian ditulis "§N").
-> Perbarui file ini setiap selesai satu langkah kerja. Terakhir diperbarui: 9 Desember 2026.
+> Perbarui file ini setiap selesai satu langkah kerja. Terakhir diperbarui: 10 Desember 2026.
 
 ---
 
@@ -63,8 +63,11 @@ src/assets/alat/eco-hopper/      index.js, undercarriage.js, mechanisms.js (H)
 src/assets/alat/grab-crane/      index.js, undercarriage.js, boom.js, attachments.js (G)
 src/assets/kendaraan/bulk-truck/ index.js, cab.js, tipper.js, hopper-trailer.js (T)
 src/assets/kapal/bulk-carrier/   index.js, hull.js, hatches.js, superstructure.js, deck-crane.js (K)
+src/assets/angkut/enclosed-conveyor/ index.js, trestle.js, housing.js, mechanisms.js (V)
+src/assets/angkut/bucket-elevator/   index.js, tower.js, casing.js, mechanisms.js (E)
+src/assets/simpan/grain-silo/    index.js, flat-silo.js, hopper-silo.js, warehouse.js (S)
 tools/spike/                     webgpu.html, webgpu.js, run-spike.mjs (spike sementara)
-tools/qc/                        qc-playwright.mjs, qc-batch-awal.mjs, qc-eco-hopper.mjs, qc-grab-crane.mjs, qc-bulk-truck.mjs, qc-bulk-carrier.mjs, cek-faceting.mjs, cek-dokumen.mjs
+tools/qc/                        qc-playwright.mjs, qc-batch-awal.mjs, qc-eco-hopper.mjs, qc-grab-crane.mjs, qc-bulk-truck.mjs, qc-bulk-carrier.mjs, qc-enclosed-conveyor.mjs, qc-grain-silo.mjs, qc-bucket-elevator.mjs, cek-faceting.mjs, cek-dokumen.mjs
 tools/render/                    kerangka folder (kosong)
 profil/                          profil-proyek.md
 skills/inti/_bersama/            peta-skill.md, label-asal.md, aturan-anti-slop.md, konvensi-penamaan.md, anggaran-performa.md, daftar-cek-qc.md
@@ -87,21 +90,9 @@ catatan/                         HISTORI.md, glosarium.md, TEMUAN-blender-skills
 1. ✅ Folder proyek + git + GitHub privat (`Simulator`).
 2. ⏭️ Uji coba WebGPU + TSL (spike) → fungsional lulus sementara di Mac; uji performa di **PC Windows + RTX** dengan skrip ukur yang diperbaiki dicatat sebagai **uji coba menyusul** (§56). Viewer utama tetap WebGL dulu.
 
-**Tahap B: struktur proyek** (§50–51)
-3. ✅ Susun ulang folder (selesai: kerangka folder dibuat, viewer dipindah ke `src/viewer/`, aset ke `src/assets/<kategori>/<aset>/index.js`, catatan ke `catatan/`, spike ke `tools/spike/`):
-   ```
-   profil/profil-proyek.md     gaya, skala, mesin, konvensi arah, anggaran performa
-   skills/inti/, skills/domain/maritim/
-   pengetahuan/                lingkup.md, domain/, model-domain.md, taksonomi.md
-   referensi/                  katalog.md (kartu REF), <aset>/
-   spek/<aset>.md              lembar spesifikasi berlabel
-   src/core, src/komponen, src/assets/<kategori>/<aset>/, src/dunia, src/adegan, src/viewer
-   tools/qc, tools/render
-   out/qc, out/render, out/web (hasil, bisa dibuat ulang)
-   catatan/                    HISTORI.md, keputusan.md, temuan.md
-   ```
-4. ✅ Rapikan kode: perbaiki `extrude` (kompensasi bevel XY+Z), pisahkan `rng.js`, ekstrak komponen pakai ulang (`sea.js`, `ladder.js`, `fasteners.js`), tambah dukungan label Indonesia + Preset di viewer/QC, konversi 5 aset lama ke ID Inggris + label Indonesia + Kartu Aset + Preset, pecah `container/doors.js` dan `breakwater/armour.js`. (§60)
-5. ✅ Dokumen aturan: profil proyek, peta skill (`T1–T2`), aturan anti-slop ber-ID, label asal, penamaan, anggaran performa, daftar cek QC (`T4–T5`), katalog referensi (`T3`), templat spek, dan kotak temuan selesai dibuat. (`T6–T7` ditunda sampai dibutuhkan.) (§57–58)
+**Tahap B: struktur proyek** (§50–51, §57–60)
+3. ✅ Susun ulang folder ke arsitektur modular (`src/core, src/komponen, src/assets/<kategori>/<aset>/, src/dunia, src/adegan, src/viewer, tools/qc, profil, skills, pengetahuan, referensi, spek, catatan`, lihat peta §5).
+4. ✅ Rapikan kode (kompensasi `extrude`, `rng.js`, komponen `sea/ladder/fasteners`, label Indonesia + Preset, konversi 5 aset lama) & dokumen aturan anti-slop (`R-*`), anggaran performa, daftar cek QC, katalog referensi, & `temuan.md`. (§57–60)
 
 **Tahap C: curah kering**
 6. ✅ Lingkup & riset domain curah kering biji-bijian (sumber berlabel) → `pengetahuan/lingkup.md`, `pengetahuan/domain/curah-kering.md`. (§59)
@@ -110,7 +101,10 @@ catatan/                         HISTORI.md, glosarium.md, TEMUAN-blender-skills
 9. 🔄 **`K` Kapal Curah Kering** (Panamax 82k, Supramax 63k, Handysize 38k): selesai putaran 10 + `R-SMOOTH-01` + `mooringChock` bersih. Audit Playwright 4 konfigurasi & `cek-faceting` (`0` Major) lulus 100% (`203,2k–219,7k` tris, `119–149` mesh). **Menunggu QC visual user.** (§65–80, §88)
 10. ✅ **`G` Grab Crane Pelabuhan (MHC)** (LHM 550 & LHM 420): modular 4 file + `R-SMOOTH-01`. QC Playwright 5 konfigurasi & `cek-faceting` (`0` Major) lulus 100% (`115,9k–127,9k` tris, `115–136` mesh). **Menunggu QC visual user.** (§82, §88)
 11. ✅ **`T` Truk Curah Biji-Bijian** (Tipper 6×4 & Hopper Trailer 40 ft): modular 4 file + `R-SMOOTH-01`. QC Playwright 4 preset & `cek-faceting` (`0` Major) lulus 100% (`42,9k–62,1k` tris, `55–60` mesh). **Menunggu QC visual user.** (§83, §88)
-   Aset *flow* selanjutnya: tongkang (`K`/terpisah), *ship unloader* (`U`), *shiploader* (`L`), *conveyor* tertutup (`V`), *bucket elevator* (`E`), silo/gudang tertutup (`S`), jembatan timbang (`W`).
+12. ✅ **`V` Conveyor Tertutup** (Sabuk Hi Roller/Bruks & Rantai Bühler/Tramco): modular 4 file, 3 susunan (`apron` `1,20 m`, `inclined 15°`, `gallery 6,4 m`), kaca intip multi-titik & pintu inspeksi + 5 perbaikan forensik. QC Playwright 6 konfigurasi & `cek-faceting` (`0` Major, `0` Minor) lulus 100% (`38,6k–63,5k` tris, `60–76` mesh). **Menunggu QC visual user.** (§89)
+13. ✅ **`S` Silo & Gudang Biji-Bijian** (GSI 40-Series Flat-Bottom, GSI/CESCO Hopper Drive-Through, & Gudang Datar): modular 4 file + mode `cutaway` edukasi + 2 putaran revisi QC visual user. QC Playwright 6 konfigurasi & `cek-faceting` (`0` Major, `0` Minor) lulus 100% (`16,9k–56,4k` tris, `11–47` mesh). **Menunggu QC visual user.** (§90)
+14. ✅ **`E` Bucket Elevator** (Bühler RGEL / AGI Sweet / Chief Agri `18 / 24 / 30 m`, NFPA 61): modular 4 file (`bootIn 1,20 m`, kaki kembar kaca intip fisik, ember isi biji bergerak, *Y-diverter* 2 arah/tunggal, menara H-beam + tangga berkurung). QC Playwright 5 konfigurasi & `cek-faceting` (`0` Major, `0` Minor) lulus 100% (`71,1k–117,7k` tris, `65–72` mesh). **Menunggu QC visual user.** (§91)
+    Aset *flow* selanjutnya: *ship unloader* (`U`), *shiploader* (`L`), jembatan timbang (`W`), tongkang (`K`/terpisah).
 
 **Skill inti alur aset** (`pencatat-referensi`, `spesifikasi-aset`, `bangun-aset`, `qc-anti-slop`) sudah stabil pasca Eco-Hopper dan disinkronkan saat ada aturan baru yang dipromosikan dari `catatan/temuan.md` (terakhir `R-PROP-01`, `R-FORM-02`, `R-SURF-01`, `R-MESH-01`, `R-LOOK-01`, §84–86). (§64, §84–86)
 

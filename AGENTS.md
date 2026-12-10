@@ -31,7 +31,7 @@ Buka `http://localhost:5173`. Server tanpa cache dan **live reload**: halaman me
 ## 3. Konvensi kode
 - Three.js prosedural murni: **tanpa file .glb atau tekstur dari luar**.
 - Skala **1 unit = 1 meter**. Bevel minimum `BEVEL = 0.01` (1 cm), hanya di tepi yang terlihat.
-- Helper ada di `src/core/helpers.js` (`rbox`, `lathe`, `tube`, `pipeBetween`, `ibeam`, `gussetPlate`, `extrude`, `mergeStaticByMaterial`, …).
+- Helper ada di `src/core/helpers.js` (`rbox`, `lathe`, `tube`, `pipeBetween`, `ibeam`, `gussetPlate`, `extrude`, `mergeStaticByMaterial`, `mergeStaticUpright`, …).
 - Material bersama ada di `src/core/materials.js`.
 - Setiap aset adalah turunan class `Asset` (`src/core/asset.js`), yang menyediakan:
   - `params` (ukuran/varian) dan `addJoint(name, {obj, type:'rot'|'pos'|'fn', axis, min, max, value, unit, apply, pivots})`;

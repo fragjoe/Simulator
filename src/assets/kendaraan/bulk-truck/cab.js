@@ -29,6 +29,8 @@ import {
 const PI = Math.PI;
 
 export const WHEEL_R = 0.54;    // 📐 ban truk jalan raya 11.00R20 (diameter 1,08 m)
+// Poros angguk fifth wheel 6 cm di bawah titik kingpin (❓ asumsi: tinggi pin trunnion di braket fifth wheel).
+export const FIFTH_PITCH_DY = -0.06;
 export const TIRE_W = 0.28;     // 📐 lebar 1 ban
 export const DUAL_GAP = 0.07;   // 📐 celah antar-ban ganda
 
@@ -242,6 +244,15 @@ function buildWheelGeometries({ dual = false } = {}) {
   };
 }
 
+// Bogie tandem penyeimbang (walking beam / per daun tandem): 2 gandar berurutan mengayun di trunnion tengah
+// sehingga keempat ban ganda tetap menapak di puncak/kaki ramp (📐 suspensi tandem truk & trailer).
+// ❓ asumsi: batas ayun ±6° (≈ ±7 cm per gandar pada jarak gandar 1,32 m).
+export const BOGIE_MAX = 6;
+export function createBogie(name, px, py) {
+  const g = pivot(name, px, py, 0);
+  return { group: g, px, py, angle: 0, set(deg) { this.angle = THREE.MathUtils.degToRad(deg); g.rotation.z = this.angle; } };
+}
+
 export function createWheelSet(parent, wheelSpecs, namePrefix = 'truckWheel') {
   const singles = wheelSpecs.filter((w) => !w.dual);
   const duals = wheelSpecs.filter((w) => w.dual);
@@ -279,7 +290,17 @@ export function createWheelSet(parent, wheelSpecs, namePrefix = 'truckWheel') {
       for (let i = 0; i < b.list.length; i++) {
         const w = b.list[i];
         _pos.set(w.x, WHEEL_R, w.z);
-        _euler.set(0, w.steerable ? steerRad : 0, spinRad, 'YXZ');
+        let rock = 0;
+        if (w.bogie) {
+          // roda tandem ikut mengayun bersama balok bogie di sekitar trunnion (px, py)
+          rock = w.bogie.angle;
+          const dx = w.x - w.bogie.px;
+          const dy = WHEEL_R - w.bogie.py;
+          const c = Math.cos(rock);
+          const sn = Math.sin(rock);
+          _pos.set(w.bogie.px + c * dx - sn * dy, w.bogie.py + sn * dx + c * dy, w.z);
+        }
+        _euler.set(0, w.steerable ? steerRad : 0, spinRad + rock, 'YXZ');
         _quat.setFromEuler(_euler);
         _mat.compose(_pos, _quat, _scale);
         b.tyreIM.setMatrixAt(i, _mat);
@@ -415,6 +436,7 @@ export function buildCabAndChassis(parent, cfg, mats) {
 
   const staticG = new THREE.Group();
   staticG.name = 'truckCabAndChassis';
+  let fifthTilt = null;
   const glassG = new THREE.Group();
   glassG.name = 'cabGlazing';
   const hw = bodyW * 0.5;
@@ -720,19 +742,26 @@ export function buildCabAndChassis(parent, cfg, mats) {
   for (const sz of [-railZ, +railZ]) {
     staticG.add(nm('frontLeafSpring', at(rbox(0.96, 0.22, 0.10, M.darkSteel, BEVEL_PRESET.plate), frontAxleX, 0.68, sz)));
   }
-  for (const rx of rearAxles) {
-    staticG.add(nm('rearAxleHousing', at(rbox(0.18, 0.18, 1.48, M.darkSteel, BEVEL_PRESET.plate), rx, WHEEL_R, 0)));
-    const diffSeg = arcSeg(0.24);
-    staticG.add(nm('rearDifferential', at(new THREE.Mesh(new THREE.SphereGeometry(0.24, diffSeg, Math.max(12, Math.ceil(diffSeg / 2))), M.castIron), rx, WHEEL_R, 0)));
-  }
-  // Poros kopel / driveshaft dari transmisi bawah kabin ke gardan belakang 1 -> gardan belakang 2!
-  staticG.add(pipeBetween(new THREE.Vector3(cabX0 + 0.40, 0.66, 0), new THREE.Vector3(rearAxles[0], WHEEL_R, 0), 0.055, M.darkSteel, 'driveShaftMain', 8));
-  staticG.add(pipeBetween(new THREE.Vector3(rearAxles[0], WHEEL_R, 0), new THREE.Vector3(rearAxles[1], WHEEL_R, 0), 0.048, M.darkSteel, 'driveShaftTandem', 8));
-
+  // Gardan tandem, poros tandem & balok suspensi ikut bogie penyeimbang (trunnion di tengah balok suspensi, y = 0,68 m)
   const tandemMidX = (rearAxles[0] + rearAxles[1]) * 0.5;
-  for (const sz of [-railZ, +railZ]) {
-    staticG.add(nm('rearSuspensionBeam', at(rbox(1.56, 0.26, 0.12, M.darkSteel, BEVEL_PRESET.plate), tandemMidX, 0.68, sz)));
+  const rearBogie = createBogie('rearBogie', tandemMidX, 0.68);
+  const bogieSt = new THREE.Group();
+  const bx = (x) => x - tandemMidX;
+  const byW = WHEEL_R - 0.68;
+  for (const rx of rearAxles) {
+    bogieSt.add(nm('rearAxleHousing', at(rbox(0.18, 0.18, 1.48, M.darkSteel, BEVEL_PRESET.plate), bx(rx), byW, 0)));
+    const diffSeg = arcSeg(0.24);
+    bogieSt.add(nm('rearDifferential', at(new THREE.Mesh(new THREE.SphereGeometry(0.24, diffSeg, Math.max(12, Math.ceil(diffSeg / 2))), M.castIron), bx(rx), byW, 0)));
   }
+  bogieSt.add(pipeBetween(new THREE.Vector3(bx(rearAxles[0]), byW, 0), new THREE.Vector3(bx(rearAxles[1]), byW, 0), 0.048, M.darkSteel, 'driveShaftTandem', 8));
+  for (const sz of [-railZ, +railZ]) {
+    bogieSt.add(nm('rearSuspensionBeam', at(rbox(1.56, 0.26, 0.12, M.darkSteel, BEVEL_PRESET.plate), 0, 0, sz)));
+  }
+  mergeStaticByMaterial(bogieSt, 'rearBogie');
+  rearBogie.group.add(bogieSt);
+  parent.add(rearBogie.group);
+  // Poros kopel / driveshaft dari transmisi bawah kabin ke gardan belakang 1 (ujung masuk rumah gardan, aman saat bogie mengayun)
+  staticG.add(pipeBetween(new THREE.Vector3(cabX0 + 0.40, 0.66, 0), new THREE.Vector3(rearAxles[0], WHEEL_R, 0), 0.055, M.darkSteel, 'driveShaftMain', 8));
 
   // Tangki BBM silinder + 2 braket J-bracket + tutup tangki & pijakan
   const midGapX = (cabX0 + rearAxles[0] + WHEEL_R + 0.28) * 0.5;
@@ -797,7 +826,11 @@ export function buildCabAndChassis(parent, cfg, mats) {
   // Kopling Fifth Wheel + catwalk kerja khusus Varian 2
   if (isTractor) {
     staticG.add(nm('fifthWheelBase', at(rbox(1.10, 0.18, 1.04, M.darkSteel, BEVEL_PRESET.steel), fifthX, railYTop + 0.09, 0)));
-    staticG.add(nm('fifthWheelPlate', at(cyl(0.52, 0.56, 0.10, M.castIron, 18), fifthX, fifthY - 0.04, 0)));
+    // Pelat fifth wheel mengangguk maju-mundur di pin trunnion bersama trailer (joint trailerPitch, R-KIN-01):
+    // poros angguk = FIFTH_PITCH_DY di bawah titik kingpin (📐 fifth wheel semi-oscillating berayun di braket samping).
+    fifthTilt = pivot('fifthWheelTilt', fifthX, fifthY + FIFTH_PITCH_DY, 0);
+    fifthTilt.add(nm('fifthWheelPlate', at(cyl(0.52, 0.56, 0.10, M.castIron, 18), 0, -0.04 - FIFTH_PITCH_DY, 0)));
+    parent.add(fifthTilt);
     const cwLen = Math.max(0.7, cabX0 - (fifthX + 0.72));
     staticG.add(nm('tractorCatwalk', at(rbox(cwLen, 0.05, 1.12, M.grating, { bevel: 0.004, seg: 1 }), cabX0 - cwLen * 0.5 - 0.12, railYTop + 0.04, 0)));
   }
@@ -811,12 +844,12 @@ export function buildCabAndChassis(parent, cfg, mats) {
     { x: frontAxleX, z: +1.04, dual: false, steerable: true },
   ];
   for (const rx of rearAxles) {
-    wheelSpecs.push({ x: rx, z: -0.875, dual: true, steerable: false });
-    wheelSpecs.push({ x: rx, z: +0.875, dual: true, steerable: false });
+    wheelSpecs.push({ x: rx, z: -0.875, dual: true, steerable: false, bogie: rearBogie });
+    wheelSpecs.push({ x: rx, z: +0.875, dual: true, steerable: false, bogie: rearBogie });
   }
   const wheelSet = createWheelSet(parent, wheelSpecs, 'truckWheel');
 
-  return { wheelSet, staticG, archR };
+  return { wheelSet, staticG, archR, fifthTilt, rearBogie };
 }
 
 // Komponen Terpal Gulung Anti-Hujan (Roll-Over Tarp) — busur & terpal memakai 1 persamaan kurva sinus eksak

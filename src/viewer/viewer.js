@@ -22,8 +22,12 @@ import bulkCarrier from '../assets/kapal/bulk-carrier/index.js';
 import enclosedConveyor from '../assets/angkut/enclosed-conveyor/index.js';
 import grainSilo from '../assets/simpan/grain-silo/index.js';
 import bucketElevator from '../assets/angkut/bucket-elevator/index.js';
+import barge from '../assets/kapal/barge/index.js';
+import weighbridge from '../assets/infrastruktur/weighbridge/index.js';
+import shipUnloader from '../assets/alat/ship-unloader/index.js';
+import shiploader from '../assets/alat/shiploader/index.js';
 
-const REGISTRY = [container, bollard, fender, quay, breakwater, ecoHopper, grabCrane, bulkTruck, bulkCarrier, enclosedConveyor, grainSilo, bucketElevator];
+const REGISTRY = [container, bollard, fender, quay, breakwater, ecoHopper, grabCrane, bulkTruck, bulkCarrier, enclosedConveyor, grainSilo, bucketElevator, barge, weighbridge, shipUnloader, shiploader];
 
 // ---------- Renderer, scene, cahaya ----------
 const app = document.getElementById('app');
@@ -463,7 +467,7 @@ function build({ reframe = true } = {}) {
   if (state.mode === 'Galeri') {
     let x = 0;
     // Aset lingkungan/perairan besar (dengan laut sendiri) tidak ikut galeri darat
-    const defs = REGISTRY.filter((d) => !['quay', 'breakwater', 'bulkCarrier'].includes(d.id));
+    const defs = REGISTRY.filter((d) => !['quay', 'breakwater', 'bulkCarrier', 'barge'].includes(d.id));
     for (const def of defs) {
       // Di galeri, konteks besar (kapal, laut) dimatikan supaya semua aset berdiri di lantai yang sama.
       const extra = def.id === 'bollard' ? { showRope: false } : {};

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { M } from '../../../core/materials.js';
 import {
   rbox, cyl, extrude, pipeBetween, arcSeg,
-  BEVEL_PRESET, at, nm, mergeStaticByMaterial,
+  BEVEL_PRESET, at, nm, mergeStaticByMaterial, mergeStaticUpright,
 } from '../../../core/helpers.js';
 import { createBolt } from '../../../komponen/fasteners.js';
 
@@ -521,14 +521,9 @@ export function buildConveyorHousing(spec, mats, worldRoot, runRoot) {
     headCenterWorld.x, chuteOutY + 0.07, 0
   )));
 
-  // Merge selubung statis miring ke grup tegak di worldRoot agar Box3 & ground viewer akurat 100% (R-SCALE-01)
+  // Selubung statis miring digabung di grup tegak worldRoot agar Box3 & lantai Viewer akurat (R-SCALE-01)
   runRoot.add(staticRun);
-  runRoot.updateMatrixWorld(true);
-  const mergedHousingWorld = new THREE.Group();
-  mergedHousingWorld.name = 'housingMergedWorld';
-  worldRoot.add(mergedHousingWorld);
-  mergedHousingWorld.attach(staticRun);
-  mergeStaticByMaterial(mergedHousingWorld, 'housingStatic', { recursive: true });
+  mergeStaticUpright(staticRun, worldRoot, 'housingStatic');
   mergeStaticByMaterial(staticWorld, 'chuteStatic', { recursive: true });
   runRoot.add(glassGroup);
   worldRoot.add(staticWorld);

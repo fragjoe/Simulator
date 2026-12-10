@@ -17,7 +17,7 @@ import {
   mergeStaticByMaterial,
 } from '../../../core/helpers.js';
 import { createBulkCargoVolume } from '../../../komponen/bulk-cargo.js';
-import { createWheelSet, buildRollTarp, buildCurvedTandemFender, createReflectorTexture, WHEEL_R } from './cab.js';
+import { createWheelSet, buildRollTarp, buildCurvedTandemFender, createReflectorTexture, createBogie, WHEEL_R, FIFTH_PITCH_DY } from './cab.js';
 
 const PI = Math.PI;
 
@@ -46,7 +46,11 @@ function buildHopperBowlMesh(lenTop, widTop, lenBot, widBot, height, mat) {
   return m;
 }
 
-export function buildHopperTrailer(parent, cfg, mats, { showCargo = true } = {}) {
+// Batas angguk trailer di fifth wheel (❓ asumsi: fifth wheel umum bisa ±15°; di sini dibatasi ±4° karena pelat
+// kingpin hanya ±8 cm di atas spakbor tandem traktor (R-COLL-03); puncak/kaki ramp 5 % hanya butuh ±2,9°).
+export const TRAILER_PITCH_MAX = 4;
+
+export function buildHopperTrailer(parent, cfg, mats, { showCargo = true, fifthTilt = null } = {}) {
   const {
     fifthX,       // +2.75 m (pusat kingpin di atas fifth wheel traktor)
     fifthY,       // 1.24 m
@@ -59,7 +63,13 @@ export function buildHopperTrailer(parent, cfg, mats, { showCargo = true } = {})
   // Pivot utama trailer tepat di kingpin fifth wheel!
   // Koordinat lokal trailer: x = 0 di kingpin; muka depan di +1.20 m, ekor belakang di -11.00 m (total 12.20 m = 40 ft 📐)
   const trailerPivot = pivot('hopperTrailer', fifthX, 0, 0);
+  // Belok (yaw) di kingpin lalu angguk (pitch) di sumbu lintang trailer: urutan YZX = yaw di rangka traktor,
+  // angguk di rangka trailer yang sudah berbelok (R-KIN-01: pivot di engsel nyata fifth wheel).
+  trailerPivot.rotation.order = 'YZX';
   parent.add(trailerPivot);
+  const pitchAxisY = fifthY + FIFTH_PITCH_DY; // sumbu angguk = pin trunnion fifth wheel (sama dengan cab.js)
+  const _q = new THREE.Quaternion();
+  const _axis = new THREE.Vector3();
 
   const txMax = +1.20;
   const txMin = -11.00;
@@ -140,14 +150,20 @@ export function buildHopperTrailer(parent, cfg, mats, { showCargo = true } = {})
 
   // --- 4. Rangka Tandem Belakang Trailer (menempel rapat 0 celah ke dek belakang!), Spakbor ber-braket, Tangga & Platform ---
   const trailerAxles = [-9.25, -10.57];
+  // Bogie tandem trailer: gandar & pegas suspensi mengayun di trunnion tengah pegas (x = -9,91, y = 0,86)
+  const trailerBogie = createBogie('trailerBogie', -9.91, 0.86);
+  const tBogieSt = new THREE.Group();
   for (const sz of [-0.46, +0.46]) {
     trailerStatic.add(nm('trailerRearSubframe', at(rbox(2.72, 0.44, 0.14, M.darkSteel, BEVEL_PRESET.steel), -9.90, 1.38, sz)));
     // Pegas suspensi menghubungkan gardan tandem ke subframe (0 melayang!)
-    trailerStatic.add(nm('trailerSuspensionBeam', at(rbox(1.56, 0.54, 0.12, M.darkSteel, BEVEL_PRESET.plate), -9.91, 0.86, sz)));
+    tBogieSt.add(nm('trailerSuspensionBeam', at(rbox(1.56, 0.54, 0.12, M.darkSteel, BEVEL_PRESET.plate), 0, 0, sz)));
   }
   for (const rx of trailerAxles) {
-    trailerStatic.add(nm('trailerAxleBeam', at(rbox(0.16, 0.16, 1.50, M.darkSteel, BEVEL_PRESET.plate), rx, WHEEL_R, 0)));
+    tBogieSt.add(nm('trailerAxleBeam', at(rbox(0.16, 0.16, 1.50, M.darkSteel, BEVEL_PRESET.plate), rx + 9.91, WHEEL_R - 0.86, 0)));
   }
+  mergeStaticByMaterial(tBogieSt, 'trailerBogie');
+  trailerBogie.group.add(tBogieSt);
+  trailerPivot.add(trailerBogie.group);
   // Spakbor tandem LENGKUNG asli + 3 batang braket ke subframe + mudflap karet
   for (const sz of [-1, +1]) {
     const fender = buildCurvedTandemFender(-10.57, -9.25, WHEEL_R, 0.68, M.darkSteel);
@@ -267,8 +283,8 @@ export function buildHopperTrailer(parent, cfg, mats, { showCargo = true } = {})
   // --- 8. 8 Roda Tandem Belakang Trailer dalam InstancedMesh (`R-PERF-01`) ---
   const trailerWheels = [];
   for (const rx of trailerAxles) {
-    trailerWheels.push({ x: rx, z: -0.875, dual: true, steerable: false });
-    trailerWheels.push({ x: rx, z: +0.875, dual: true, steerable: false });
+    trailerWheels.push({ x: rx, z: -0.875, dual: true, steerable: false, bogie: trailerBogie });
+    trailerWheels.push({ x: rx, z: +0.875, dual: true, steerable: false, bogie: trailerBogie });
   }
   const wheelSet = createWheelSet(trailerPivot, trailerWheels, 'trailerWheel');
 
@@ -282,10 +298,17 @@ export function buildHopperTrailer(parent, cfg, mats, { showCargo = true } = {})
   let cargoLvl = 0.80;
   let cargoEnabled = Boolean(showCargo);
   let artDeg = 0;
+  let pitchDeg = 0; // + = ekor trailer turun (puncak ramp), - = ekor naik (kaki ramp)
   let lgFrac = 0;
 
   const sync = () => {
-    trailerPivot.rotation.y = THREE.MathUtils.degToRad(artDeg);
+    const pitchRad = THREE.MathUtils.degToRad(pitchDeg);
+    trailerPivot.rotation.set(0, THREE.MathUtils.degToRad(artDeg), pitchRad);
+    // Putar di sekitar sumbu angguk (x = fifthX, y = pitchAxisY), bukan di y = 0: posisi = P + A − R·A
+    _q.setFromEuler(trailerPivot.rotation);
+    _axis.set(0, pitchAxisY, 0).applyQuaternion(_q);
+    trailerPivot.position.set(fifthX - _axis.x, pitchAxisY - _axis.y, -_axis.z);
+    if (fifthTilt) fifthTilt.rotation.z = pitchRad;
     // Landing gear: 0 = terlipat di y = 0.46 m; 1 = sepatu menapak tepat y = 0.000 m!
     lgLowerG.position.y = THREE.MathUtils.lerp(0.46, 0.0, lgFrac);
 
@@ -323,6 +346,14 @@ export function buildHopperTrailer(parent, cfg, mats, { showCargo = true } = {})
       artDeg = THREE.MathUtils.clamp(deg, -35, 35);
       sync();
     },
+    applyPitch: (deg) => {
+      pitchDeg = THREE.MathUtils.clamp(deg, -TRAILER_PITCH_MAX, TRAILER_PITCH_MAX);
+      sync();
+    },
+    // Data geometri untuk menapakkan trailer di permukaan miring (dipakai aset lain, mis. W jembatan timbang)
+    pitchAxis: { x: fifthX, y: pitchAxisY },
+    axlesLocal: trailerAxles.slice(),
+    trailerBogie,
     applyLandingGear: (v) => {
       lgFrac = THREE.MathUtils.clamp(v, 0, 1);
       sync();
@@ -340,6 +371,7 @@ export function buildHopperTrailer(parent, cfg, mats, { showCargo = true } = {})
       gateFrac,
       cargoLvl,
       artDeg,
+      pitchDeg,
       lgFrac,
       pouring: cargoEnabled && gateFrac > 0.10 && cargoLvl > 0.04,
     }),

@@ -6,7 +6,7 @@
 
 ## 2. Masukan (file hulu)
 - `spek/<aset>.md` yang sudah disetujui.
-- `src/core/helpers.js` (`BEVEL_PRESET`, `rbox`, `cyl`, `lathe`, `tube`, `pipeBetween`, `extrude`, `ibeam`, `gussetPlate`, `applyBoxUV`, `mergeStaticByMaterial`, `nm`), `materials.js` (`paint`, `paintedPlate`, `M.grating`, `M.*`), `asset.js`, `anim.js`, `rng.js`.
+- `src/core/helpers.js` (`BEVEL_PRESET`, `rbox`, `cyl`, `lathe`, `tube`, `pipeBetween`, `extrude`, `ibeam`, `gussetPlate`, `applyBoxUV`, `mergeStaticByMaterial`, `mergeStaticUpright`, `nm`), `materials.js` (`paint`, `paintedPlate`, `M.grating`, `M.*`), `asset.js`, `anim.js`, `rng.js`.
 - `src/komponen/` (cek apakah `ladder.js`, `fasteners.js`, `sea.js`, `bulk-cargo.js` bisa dipakai ulang).
 - `skills/inti/_bersama/konvensi-penamaan.md` & `aturan-anti-slop.md`.
 
@@ -16,7 +16,7 @@
 3. Terapkan `R-SCALE-01` & `R-PROP-01` (satu sumber kebenaran ukuran + batas sub-zona; mesh efek `visible = false` diparkir `scale ≤ 0,01` di dalam bodi), `R-ORDER-01` (bangun berurut sesuai urutan kategori di spek: dasar `y = 0` → struktur → engsel/gerak → bodi → detail, tuntas sekaligus tanpa berhenti minta konfirmasi per bagian), `R-KIN-01` & `R-KIN-02` (pivot di engsel nyata, pemandu teleskopik, dongkrak 2 fase, `demo(t)` deterministik & aman `y = 0`), `R-MATE-01` (posisi dihitung dari permukaan penopang, bukan angka lepas), `R-BEVEL-01` (`BEVEL_PRESET` per material), `R-FORM-01`, `R-FORM-02` & `R-SMOOTH-01` (profil asli `ibeam` + `gussetPlate`, `pipeBetween`, `lathe`/`extrude` otomatis `arcSeg`/`smoothCreased`, *lofting* terindeks & sudut miring selaras induk), `R-SURF-01` & `R-MESH-01` (garis/trim/terpal dari kurva induk aman dari bevel, *normal* menghadap keluar, lubang fisik & tebal dinding nyata), `R-MAT-01` & `R-LOOK-01` (tekstur prosedural `materials.js` + UV seragam + pemisahan kontras terang-gelap/`roughness`), `R-BULK-01` (`bulk-cargo.js` untuk wadah curah), serta bebas bentrok pose ekstrem & tali-puli (`R-COLL-03`).
 4. Gunakan ID kode **bahasa Inggris** (`mesh.name`, parameter, joint, socket) + label tampilan **bahasa Indonesia** + `presets` sesuai spek.
 5. Tandai setiap asumsi di komentar kode (`// ❓ asumsi: ...`).
-6. Optimasi performa (`R-PERF-01`): gabungkan mesh statis bermaterial sama dengan `mergeStaticByMaterial` dari `src/core/helpers.js`, dan pakai `InstancedMesh` untuk komponen berulang.
+6. Optimasi performa (`R-PERF-01`): gabungkan mesh statis bermaterial sama dengan `mergeStaticByMaterial` dari `src/core/helpers.js` (bagian statis di dalam grup miring/berputar pakai `mergeStaticUpright` ke grup tegak, `R-SCALE-01`), dan pakai `InstancedMesh` untuk komponen berulang.
 7. Daftarkan aset di `REGISTRY` dalam `src/viewer/viewer.js` dan langsung lanjut ke `qc-anti-slop` sebelum melapor selesai.
 
 ## 4. Keluaran (file tujuan)

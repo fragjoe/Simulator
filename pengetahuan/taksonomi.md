@@ -13,11 +13,12 @@
 | `F` | `tambat/fender` | Fender kerucut | Sudah ada |
 | `D` | `infrastruktur/quay` | Segmen dermaga | Sudah ada |
 | `P` | `infrastruktur/breakwater` | Pemecah ombak | Sudah ada |
-| `K` | `kapal/bulk-carrier` | Kapal curah / Tongkang | Menunggu QC visual (Panamax/Supramax/Handysize selesai; Tongkang menyusul) |
+| `K` | `kapal/bulk-carrier` | Kapal curah | Menunggu QC visual (Panamax/Supramax/Handysize) |
+| `N` | `kapal/barge` | Tongkang curah (270 / 300 / 330 ft) | Menunggu QC visual |
 | `G` | `alat/grab-crane` | Grab crane pelabuhan (MHC) | Selesai teknis — menunggu QC visual (LHM 550 & LHM 420) |
 | `H` | `alat/eco-hopper` | Eco-hopper anti-debu | Selesai (Tahap C) |
-| `U` | `alat/ship-unloader` | Ship unloader kontinu | Rencana Tahap C |
-| `L` | `alat/shiploader` | Shiploader dermaga | Rencana Tahap C |
+| `U` | `alat/ship-unloader` | Ship unloader kontinu | Selesai teknis — menunggu QC visual (Pneumatis / Rantai / Sekrup; gauge `12` & `30,48 m`) |
+| `L` | `alat/shiploader` | Shiploader dermaga | Selesai teknis — menunggu QC visual (Panamax 1.400 / Supramax 800 TPH, 5 skema warna) |
 | `V` | `angkut/enclosed-conveyor` | Conveyor tertutup | Selesai teknis — menunggu QC visual (Sabuk & Rantai; *Apron* / Tanjakan 15° / Galeri) |
 | `E` | `angkut/bucket-elevator` | Bucket elevator | Selesai teknis — menunggu QC visual (`18 / 24 / 30 m`; *Y-diverter* 2 arah & tunggal) |
 | `S` | `simpan/grain-silo` | Silo & gudang biji-bijian | Selesai teknis — menunggu QC visual (Flat-Bottom / Hopper Drive-Through / Gudang Datar) |
@@ -32,7 +33,7 @@
 
 | Jenis | Tipe / Kelas | Tutup Palka (*Hatch Cover*) [👤] | Ukuran & Kapasitas Acuan (`📐`) |
 |---|---|---|---|
-| **Tongkang (*Barge*)** | Tongkang sungai/pesisir *(populer `270–300 ft`)* | Penutup ponton / terpal geser [❓] | LOA `60–90 m` (`270 ft` `±5k–6k t`, `300 ft` `±7,5k–8k t` [📷 `REF-012`]), lebar `10,7–16,5 m`, sarat `2,7–3,6 m`, *gearless* + *tugboat* (`BHP` & `Bollard Pull`) |
+| **Tongkang (*Barge*, aset `N`)** | Tongkang sungai/pesisir *(populer `270–300 ft`)* | Terbuka atau terpal biasa di atas gundukan [👤/📷 `REF-021`] | LOA `60–90 m` (`270 ft` `±5k–6k t`, `300 ft` `±7,5k–8k t` [📷 `REF-012`]), lebar `10,7–16,5 m`, sarat `2,7–3,6 m`, *gearless* + *tugboat* (`BHP` & `Bollard Pull`) |
 | **Tongkang (*Barge*)** | Tongkang laut (*Seagoing*, populer `330 ft`) | Penutup ponton baja [❓] | LOA `76–122 m` (`330 ft` `±10k–12k t` [📷 `REF-012`]), lebar `22–30+ m`, sarat `4,5–6+ m`, *gearless* + *tugboat* |
 | **Kapal Curah (*Bulk Carrier*)** | *Handysize* | Lipat depan-belakang (*folding*) [👤] | `10k–40k DWT`, LOA `130–180 m`, lebar `22–28 m`, sarat `8–11 m`, umumnya *geared* |
 | **Kapal Curah (*Bulk Carrier*)** | *Supramax / Ultramax* | Lipat depan-belakang (*folding*) [👤] | `50k–65k DWT`, LOA `190–200 m`, lebar `32–34 m`, sarat `12–13 m`, 4 crane (`30–40 t`) |

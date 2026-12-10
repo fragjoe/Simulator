@@ -19,7 +19,7 @@
 
 | Zona | Posisi `Z` (❓ perkiraan dari bibir dermaga `z = 0`) | Aset yang berada di zona ini | Peran utama |
 |---|---|---|---|
-| **Zona 1 — Perairan & Tambat (*Berth*)** | `z > 0` (sisi laut) | Kapal curah / Tongkang (`K`), *Fender* (`F`), *Bollard* (`B`), Pemecah ombak (`P`, di mulut pelabuhan) | Menambatkan kapal dengan aman dan meredam benturan lambung saat pasang surut & bongkar muat. |
+| **Zona 1 — Perairan & Tambat (*Berth*)** | `z > 0` (sisi laut) | Kapal curah (`K`) / Tongkang (`N`), *Fender* (`F`), *Bollard* (`B`), Pemecah ombak (`P`, di mulut pelabuhan) | Menambatkan kapal dengan aman dan meredam benturan lambung saat pasang surut & bongkar muat. |
 | **Zona 2 — Apron Dermaga & Rel Alat** | `z = 0` s.d. `-40 m` [❓] | Dermaga (`D`), *Grab Crane* (`G`), *Eco-Hopper* (`H`), *Ship Unloader* (`U`), *Shiploader* (`L`), *Conveyor* dermaga tertutup (`V`) | Area kerja utama serah terima muatan antara palka kapal dan jalur darat. |
 | **Zona 3 — Koridor Transfer & Jalur Truk** | `z = -40 m` s.d. `-75 m` [❓] | Menara transfer *conveyor* (`V`), jalur jalan truk curah, **Jembatan Timbang** (`W`), Truk Curah (`T`) | Memisahkan arus *conveyor* dan arus truk, serta menimbang truk masuk/keluar (`80–120 t` [📐]). |
 | **Zona 4 — Penyimpanan Tertutup** | `z = -75 m` s.d. `-140 m` [❓] | *Bucket Elevator* (`E`), jembatan galeri atas, deretan **Silo** (`S`) & Gudang tertutup (`S`), pos muat truk darat | Menyimpan gandum/jagung kering terlindung hujan & hama, sekaligus menyalurkan kembali ke dermaga saat muat. |
@@ -54,7 +54,8 @@ Setiap *socket* memiliki tipe agar aset hanya tersambung ke pasangan yang masuk 
 | Tipe *Socket* | Pemilik (Penyedia) | Pasangan (Pemakai) | Keterangan serah terima |
 |---|---|---|---|
 | `mooring_line` | `B` Bollard (`neck`), `D` Dermaga (`bollard_N`) | `K` Kapal (`chock_N`) | Titik ikat tali tambat menahan posisi kapal. |
-| `hull_fender` | `F` Fender (`panelFace`), `D` Dermaga (`fender_N`) | `K` Kapal (`portHullContact`) | Bidang sentuh lambung kiri kapal saat sandar. |
+| `hull_fender` | `F` Fender (`panelFace`), `D` Dermaga (`fender_N`) | `K` Kapal, `N` Tongkang (`portHullContact`) | Bidang sentuh lambung kiri kapal saat sandar. |
+| `tow_line` | `N` Tongkang (`towPoint`, pelat segitiga tali kekang di haluan) | Kapal tunda (*tug*, aset menyusul) | Titik tarik tongkang oleh kapal tunda; sementara belum berpasangan. |
 | `rail_track` | `D` Dermaga (`seaRail`, `landRail`) | `U` Ship Unloader, `L` Shiploader, `H` Eco-Hopper rel, `G` Grab Crane rel | Jalur gerak *traveling* menyusuri sumbu `X` sepanjang palka. |
 | `hatch_opening` | `K` Kapal (`hold_1` .. `hold_N`) | `G` Grab, `U` Ship Unloader (ujung hisap/leg), `L` Shiploader (ujung *trimming chute*) | Bukaan palka tempat biji diambil atau dituang; **terkunci saat hujan**. |
 | `grain_drop` | `G` Grab (`grabMouth`), `H` Eco-Hopper (`dischargeChute`), `S` Silo (`bottomOutlet`) | `H` Eco-Hopper (`intakeMouth`), `V` Conveyor (`feedIn`), `T` Truk Curah (`cargoBedIn`) | Titik jatuh muatan biji-bijian oleh gravitasi. |

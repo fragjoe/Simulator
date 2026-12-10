@@ -18,7 +18,8 @@ Setiap aset yang didaftarkan di `REGISTRY` (`src/viewer/viewer.js`) memiliki kod
 | `F` | Fender (*bantalan dermaga*) | `tambat/fender` |
 | `D` | Quay (*dermaga*) | `infrastruktur/quay` |
 | `P` | Breakwater (*pemecah ombak*) | `infrastruktur/breakwater` |
-| `K` | Bulk Carrier / Barge (*kapal curah / tongkang*) | `kapal/bulk-carrier` |
+| `K` | Bulk Carrier (*kapal curah*) | `kapal/bulk-carrier` |
+| `N` | Barge (*tongkang curah*, aset terpisah dari `K` sejak §95) | `kapal/barge` |
 | `G` | Grab Crane (*derek capit*) | `alat/grab-crane` |
 | `H` | Eco-Hopper (*corong anti-debu*) | `alat/eco-hopper` |
 | `U` | Ship Unloader (*pembongkar kontinu*) | `alat/ship-unloader` |

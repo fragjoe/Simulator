@@ -116,6 +116,8 @@
 | `tipAngle` | Sudut jungkit bak | `tipper` | `fn` | Engsel belakang `tipperBed` (sumbu `Z`), otomatis menggerakkan *tailgate* tegak & silinder 4 tingkat | `0° .. 48°` | `0°` | `📐`/`👤` |
 | `hopperGate` | Buka pintu corong bawah | `hopperTrailer` | `fn` | Translasi geser 2 pintu corong bawah + aliran tuang biji | `0 .. 1` | `0` | `📐` |
 | `articulation` | Sudut belok trailer (*Fifth Wheel*) | `hopperTrailer` | `fn` | Rotasi `Y` di pusat *fifth wheel* | `-35° .. +35°` | `0°` | `📐` |
+| `trailerPitch` | Angguk trailer (*Fifth Wheel*) | `hopperTrailer` | `fn` | Rotasi `Z` di pin trunnion *fifth wheel* (6 cm di bawah kingpin) | `-4° .. +4°` | `0°` | `❓` (§98) |
+| `rearBogie` / `trailerBogie` | Ayun bogie tandem (*walking beam*) | semua / `hopperTrailer` | `fn` | Rotasi `Z` di trunnion tengah pegas tandem | `-6° .. +6°` | `0°` | `❓` (§98) |
 | `landingGear` | Kaki penyangga trailer | `hopperTrailer` | `fn` | Turun 2 fase (`R-KIN-02`: `0` terlipat aman jalan, `1` sepatu menapak tepat `y = 0`) | `0 .. 1` | `0` | `📐` |
 | `steerAngle` | Kemudi roda depan | Semua | `fn` | Rotasi `Y` 2 ban depan (uji bebas sasis & lengkung roda `R-COLL-03`) | `-35° .. +35°` | `0°` | `📐` |
 | `wheelTravel` | Gerak jalan / gelinding roda | Semua | `fn` | Rotasi gelinding 10 / 18 ban (`-dist / 0,54 m`) | `-30 m .. +30 m` | `0 m` | `📐` |

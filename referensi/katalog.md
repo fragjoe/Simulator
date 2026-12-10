@@ -53,3 +53,4 @@ REF-0xx  <nama-file-atau-sumber>
 | `REF-019` | `L` Shiploader — NEUERO, Bühler Portaload/Portalink, thyssenkrupp, Siwertell, Cimbria Moduflex (rel, biji-bijian) | Katalog/halaman produk (`📐`/`❓`) | `referensi/kartu/shiploader.md` | `spek/shiploader.md` | Aktif |
 | `REF-020` | `W` Jembatan Timbang — Rice Lake SURVIVOR OTR (baja/beton) & Mettler Toledo VTS101, above-ground | Datasheet (`📐`/`❓`) | `referensi/kartu/weighbridge.md` | `spek/weighbridge.md` | Aktif |
 | `REF-021` | Tongkang Curah — Deck barge 270 / 300 / 330 ft (Blackpink 331 BKI, broker 300 ft, spek 180 ft) | Datasheet/iklan (`📐`/`❓`) | `referensi/kartu/barge.md` | `spek/barge.md` | Aktif |
+| `REF-022` | `A` Kapal Tunda — tug penarik tongkang Indonesia 1.200 / 2.000 / 3.200 HP (Cavalo Marinho 18, Karya Pacific 2232/TRAder 2700, broker BKI) | Iklan/ulasan (`📐`/`❓`) | `referensi/kartu/tugboat.md` | `spek/tugboat.md` | Aktif |

@@ -56,8 +56,7 @@ src/komponen/                    ladder.js, fasteners.js, sea.js, bulk-cargo.js,
 src/dunia/, src/adegan/          kerangka folder (kosong, siap diisi)
 src/assets/custom-presets.json   preset kustom yang disimpan user dari Viewer
 src/assets/muatan/container/     index.js, doors.js (C)
-src/assets/tambat/bollard/       index.js (B)
-src/assets/tambat/fender/        index.js (F)
+src/assets/tambat/bollard/, tambat/fender/  index.js (B, F)
 src/assets/infrastruktur/quay/   index.js (D)
 src/assets/infrastruktur/breakwater/  index.js, armour.js (P)
 src/assets/infrastruktur/weighbridge/ index.js, deck.js, approach.js, control.js (W)
@@ -65,14 +64,14 @@ src/assets/alat/eco-hopper/      index.js, undercarriage.js, mechanisms.js (H)
 src/assets/alat/grab-crane/      index.js, undercarriage.js, boom.js, attachments.js (G)
 src/assets/kendaraan/bulk-truck/ index.js, cab.js, tipper.js, hopper-trailer.js (T)
 src/assets/kapal/bulk-carrier/   index.js, hull.js, hatches.js, superstructure.js, deck-crane.js (K)
-src/assets/kapal/barge/          index.js, hull.js, deck.js, cargo.js (N)
+src/assets/kapal/barge/ (N), kapal/tugboat/ (A)  index.js, hull.js, deck.js + cargo.js (N) / house.js (A)
 src/assets/angkut/enclosed-conveyor/ index.js, trestle.js, housing.js, mechanisms.js (V)
 src/assets/angkut/bucket-elevator/   index.js, tower.js, casing.js, mechanisms.js (E)
 src/assets/alat/ship-unloader/   index.js, gantry.js, turret.js, boom.js, intake.js, parts.js (U)
 src/assets/alat/shiploader/      index.js, kit.js, portal.js, boom.js, chute.js, feed.js (L)
 src/assets/simpan/grain-silo/    index.js, flat-silo.js, hopper-silo.js, warehouse.js (S)
 tools/spike/                     webgpu.html, webgpu.js, run-spike.mjs (spike sementara)
-tools/qc/                        qc-playwright.mjs, qc-batch-awal.mjs, qc-eco-hopper.mjs, qc-grab-crane.mjs, qc-bulk-truck.mjs, qc-bulk-carrier.mjs, qc-enclosed-conveyor.mjs, qc-grain-silo.mjs, qc-bucket-elevator.mjs, qc-ship-unloader.mjs, qc-barge.mjs, qc-shiploader.mjs, cek-faceting.mjs, cek-box3.mjs, cek-dokumen.mjs
+tools/qc/                        qc-playwright.mjs, qc-batch-awal.mjs, qc-eco-hopper.mjs, qc-grab-crane.mjs, qc-bulk-truck.mjs, qc-bulk-carrier.mjs, qc-enclosed-conveyor.mjs, qc-grain-silo.mjs, qc-bucket-elevator.mjs, qc-ship-unloader.mjs, qc-barge.mjs, qc-shiploader.mjs, qc-tugboat.mjs, cek-faceting.mjs, cek-box3.mjs, cek-dokumen.mjs
 tools/render/                    kerangka folder (kosong)
 profil/                          profil-proyek.md
 skills/inti/_bersama/            peta-skill.md, label-asal.md, aturan-anti-slop.md, konvensi-penamaan.md, anggaran-performa.md, daftar-cek-qc.md
@@ -113,7 +112,7 @@ catatan/                         HISTORI.md, glosarium.md, TEMUAN-blender-skills
     ✅ **`N` Tongkang Curah** (deck barge 270 / 300 / 330 ft, aset terpisah dari `K`): modular 4 file, lambung chine 45° + rake + twin skeg, dinding muatan 4 sisi bertiang H-beam, terpal biasa opsional (`tarpCover`), sarat dari berat biji nyata. QC Playwright 4 preset + 27 kombinasi, `cek-faceting` & `cek-box3` lulus 100% (`97,4k–115,2k` tris (≤ 120k saat terpal setengah tergulung), `42` mesh). **Menunggu QC visual user.** (§95)
 16. ✅ **`W` Jembatan Timbang** (Rice Lake SURVIVOR OTR / Mettler VTS101, above-ground): modular 4 file, default dek beton `18,3 m` + variasi dek baja `24,4 m`, ramp 5 % kedua ujung, pos operator/layar angka/lampu/palang/terminal, truk contoh `T` di atas dek. QC Playwright 4 preset, `cek-faceting` (W `0`/`0`) & `cek-box3` lulus 100% (`28,3k–45,8k` tris, `23–55` mesh tanpa truk). **Menunggu QC visual user.** (§96)
 17. ✅ **`L` Shiploader** (NEUERO Grain Loader 800 TPH / Bühler Portaload 1.400 TPH): modular 6 file, rel gauge `12 m`, boom tertutup luffing hidrolik, chute teleskopik anti-debu, tripper + conveyor penghubung `18°`, 5 skema warna. QC Playwright 5 preset, `cek-faceting` & `cek-box3` lulus 100% (`54,0k–96,4k` tris, `83–103` mesh). **Menunggu QC visual user.** (§97)
-    Aset *flow* selanjutnya: kapal tunda (*tug*, aset terpisah untuk menarik `N`).
+18. ✅ **`A` Kapal Tunda** (tug penarik tongkang 1.200 / 2.000 / 3.200 HP, acuan Cavalo Marinho 18 & Karya Pacific 2232, tipe towing): modular 4 file, kait tunda di busur rel + winch + 2 pelengkung tali, tali tunda terulur (joint) ke arah `N.towPoint`, Kort nozzle di kelas 3.200 HP, 5 skema warna. QC Playwright 5 preset, `cek-faceting` (`0` Major) & `cek-box3` lulus 100% (`112,5k–124,0k` tris, `81–86` mesh). **Menunggu QC visual user.** (§100)
 
 **Alat bantu QC:** 🔄 **Mode Edit Viewer** (§93): langkah 1 (tombol View/Edit, pohon bagian, gizmo, tarik sisi, panel angka, batal/ulang, Salin prompt) & langkah 3 (pengaman melayang/tembus) selesai & lulus uji headless; berikutnya versi 2 (manusia patokan, overlay foto, sapu joint, ukur jarak). **Menunggu QC visual user.**
 

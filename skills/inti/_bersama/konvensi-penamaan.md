@@ -20,6 +20,7 @@ Setiap aset yang didaftarkan di `REGISTRY` (`src/viewer/viewer.js`) memiliki kod
 | `P` | Breakwater (*pemecah ombak*) | `infrastruktur/breakwater` |
 | `K` | Bulk Carrier (*kapal curah*) | `kapal/bulk-carrier` |
 | `N` | Barge (*tongkang curah*, aset terpisah dari `K` sejak §95) | `kapal/barge` |
+| `A` | Tugboat (*kapal tunda* penarik tongkang, §100) | `kapal/tugboat` |
 | `G` | Grab Crane (*derek capit*) | `alat/grab-crane` |
 | `H` | Eco-Hopper (*corong anti-debu*) | `alat/eco-hopper` |
 | `U` | Ship Unloader (*pembongkar kontinu*) | `alat/ship-unloader` |

@@ -50,36 +50,34 @@ Simulator 3D industri maritim/pelabuhan dengan **Three.js murni prosedural**: se
 ```
 index.html                       viewer (importmap Three.js 0.160 WebGL, lil-gui, ikon Tabler, font Inter)
 serve.py                         server lokal tanpa cache + live reload + POST /__save-presets (python serve.py 5173)
-src/viewer/                      viewer.js (environment outdoor, GTAO, Animation player, preset JSON/localStorage), qc.js (klik via mergedParts, tembus lapis 1/N, hover 3D, V/Shift+V), editor.js (Mode Edit: koreksi bagian tanpa merge → Salin prompt untuk AI, §93), ui.css
+src/viewer/                      viewer.js (environment outdoor, GTAO, Animation player, preset JSON/localStorage, sidebar kiri berkategori + cari + hide), qc.js (klik via mergedParts, tembus lapis 1/N, hover 3D, V/Shift+V), editor.js (Mode Edit: koreksi bagian tanpa merge → Salin prompt untuk AI, §93), ui.css
 src/core/                        materials.js (tekstur prosedural deterministik: cat, pelat las, baja, karet, kisi grating, beton), helpers.js (BEVEL, BEVEL_PRESET, rbox, lathe, tube, pipeBetween, ibeam, gussetPlate, applyBoxUV, extrude terkompensasi, mergeStaticByMaterial ber-peta bagian mergedParts, mergeStaticUpright untuk grup miring, …), asset.js, anim.js, rng.js
 src/komponen/                    ladder.js, fasteners.js, sea.js, bulk-cargo.js, catenary.js
-src/dunia/, src/adegan/          kerangka folder (kosong, siap diisi)
+src/dunia/, src/adegan/          dunia 2 lapis (inti/ + terminal/curah-kering/) & 3 skenario deterministik (unloading, loading, rain-stop)
 src/assets/custom-presets.json   preset kustom yang disimpan user dari Viewer
 src/assets/muatan/container/     index.js, doors.js (C)
-src/assets/tambat/bollard/       index.js (B)
-src/assets/tambat/fender/        index.js (F)
-src/assets/infrastruktur/quay/   index.js (D)
-src/assets/infrastruktur/breakwater/  index.js, armour.js (P)
-src/assets/infrastruktur/weighbridge/ index.js, deck.js, approach.js, control.js (W)
+src/assets/tambat/bollard/, tambat/fender/  index.js (B, F)
+src/assets/infrastruktur/        quay/ (D), breakwater/ (P), weighbridge/ (W)
 src/assets/alat/eco-hopper/      index.js, undercarriage.js, mechanisms.js (H)
 src/assets/alat/grab-crane/      index.js, undercarriage.js, boom.js, attachments.js (G)
 src/assets/kendaraan/bulk-truck/ index.js, cab.js, tipper.js, hopper-trailer.js (T)
 src/assets/kapal/bulk-carrier/   index.js, hull.js, hatches.js, superstructure.js, deck-crane.js (K)
-src/assets/kapal/barge/          index.js, hull.js, deck.js, cargo.js (N)
+src/assets/kapal/barge/ (N), kapal/tugboat/ (A)  index.js, hull.js, deck.js + cargo.js (N) / house.js (A)
 src/assets/angkut/enclosed-conveyor/ index.js, trestle.js, housing.js, mechanisms.js (V)
-src/assets/angkut/bucket-elevator/   index.js, tower.js, casing.js, mechanisms.js (E)
+src/assets/angkut/bucket-elevator/   index.js, tower.js, casing.js, mechanisms.js (E); transfer-tower/ (X)
+src/assets/properti/                 high-mast-light/ (M), rail-buffer/ (R)
 src/assets/alat/ship-unloader/   index.js, gantry.js, turret.js, boom.js, intake.js, parts.js (U)
 src/assets/alat/shiploader/      index.js, kit.js, portal.js, boom.js, chute.js, feed.js (L)
 src/assets/simpan/grain-silo/    index.js, flat-silo.js, hopper-silo.js, warehouse.js (S)
 tools/spike/                     webgpu.html, webgpu.js, run-spike.mjs (spike sementara)
-tools/qc/                        qc-playwright.mjs, qc-batch-awal.mjs, qc-eco-hopper.mjs, qc-grab-crane.mjs, qc-bulk-truck.mjs, qc-bulk-carrier.mjs, qc-enclosed-conveyor.mjs, qc-grain-silo.mjs, qc-bucket-elevator.mjs, qc-ship-unloader.mjs, qc-barge.mjs, qc-shiploader.mjs, cek-faceting.mjs, cek-box3.mjs, cek-dokumen.mjs
-tools/render/                    kerangka folder (kosong)
+tools/qc/                        qc-playwright.mjs, qc-batch-awal.mjs, qc-<aset>.mjs (11 aset), qc-dunia-adegan.mjs, cek-faceting.mjs, cek-box3.mjs, cek-dokumen.mjs
+tools/render/                    kerangka folder (ditunda ke tahap berikutnya sesuai arahan user)
 profil/                          profil-proyek.md
 skills/inti/_bersama/            peta-skill.md, label-asal.md, aturan-anti-slop.md, konvensi-penamaan.md, anggaran-performa.md, daftar-cek-qc.md
 skills/inti/<skill>/SKILL.md     pencatat-referensi, spesifikasi-aset, bangun-aset, qc-anti-slop (stabil, disinkronkan saat ada aturan baru)
 pengetahuan/                     lingkup.md, model-domain.md, taksonomi.md, domain/curah-kering.md
 referensi/                       katalog.md (templat + indeks), kartu/*.md (kartu REF per aset)
-spek/                            TEMPLAT-SPEK.md
+spek/                            TEMPLAT-SPEK.md, dunia-terminal-curah.md, adegan-dan-render.md (+ spek per aset)
 catatan/                         HISTORI.md, glosarium.md, TEMUAN-blender-skills.md, temuan.md
 ```
 
@@ -109,13 +107,13 @@ catatan/                         HISTORI.md, glosarium.md, TEMUAN-blender-skills
 12. ✅ **`V` Conveyor Tertutup** (Sabuk Hi Roller/Bruks & Rantai Bühler/Tramco): modular 4 file, 3 susunan (`apron` `1,20 m`, `inclined 15°`, `gallery 6,4 m`), kaca intip multi-titik & pintu inspeksi + 5 perbaikan forensik. QC Playwright 6 konfigurasi & `cek-faceting` (`0` Major, `0` Minor) lulus 100% (`38,6k–63,5k` tris, `60–76` mesh); gabungan miring kini via `mergeStaticUpright` (§92). **Menunggu QC visual user.** (§89, §92)
 13. ✅ **`S` Silo & Gudang Biji-Bijian** (GSI 40-Series Flat-Bottom, GSI/CESCO Hopper Drive-Through, & Gudang Datar): modular 4 file + mode `cutaway` edukasi + 2 putaran revisi QC visual user. QC Playwright 6 konfigurasi & `cek-faceting` (`0` Major, `0` Minor) lulus 100% (`16,9k–56,4k` tris, `11–47` mesh). **Menunggu QC visual user.** (§90)
 14. ✅ **`E` Bucket Elevator** (Bühler RGEL / AGI Sweet / Chief Agri `18 / 24 / 30 m`, NFPA 61): modular 4 file (`bootIn 1,20 m`, kaki kembar kaca intip fisik, ember isi biji bergerak, *Y-diverter* 2 arah/tunggal, menara H-beam + tangga berkurung). QC Playwright 5 konfigurasi & `cek-faceting` (`0` Major, `0` Minor) lulus 100% (`71,1k–117,7k` tris, `65–72` mesh). **Menunggu QC visual user.** (§91)
-15. ✅ **`U` Ship Unloader** (Vigan NIV 600 pneumatis / Bühler Portalink rantai / Siwertell sekrup; gauge `12 m` & `30,48 m`): modular 6 file, jangkauan palka `K` 3 kelas (kosong & penuh) terbukti 100%, interlock kick-in `35°`. QC Playwright 6 konfigurasi, `cek-faceting` & `cek-box3` lulus 100% (`64,3k–71,9k` tris, `96–100` mesh). **Menunggu QC visual user.** (§94)
-    ✅ **`N` Tongkang Curah** (deck barge 270 / 300 / 330 ft, aset terpisah dari `K`): modular 4 file, lambung chine 45° + rake + twin skeg, dinding muatan 4 sisi bertiang H-beam, terpal biasa opsional (`tarpCover`), sarat dari berat biji nyata. QC Playwright 4 preset + 27 kombinasi, `cek-faceting` & `cek-box3` lulus 100% (`97,4k–115,2k` tris (≤ 120k saat terpal setengah tergulung), `42` mesh). **Menunggu QC visual user.** (§95)
-16. ✅ **`W` Jembatan Timbang** (Rice Lake SURVIVOR OTR / Mettler VTS101, above-ground): modular 4 file, default dek beton `18,3 m` + variasi dek baja `24,4 m`, ramp 5 % kedua ujung, pos operator/layar angka/lampu/palang/terminal, truk contoh `T` di atas dek. QC Playwright 4 preset, `cek-faceting` (W `0`/`0`) & `cek-box3` lulus 100% (`28,3k–45,8k` tris, `23–55` mesh tanpa truk). **Menunggu QC visual user.** (§96)
-17. ✅ **`L` Shiploader** (NEUERO Grain Loader 800 TPH / Bühler Portaload 1.400 TPH): modular 6 file, rel gauge `12 m`, boom tertutup luffing hidrolik, chute teleskopik anti-debu, tripper + conveyor penghubung `18°`, 5 skema warna. QC Playwright 5 preset, `cek-faceting` & `cek-box3` lulus 100% (`54,0k–96,4k` tris, `83–103` mesh). **Menunggu QC visual user.** (§97)
-    Aset *flow* selanjutnya: kapal tunda (*tug*, aset terpisah untuk menarik `N`).
+15. ✅ **`U` Ship Unloader** (pneumatis/rantai/sekrup, gauge `12`/`30,48 m`) & **`N` Tongkang Curah** (`270/300/330 ft`, terpal opsional): QC Playwright, `cek-faceting` (`0` Major) & `cek-box3` lulus 100%. **Menunggu QC visual user.** (§94–95)
+16. ✅ **`W` Jembatan Timbang** (`18,3/24,4 m`, ramp 5%) & **`L` Shiploader** (`800/1.400 TPH`, rel `12 m`): QC Playwright, `cek-faceting` & `cek-box3` lulus 100%. **Menunggu QC visual user.** (§96–97)
+17. ✅ **`A` Kapal Tunda** (`1.200/2.000/3.200 HP`, tipe towing, tali `towLineOut` ke `N.towPoint`): QC Playwright, `cek-faceting` (`0` Major) & `cek-box3` lulus 100%. **Menunggu QC visual user.** (§100)
+18. ✅ **3 Aset Properti (`X` Transfer Tower, `M` High-Mast Light, `R` Rail Buffer):** selesai teknis (`0` Major/`0` Minor, Box3 gap `0,000 m`), terdaftar di Viewer. **Menunggu QC visual user.** (§101)
+19. ✅ **Dunia 2 Lapis (`src/dunia/`) & 3 Skenario (`src/adegan/`) + Viewer:** `inti/` + `terminal/curah-kering/` (`46`/`42` aset, `cutawaySilo2: true`), 5 revisi QC (prosedur ketat, transfer lurus + galeri atas datar, `W_main` timur `x=124`, belok truk `R=12m`, palka `#2/#4/#5`) lulus 100% (`0` error/NaN, `detDiffs = 0`). `tools/render/` ditunda. **Menunggu QC visual & revisi user sekalian tes PC rumah (RTX 5060 Ti).** (§101–102)
 
-**Alat bantu QC:** 🔄 **Mode Edit Viewer** (§93): langkah 1 (tombol View/Edit, pohon bagian, gizmo, tarik sisi, panel angka, batal/ulang, Salin prompt) & langkah 3 (pengaman melayang/tembus) selesai & lulus uji headless; berikutnya versi 2 (manusia patokan, overlay foto, sapu joint, ukur jarak). **Menunggu QC visual user.**
+**Alat bantu QC:** 🔄 **Mode Edit Viewer** (§93): langkah 1 (View/Edit, pohon bagian, gizmo, tarik sisi, panel angka, batal/ulang, Salin prompt), langkah 3 (pengaman melayang/tembus), & perapihan UI selaras mode View (dock toggle, folder lipat, info statistik, bar sembunyi/isolasi, teks ringkas) selesai & lulus uji headless; berikutnya versi 2 (manusia patokan, overlay foto, sapu joint, ukur jarak). **Menunggu QC visual user.**
 
 **Skill inti alur aset** (`pencatat-referensi`, `spesifikasi-aset`, `bangun-aset`, `qc-anti-slop`) sudah stabil pasca Eco-Hopper dan disinkronkan saat ada aturan baru yang dipromosikan dari `catatan/temuan.md` (terakhir perluasan `R-COLL-02`, `R-SCALE-01`, `R-BULK-01` dari temuan `U`/`N`, §99). (§64, §84–86, §99)
 

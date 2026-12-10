@@ -194,7 +194,7 @@ function loadEdits() {
   const saved = readStore()[info.id];
   if (!saved?.edits) return;
   if (saved.sig !== JSON.stringify(info.params)) {
-    ed.lastLoadNote = 'Ada editan tersimpan untuk parameter/preset lain aset ini, tidak dimuat.';
+    ed.lastLoadNote = 'Editan tersimpan ada di preset lain.';
     return;
   }
   let missing = 0;
@@ -208,7 +208,7 @@ function loadEdits() {
     if (v.a) ed.anchors.set(o, { ...v.a });
     applySnap(o, { p: new THREE.Vector3().fromArray(v.p), q: new THREE.Quaternion().fromArray(v.q), s: new THREE.Vector3().fromArray(v.s) });
   }
-  if (missing) ed.lastLoadNote = `${missing} editan tersimpan tidak menemukan bagiannya lagi (nama bagian berubah?).`;
+  if (missing) ed.lastLoadNote = `${missing} editan lama tidak cocok.`;
 }
 
 // ---------- Batal / ulang ----------
@@ -913,7 +913,15 @@ function showPromptBox(text) {
     box = document.createElement('div');
     box.id = 'edPromptBox';
     box.className = 'ui-panel';
-    box.innerHTML = `<div class="ed-row"><b>Prompt untuk AI</b><span style="flex:1"></span><button class="ui-btn" data-x>${ic('x')}</button></div><textarea readonly></textarea>`;
+    box.innerHTML = `<div class="ed-prompt-head"><span class="ed-prompt-title">${ic('file-text')}<b>Prompt untuk AI</b></span><span style="flex:1"></span><button type="button" class="ui-btn ed-primary" data-copy>${ic('copy')}<span class="txt">Salin</span></button><button type="button" class="ui-btn" data-x>${ic('x')}</button></div><textarea readonly></textarea>`;
+    box.querySelector('[data-copy]').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(box.querySelector('textarea').value);
+        notice('Prompt tersalin.');
+      } catch {
+        box.querySelector('textarea').select();
+      }
+    };
     box.querySelector('[data-x]').onclick = () => box.remove();
     document.body.appendChild(box);
   }
@@ -924,7 +932,7 @@ function showPromptBox(text) {
 }
 
 // ---------- UI ----------
-let panel, modeSwitch;
+let panel, modeSwitch, editHiddenBar;
 const ui = {};
 
 function notice(text) {
@@ -932,18 +940,12 @@ function notice(text) {
   if (!el) {
     el = document.createElement('div');
     el.id = 'viewerNotice';
-    Object.assign(el.style, {
-      position: 'fixed', left: '50%', bottom: '18px', transform: 'translateX(-50%)',
-      background: 'rgba(24,28,34,0.92)', color: '#f4f6f8', padding: '7px 14px',
-      borderRadius: '8px', fontSize: '12px', zIndex: '9999', pointerEvents: 'none',
-      boxShadow: '0 4px 16px rgba(0,0,0,0.28)', transition: 'opacity .25s ease', opacity: '0',
-    });
     document.body.appendChild(el);
   }
   el.textContent = text;
-  el.style.opacity = '1';
+  el.classList.add('show');
   clearTimeout(el._t);
-  el._t = setTimeout(() => { el.style.opacity = '0'; }, 2600);
+  el._t = setTimeout(() => el.classList.remove('show'), 2600);
 }
 
 function buildModeSwitch() {
@@ -960,8 +962,8 @@ function buildModeSwitch() {
     b.onclick = () => (mode === 'edit' ? enterEdit() : exitEdit());
     modeSwitch.appendChild(b);
   };
-  mk('view', 'eye', 'View', 'mode View: lihat, QC, animasi, preset');
-  mk('edit', 'pencil', 'Edit', 'mode Edit: koreksi bagian lalu salin prompt untuk AI');
+  mk('view', 'eye', 'View', 'mode View');
+  mk('edit', 'pencil', 'Edit', 'mode Edit');
   document.body.appendChild(modeSwitch);
   syncModeSwitch();
 }
@@ -969,15 +971,23 @@ function syncModeSwitch() {
   for (const b of modeSwitch.querySelectorAll('button')) b.classList.toggle('on', (b.dataset.mode === 'edit') === ed.on);
 }
 
-function sec(title, icon, cls = '') {
+function sec(title, icon, cls = '', { open = true } = {}) {
   const s = document.createElement('div');
-  s.className = `ed-sec ${cls}`.trim();
-  s.innerHTML = `<div class="ed-title">${ic(icon)}<span>${title}</span></div>`;
+  s.className = `ed-sec ${cls}${open ? '' : ' closed'}`.trim();
+  const hdr = document.createElement('button');
+  hdr.type = 'button';
+  hdr.className = 'ed-title';
+  hdr.setAttribute('aria-expanded', String(open));
+  hdr.innerHTML = `<i class="ti ti-chevron-down ed-chev"></i>${ic(icon)}<span>${title}</span>`;
+  hdr.onclick = () => {
+    const closed = s.classList.toggle('closed');
+    hdr.setAttribute('aria-expanded', String(!closed));
+  };
   const body = document.createElement('div');
   body.className = 'ed-body';
-  s.appendChild(body);
+  s.append(hdr, body);
   panel.appendChild(s);
-  return { s, body, title: s.querySelector('.ed-title span') };
+  return { s, body, title: hdr.querySelector('span') };
 }
 
 function btn(parent, html, tip, fn, cls = '') {
@@ -991,17 +1001,46 @@ function btn(parent, html, tip, fn, cls = '') {
   return b;
 }
 
+function syncEditHiddenBar() {
+  if (!editHiddenBar) return;
+  const hiddenCount = ed.viewHidden.size;
+  const show = ed.on && (Boolean(ed.isolated) || hiddenCount > 0);
+  editHiddenBar.style.display = show ? 'flex' : 'none';
+  if (!show) return;
+  editHiddenBar.innerHTML = '';
+  if (ed.isolated) {
+    btn(editHiddenBar, `${ic('box')}<span class="txt">Keluar isolasi</span>`, 'tampilkan semua bagian (I)', toggleIsolate, 'show-all-btn');
+  }
+  if (ed.isolated && hiddenCount > 0) {
+    editHiddenBar.insertAdjacentHTML('beforeend', '<span class="ui-sep"></span>');
+  }
+  if (hiddenCount > 0) {
+    btn(editHiddenBar, `${ic('eye')}<span class="txt">Tampilkan ${hiddenCount} tersembunyi</span>`, 'tampilkan semua (Shift+V)', showAllHidden, 'show-all-btn');
+  }
+}
+
 function buildPanel() {
   panel = document.createElement('div');
   panel.id = 'editPanel';
   document.body.appendChild(panel);
 
-  const head = document.createElement('div');
-  head.className = 'ed-head';
-  head.innerHTML = `<div class="ed-h1">${ic('pencil')}<span>Mode Edit</span></div><div class="ed-asset"></div><div class="ed-note"></div>`;
-  panel.appendChild(head);
-  ui.asset = head.querySelector('.ed-asset');
-  ui.note = head.querySelector('.ed-note');
+  editHiddenBar = document.createElement('div');
+  editHiddenBar.id = 'editHiddenBar';
+  editHiddenBar.className = 'ui-panel';
+  document.body.appendChild(editHiddenBar);
+
+  const bar = document.createElement('div');
+  bar.className = 'ed-bar';
+  bar.innerHTML = `${ic('pencil')}<span>Mode Edit</span>`;
+  panel.appendChild(bar);
+
+  const info = document.createElement('div');
+  info.className = 'ed-info';
+  info.innerHTML = '<b class="ed-asset-name"></b><div class="stats"></div><div class="ed-note"></div>';
+  panel.appendChild(info);
+  ui.assetName = info.querySelector('.ed-asset-name');
+  ui.assetStats = info.querySelector('.stats');
+  ui.note = info.querySelector('.ed-note');
 
   // Alat
   const t = sec('Alat', 'tool');
@@ -1011,23 +1050,23 @@ function buildPanel() {
   ui.tools = {
     translate: btn(row1, ic('arrows-move'), 'geser (G)', () => setTool('translate')),
     rotate: btn(row1, ic('rotate-clockwise'), 'putar (R)', () => setTool('rotate')),
-    scale: btn(row1, ic('arrows-maximize'), 'skala dari tengah (S)', () => setTool('scale')),
-    pull: btn(row1, ic('arrow-autofit-width'), 'tarik sisi (T): tarik satu sisi, sisi seberang tetap', () => setTool('pull')),
+    scale: btn(row1, ic('arrows-maximize'), 'skala (S)', () => setTool('scale')),
+    pull: btn(row1, ic('arrow-autofit-width'), 'tarik sisi (T)', () => setTool('pull')),
   };
   row1.insertAdjacentHTML('beforeend', '<span class="ui-sep"></span>');
   ui.space = btn(row1, '', '', () => setSpace(ed.space === 'local' ? 'world' : 'local'), 'ed-space');
   const row2 = document.createElement('div');
-  row2.className = 'ed-row';
+  row2.className = 'ed-row ed-snap-row';
   row2.innerHTML = `<span class="ed-lbl">${ic('magnet')}Snap</span>`;
   ui.snapSel = document.createElement('select');
   ui.snapSel.className = 'ed-select';
   for (const [v, l] of SNAP_STEPS) ui.snapSel.insertAdjacentHTML('beforeend', `<option value="${v}">${l}</option>`);
   ui.snapSel.onchange = () => setSnap(parseFloat(ui.snapSel.value));
-  tipOn(ui.snapSel, 'langkah geser & tarik sisi (putar 5° saat snap aktif)');
+  tipOn(ui.snapSel, 'langkah snap (putar 5°)');
   row2.appendChild(ui.snapSel);
   row2.insertAdjacentHTML('beforeend', '<span style="flex:1"></span>');
   ui.undoBtn = btn(row2, ic('arrow-back-up'), 'batal (Ctrl+Z)', undo);
-  ui.redoBtn = btn(row2, ic('arrow-forward-up'), 'ulang (Ctrl+Y / Ctrl+Shift+Z)', redo);
+  ui.redoBtn = btn(row2, ic('arrow-forward-up'), 'ulang (Ctrl+Y)', redo);
   t.body.appendChild(row2);
 
   // Bagian terpilih
@@ -1038,6 +1077,7 @@ function buildPanel() {
   p.body.appendChild(ui.crumbs);
   const grid = document.createElement('div');
   grid.className = 'ed-grid';
+  grid.innerHTML = '<span></span><span class="ed-ax ax-x">X</span><span class="ed-ax ax-y">Y</span><span class="ed-ax ax-z">Z</span>';
   p.body.appendChild(grid);
   ui.fields = {};
   const addRow = (key, label, tip, unit, onSet) => {
@@ -1063,17 +1103,17 @@ function buildPanel() {
       ui.fields[key][a] = inp;
     }
   };
-  addRow('pos', 'Posisi m', 'posisi pusat bagian, koordinat aset (meter)', 'm', setAssetPos);
-  addRow('rot', 'Putar °', 'rotasi bagian terhadap induknya (derajat)', '°', setRotDeg);
-  addRow('size', 'Ukuran m', 'ukuran bagian per sumbu lokalnya (meter); ketik untuk skala dari tengah', 'm', setSize);
+  addRow('pos', 'Posisi m', 'posisi pusat (m)', 'm', setAssetPos);
+  addRow('rot', 'Putar °', 'rotasi lokal (°)', '°', setRotDeg);
+  addRow('size', 'Ukuran m', 'ukuran lokal (m)', 'm', setSize);
   const row3 = document.createElement('div');
-  row3.className = 'ed-row';
+  row3.className = 'ed-row ed-sel-actions';
   p.body.appendChild(row3);
   btn(row3, ic('focus-2'), 'fokus kamera (F)', focusSelected);
-  ui.isoBtn = btn(row3, ic('box-off'), 'isolasi: sembunyikan bagian lain (I)', toggleIsolate);
-  btn(row3, ic('eye-off'), 'sembunyikan sementara (V), tidak masuk prompt', () => toggleViewHide(ed.selected));
+  ui.isoBtn = btn(row3, ic('box-off'), 'isolasi (I)', toggleIsolate);
+  btn(row3, ic('eye-off'), 'sembunyikan sementara (V)', () => toggleViewHide(ed.selected));
   row3.insertAdjacentHTML('beforeend', '<span style="flex:1"></span>');
-  ui.revertSel = btn(row3, `${ic('restore')}<span class="txt">asli</span>`, 'kembalikan bagian ini ke bentuk asli', () => ed.selected && revert([ed.selected]));
+  ui.revertSel = btn(row3, `${ic('restore')}<span class="txt">Asli</span>`, 'kembalikan ke asli', () => ed.selected && revert([ed.selected]));
   ui.pullInfo = document.createElement('div');
   ui.pullInfo.className = 'ed-hint';
   p.body.appendChild(ui.pullInfo);
@@ -1084,12 +1124,16 @@ function buildPanel() {
 
   // Pohon bagian
   const tr = sec('Pohon bagian', 'list-tree', 'ed-tree-sec');
+  const searchWrap = document.createElement('div');
+  searchWrap.className = 'ed-search-wrap';
+  searchWrap.innerHTML = ic('search');
   ui.search = document.createElement('input');
   ui.search.type = 'search';
   ui.search.className = 'ed-search';
   ui.search.placeholder = 'Cari bagian…';
   ui.search.oninput = () => renderTree();
-  tr.body.appendChild(ui.search);
+  searchWrap.appendChild(ui.search);
+  tr.body.appendChild(searchWrap);
   ui.tree = document.createElement('div');
   ui.tree.className = 'ed-tree';
   tr.body.appendChild(ui.tree);
@@ -1101,34 +1145,30 @@ function buildPanel() {
   ui.changes.className = 'ed-changes';
   ch.body.appendChild(ui.changes);
   const row4 = document.createElement('div');
-  row4.className = 'ed-row';
+  row4.className = 'ed-row ed-ch-actions';
   ch.body.appendChild(row4);
-  ui.copyBtn = btn(row4, `${ic('copy')}<span class="txt">Salin prompt</span>`, 'salin semua perubahan sebagai prompt untuk AI', copyPrompt, 'ed-primary');
-  btn(row4, ic('file-text'), 'lihat isi prompt', () => {
+  ui.copyBtn = btn(row4, `${ic('copy')}<span class="txt">Salin prompt</span>`, 'salin prompt untuk AI', copyPrompt, 'ed-primary');
+  btn(row4, ic('file-text'), 'lihat prompt', () => {
     const tx = buildPrompt();
     if (tx) showPromptBox(tx);
     else notice('Belum ada perubahan.');
   });
   row4.insertAdjacentHTML('beforeend', '<span style="flex:1"></span>');
-  ui.revertAll = btn(row4, `${ic('restore')}<span class="txt">semua</span>`, 'kembalikan semua bagian ke asli', () => {
+  ui.revertAll = btn(row4, `${ic('restore')}<span class="txt">Reset</span>`, 'kembalikan semua ke asli', () => {
     if (changedList().length && confirm('Kembalikan semua bagian ke bentuk asli?')) revert(changedList());
   });
-
-  const help = document.createElement('div');
-  help.className = 'ed-hint ed-help';
-  help.innerHTML = 'Klik bagian di 3D atau di pohon. <b>G</b> geser · <b>R</b> putar · <b>S</b> skala · <b>T</b> tarik sisi · <b>X/Y/Z</b> kunci sumbu · <b>L</b> lokal/dunia · <b>F</b> fokus · <b>I</b> isolasi · <b>V</b> sembunyi · <b>Esc</b> batal pilih.<br>Editan hanya pratinjau dan tersimpan di browser ini. Kode aset tidak berubah sampai prompt diproses AI.';
-  panel.appendChild(help);
 }
 
 function refreshToolbar() {
   if (!panel) return;
   for (const [k, b] of Object.entries(ui.tools)) b.classList.toggle('on', ed.tool === k);
   ui.space.innerHTML = `${ic(ed.space === 'local' ? 'cube' : 'world')}<span class="txt">${ed.space === 'local' ? 'Lokal' : 'Dunia'}</span>`;
-  tipOn(ui.space, `sumbu gizmo: ${ed.space === 'local' ? 'lokal (ikut arah bagian)' : 'dunia/aset'} (L untuk ganti)`);
+  tipOn(ui.space, ed.space === 'local' ? 'sumbu lokal (L)' : 'sumbu dunia (L)');
   ui.snapSel.value = String(ed.snap);
   ui.undoBtn.disabled = !ed.undo.length;
   ui.redoBtn.disabled = !ed.redo.length;
   ui.isoBtn.classList.toggle('on', Boolean(ed.isolated));
+  syncEditHiddenBar();
 }
 
 function refreshSelectionUi(fromDrag = false) {
@@ -1137,9 +1177,10 @@ function refreshSelectionUi(fromDrag = false) {
   const o = ed.selected;
   ui.selBody.classList.toggle('empty', !o);
   if (!o) {
-    ui.crumbs.innerHTML = '<span class="ed-dim">Belum ada bagian terpilih. Klik bagian di 3D atau di pohon.</span>';
+    ui.crumbs.innerHTML = '<span class="ed-dim">Pilih bagian di 3D atau pohon</span>';
     for (const k of Object.keys(ui.fields)) for (const a of AXES) ui.fields[k][a].value = '';
     ui.pullInfo.textContent = '';
+    ui.selWarn.style.display = 'none';
     return;
   }
   // Breadcrumb: klik induk untuk memilih induknya (mis. satu kelompok utuh)
@@ -1171,9 +1212,9 @@ function refreshSelectionUi(fromDrag = false) {
   ui.selWarn.innerHTML = warnOn ? `${ic('alert-triangle')}${esc(issueText(iss))}` : '';
   ui.selWarn.style.display = warnOn ? '' : 'none';
   if (ed.drag && fromDrag) {
-    ui.pullInfo.textContent = `Tarik sisi ${ed.drag.sign > 0 ? '+' : '−'}${ed.drag.axis.toUpperCase()}: ${fmtSigned(ed.drag.delta ?? 0)} m`;
+    ui.pullInfo.textContent = `Tarik ${ed.drag.sign > 0 ? '+' : '−'}${ed.drag.axis.toUpperCase()}: ${fmtSigned(ed.drag.delta ?? 0)} m`;
   } else {
-    ui.pullInfo.textContent = ed.tool === 'pull' ? 'Seret kotak warna di sisi bagian: merah X, hijau Y, biru Z.' : '';
+    ui.pullInfo.textContent = ed.tool === 'pull' ? 'Seret kotak sisi (X/Y/Z)' : '';
   }
   if (ed.box) ed.box.update();
   if (!fromDrag) syncHandles();
@@ -1365,6 +1406,7 @@ export function exitEdit({ rebuild = true } = {}) {
   ed.redo.length = 0;
   ed.viewHidden.clear();
   ed.isolated = null;
+  syncEditHiddenBar();
   syncModeSwitch();
   if (rebuild) ctx.onModeChange?.(false);
 }
@@ -1386,13 +1428,15 @@ export function editorOnBuild() {
   const info = ctx.assetInfo();
   let meshes = 0;
   rootObj()?.traverse((o) => { if (o.isMesh) meshes++; });
-  ui.asset.innerHTML = `<b>${esc(info.label)}</b> <span class="ed-dim">(${esc(info.code)}) · ${info.preset} · ${meshes} bagian</span>`;
+  ui.assetName.textContent = info.label;
+  ui.assetStats.innerHTML = `<span class="stat">${ic('tag')}${esc(info.code)} · ${esc(info.preset)}</span><span class="stat">${ic('box-multiple')}${meshes} bagian</span>`;
   ui.note.textContent = ed.lastLoadNote;
   ui.note.style.display = ed.lastLoadNote ? '' : 'none';
   if (ed.lastLoadNote) notice(ed.lastLoadNote);
   select(null);
   renderTree();
   renderChanges();
+  syncEditHiddenBar();
 }
 
 export function updateEditor() {

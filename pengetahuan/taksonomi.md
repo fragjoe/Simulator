@@ -15,6 +15,7 @@
 | `P` | `infrastruktur/breakwater` | Pemecah ombak | Sudah ada |
 | `K` | `kapal/bulk-carrier` | Kapal curah | Menunggu QC visual (Panamax/Supramax/Handysize) |
 | `N` | `kapal/barge` | Tongkang curah (270 / 300 / 330 ft) | Menunggu QC visual |
+| `A` | `kapal/tugboat` | Kapal tunda penarik tongkang (1.200 / 2.000 / 3.200 HP) | Menunggu QC visual |
 | `G` | `alat/grab-crane` | Grab crane pelabuhan (MHC) | Selesai teknis — menunggu QC visual (LHM 550 & LHM 420) |
 | `H` | `alat/eco-hopper` | Eco-hopper anti-debu | Selesai (Tahap C) |
 | `U` | `alat/ship-unloader` | Ship unloader kontinu | Selesai teknis — menunggu QC visual (Pneumatis / Rantai / Sekrup; gauge `12` & `30,48 m`) |
@@ -23,7 +24,10 @@
 | `E` | `angkut/bucket-elevator` | Bucket elevator | Selesai teknis — menunggu QC visual (`18 / 24 / 30 m`; *Y-diverter* 2 arah & tunggal) |
 | `S` | `simpan/grain-silo` | Silo & gudang biji-bijian | Selesai teknis — menunggu QC visual (Flat-Bottom / Hopper Drive-Through / Gudang Datar) |
 | `T` | `kendaraan/bulk-truck` | Truk curah biji-bijian | Selesai teknis — menunggu QC visual (Tipper 6×4 & Hopper Trailer 40 ft) |
-| `W` | `infrastruktur/weighbridge` | Jembatan timbang truk | Rencana Tahap C |
+| `W` | `infrastruktur/weighbridge` | Jembatan timbang truk | Selesai teknis — menunggu QC visual (Dek beton 18,3 m & baja 24,4 m) |
+| `X` | `angkut/transfer-tower` | Menara transfer conveyor | Selesai teknis — menunggu QC visual (`5–16 m`, katup pengarah & pintu inspeksi) |
+| `M` | `properti/high-mast-light` | Tiang lampu sorot pelabuhan | Selesai teknis — menunggu QC visual (`20 / 25 / 30 m`, 6–8 LED, 360°/180°) |
+| `R` | `properti/rail-buffer` | Bumper ujung rel dermaga | Selesai teknis — menunggu QC visual (Crane Berat & Shiploader Sedang) |
 
 ---
 

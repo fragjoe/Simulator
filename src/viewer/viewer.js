@@ -23,11 +23,21 @@ import enclosedConveyor from '../assets/angkut/enclosed-conveyor/index.js';
 import grainSilo from '../assets/simpan/grain-silo/index.js';
 import bucketElevator from '../assets/angkut/bucket-elevator/index.js';
 import barge from '../assets/kapal/barge/index.js';
+import tugboat from '../assets/kapal/tugboat/index.js';
 import weighbridge from '../assets/infrastruktur/weighbridge/index.js';
 import shipUnloader from '../assets/alat/ship-unloader/index.js';
 import shiploader from '../assets/alat/shiploader/index.js';
+import transferTower from '../assets/angkut/transfer-tower/index.js';
+import highMastLight from '../assets/properti/high-mast-light/index.js';
+import railBuffer from '../assets/properti/rail-buffer/index.js';
+import { createTerminalWorld } from '../dunia/index.js';
+import { ScenarioRunner, SCENARIOS, QUICK_VIEWS } from '../adegan/index.js';
 
-const REGISTRY = [container, bollard, fender, quay, breakwater, ecoHopper, grabCrane, bulkTruck, bulkCarrier, enclosedConveyor, grainSilo, bucketElevator, barge, weighbridge, shipUnloader, shiploader];
+const REGISTRY = [
+  container, bollard, fender, quay, breakwater, ecoHopper, grabCrane, bulkTruck,
+  bulkCarrier, enclosedConveyor, grainSilo, bucketElevator, transferTower,
+  barge, weighbridge, shipUnloader, shiploader, tugboat, highMastLight, railBuffer,
+];
 
 // ---------- Renderer, scene, cahaya ----------
 const app = document.getElementById('app');
@@ -220,13 +230,23 @@ const state = {
   speed: 1,
   phase: 0,
   autoRotate: false, // orbit otomatis mati secara default
+  listHidden: isMobile(),
   dockHidden: isMobile(),
   wireframe: false,
   ao: false,
   water: true,
   pivots: false,
   sockets: false,
+  worldScenario: null, // null ('Jelajah Dunia') | 'unloading' | 'loading' | 'rainStop'
+  worldPreset: 'penuh',
+  worldShipClass: 'Panamax',
+  worldCargoType: 'Gandum',
+  worldCutawaySilo2: true,
+  worldAutoCamera: true,
+  worldTide: 0,
+  worldRain: 0,
 };
+const isWorldMode = () => state.mode === 'Dunia';
 const SPEED_STEPS = [0.25, 0.5, 1, 1.5, 2];
 const WATER_NAMES = new Set(['seaWater', 'seaBed', 'waterContext']);
 const STORAGE_KEY = 'portsim.viewer.v1';
@@ -252,18 +272,12 @@ function showNotice(text) {
   if (!el) {
     el = document.createElement('div');
     el.id = 'viewerNotice';
-    Object.assign(el.style, {
-      position: 'fixed', left: '50%', bottom: '18px', transform: 'translateX(-50%)',
-      background: 'rgba(24,28,34,0.92)', color: '#f4f6f8', padding: '7px 14px',
-      borderRadius: '8px', fontSize: '12px', zIndex: '9999', pointerEvents: 'none',
-      boxShadow: '0 4px 16px rgba(0,0,0,0.28)', transition: 'opacity .25s ease', opacity: '0',
-    });
     document.body.appendChild(el);
   }
   el.textContent = text;
-  el.style.opacity = '1';
+  el.classList.add('show');
   clearTimeout(el._t);
-  el._t = setTimeout(() => { el.style.opacity = '0'; }, 2600);
+  el._t = setTimeout(() => el.classList.remove('show'), 2600);
 }
 
 async function loadCustomPresets() {
@@ -332,7 +346,7 @@ function isVec3Arr(a) {
 }
 
 function saveSession() {
-  if (!sessionReady || !actives.length) return;
+  if (!sessionReady || (!actives.length && !activeWorld)) return;
   try {
     const joints = {};
     if (state.mode === 'Satu aset' && actives[0]) {
@@ -341,6 +355,14 @@ function saveSession() {
     const payload = {
       id: state.id,
       mode: state.mode,
+      world: {
+        scenario: state.worldScenario,
+        preset: state.worldPreset,
+        shipClass: state.worldShipClass,
+        cargoType: state.worldCargoType,
+        cutawaySilo2: state.worldCutawaySilo2,
+        autoCamera: state.worldAutoCamera,
+      },
       paramsById,
       display: {
         ao: state.ao,
@@ -382,8 +404,18 @@ function loadSession() {
     const data = JSON.parse(raw);
     if (!data || typeof data !== 'object') return null;
 
-    if (data.mode === 'Satu aset' || data.mode === 'Galeri') state.mode = data.mode;
+    if (data.mode === 'Satu aset' || data.mode === 'Galeri' || data.mode === 'Dunia') state.mode = data.mode;
     if (typeof data.id === 'string' && REGISTRY.some((d) => d.id === data.id)) state.id = data.id;
+    if (data.world && typeof data.world === 'object') {
+      if (data.world.scenario === null || SCENARIOS.some((s) => s.id === data.world.scenario)) {
+        state.worldScenario = data.world.scenario;
+      }
+      if (data.world.preset === 'penuh' || data.world.preset === 'fokusDermaga') state.worldPreset = data.world.preset;
+      if (['Panamax', 'Supramax', 'Handysize', 'Barge'].includes(data.world.shipClass)) state.worldShipClass = data.world.shipClass;
+      if (['Gandum', 'Jagung'].includes(data.world.cargoType)) state.worldCargoType = data.world.cargoType;
+      if (typeof data.world.cutawaySilo2 === 'boolean') state.worldCutawaySilo2 = data.world.cutawaySilo2;
+      if (typeof data.world.autoCamera === 'boolean') state.worldAutoCamera = data.world.autoCamera;
+    }
 
     if (data.paramsById && typeof data.paramsById === 'object') {
       for (const def of REGISTRY) {
@@ -446,10 +478,149 @@ function restoreCamera(cam) {
 }
 
 let actives = []; // [{ def, asset }]
+let activeWorld = null;
+let worldKey = '';
+let scenarioRunner = null;
+let worldElapsed = 0;
 const helpers = new THREE.Group();
 scene.add(helpers);
 // Penanda QC (pivot, socket) yang ditempel ke bagian aset. Dicatat di sini supaya bisa dihapus bersih.
 const markers = [];
+
+function formatTimeMMSS(sec) {
+  const s = Math.max(0, Math.floor(Number.isFinite(sec) ? sec : 0));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+function worldOptionsSignature() {
+  return JSON.stringify({
+    worldPreset: state.worldPreset,
+    shipClass: state.worldShipClass,
+    cargoType: state.worldCargoType,
+    cutawaySilo2: state.worldCutawaySilo2,
+  });
+}
+
+function updateScenarioBanner() {
+  let el = document.getElementById('scenarioBanner');
+  if (!isWorldMode() || !state.worldScenario || !scenarioRunner) {
+    if (el) el.classList.remove('show');
+    return;
+  }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'scenarioBanner';
+    el.className = 'ui-panel';
+    document.body.appendChild(el);
+  }
+  const st = scenarioRunner.getState();
+  const ch = st.chapter;
+  if (!ch) {
+    el.classList.remove('show');
+    return;
+  }
+  const timeStr = `${formatTimeMMSS(st.time)} / ${formatTimeMMSS(st.duration)}`;
+  el.innerHTML = `<span class="sb-time">${timeStr}</span><span class="sb-title">${ch.label}</span>${ch.caption ? `<span class="sb-cap">${ch.caption}</span>` : ''}`;
+  el.classList.add('show');
+}
+
+function clearWorld() {
+  if (scenarioRunner) {
+    scenarioRunner.dispose();
+    scenarioRunner = null;
+  }
+  if (activeWorld) {
+    activeWorld.lighting?.restoreScene?.();
+    scene.remove(activeWorld.root);
+    activeWorld.dispose?.();
+    activeWorld = null;
+    worldKey = '';
+  }
+  worldElapsed = 0;
+  updateScenarioBanner();
+}
+
+function applyWorldCameraOverview() {
+  const ov = QUICK_VIEWS[0] ?? { cam: [165, 95, 135], target: [0, 8, -35] };
+  camera.position.set(...ov.cam);
+  controls.target.set(...ov.target);
+  camera.near = 0.5;
+  camera.far = 4000;
+  camera.updateProjectionMatrix();
+  controls.update();
+}
+
+function applyWorldQuickView(viewId) {
+  const v = QUICK_VIEWS.find((q) => q.id === viewId) ?? QUICK_VIEWS[0];
+  if (!v) return false;
+  state.worldAutoCamera = false;
+  state.autoRotate = false;
+  if (scenarioRunner) {
+    scenarioRunner.applyQuickView(v.id);
+  } else {
+    camera.position.set(...v.cam);
+    controls.target.set(...v.target);
+    camera.near = 0.5;
+    camera.far = 4000;
+    camera.updateProjectionMatrix();
+    controls.update();
+  }
+  gui?.controllersRecursive().forEach((c) => c.updateDisplay());
+  return true;
+}
+
+function ensureWorld({ forceRebuild = false } = {}) {
+  const sig = worldOptionsSignature();
+  if (forceRebuild || !activeWorld || worldKey !== sig) {
+    clearWorld();
+    activeWorld = createTerminalWorld({
+      worldPreset: state.worldPreset,
+      shipClass: state.worldShipClass,
+      cargoType: state.worldCargoType,
+      cutawaySilo2: state.worldCutawaySilo2,
+    });
+    scene.add(activeWorld.root);
+    activeWorld.lighting?.applyToScene?.(scene, sun, hemi);
+    worldKey = sig;
+    worldElapsed = 0;
+  }
+  ground.visible = false;
+  camera.near = 0.5;
+  camera.far = 4000;
+  camera.updateProjectionMatrix();
+  return activeWorld;
+}
+
+function syncScenarioRunner({ resetTime = true, time = 0 } = {}) {
+  if (!activeWorld) return;
+  if (state.worldScenario) {
+    if (!scenarioRunner) {
+      scenarioRunner = new ScenarioRunner({
+        world: activeWorld,
+        camera,
+        controls,
+        scene,
+        cargoType: state.worldCargoType,
+        autoCamera: state.worldAutoCamera,
+      });
+    } else {
+      scenarioRunner.setCargoType(state.worldCargoType);
+    }
+    const targetTime = resetTime ? time : scenarioRunner.time;
+    scenarioRunner.load(state.worldScenario, { time: targetTime, autoCamera: state.worldAutoCamera });
+    updateScenarioBanner();
+  } else {
+    if (scenarioRunner) {
+      scenarioRunner.dispose();
+      scenarioRunner = null;
+    }
+    activeWorld.setTide?.(state.worldTide);
+    activeWorld.setWeather?.(state.worldRain);
+    updateScenarioBanner();
+  }
+}
 
 // ---------- Bangun scene ----------
 function clearScene() {
@@ -462,12 +633,26 @@ function clearScene() {
   markers.length = 0; // penanda ikut terbuang bersama aset lama
 }
 
-function build({ reframe = true } = {}) {
+function build({ reframe = true, forceWorldRebuild = false } = {}) {
+  document.body.classList.toggle('world-mode', isWorldMode());
+  if (isWorldMode()) {
+    clearScene();
+    ensureWorld({ forceRebuild: forceWorldRebuild });
+    syncScenarioRunner({ resetTime: reframe });
+    applyDisplay();
+    if (!state.worldScenario && reframe) applyWorldCameraOverview();
+    buildGui();
+    updateInfo();
+    onBuild();
+    scheduleSave();
+    return;
+  }
+  clearWorld();
   clearScene();
   if (state.mode === 'Galeri') {
     let x = 0;
     // Aset lingkungan/perairan besar (dengan laut sendiri) tidak ikut galeri darat
-    const defs = REGISTRY.filter((d) => !['quay', 'breakwater', 'bulkCarrier', 'barge'].includes(d.id));
+    const defs = REGISTRY.filter((d) => !['quay', 'breakwater', 'bulkCarrier', 'barge', 'tugboat'].includes(d.id));
     for (const def of defs) {
       // Di galeri, konteks besar (kapal, laut) dimatikan supaya semua aset berdiri di lantai yang sama.
       const extra = def.id === 'bollard' ? { showRope: false } : {};
@@ -502,15 +687,18 @@ function sceneBox() {
   return box;
 }
 
-// ---------- Area terlihat (dikurangi panel kanan) ----------
+// ---------- Area terlihat (dikurangi panel kiri & kanan) ----------
 // Saat panel terbuka, titik tengah gambar digeser ke tengah area yang tidak tertutup panel.
+const listWidth = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--list-w')) || 220;
 const dockWidth = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dock-w')) || 248;
-const panelPx = () => (state.dockHidden || isMobile() ? 0 : dockWidth());
+const leftPanelPx = () => (state.listHidden || isMobile() ? 0 : listWidth());
+const rightPanelPx = () => (state.dockHidden || isMobile() ? 0 : dockWidth());
+const panelShiftPx = () => rightPanelPx() - leftPanelPx();
 let viewShift = null; // pergeseran saat ini (dianimasikan mengikuti panel)
 
 function applyViewShift(px) {
   viewShift = px;
-  if (px < 0.5) camera.clearViewOffset();
+  if (Math.abs(px) < 0.5) camera.clearViewOffset();
   else camera.setViewOffset(innerWidth, innerHeight, px / 2, 0, innerWidth, innerHeight);
   camera.updateProjectionMatrix();
 }
@@ -518,12 +706,17 @@ function applyViewShift(px) {
 // Jarak kamera agar objek berjari-jari r muat di area terlihat (lebar & tinggi).
 function fitDist(r, pad = 1.25) {
   const tanV = Math.tan((camera.fov * Math.PI) / 360);
-  const visW = Math.max(200, innerWidth - panelPx());
+  const visW = Math.max(200, innerWidth - leftPanelPx() - rightPanelPx());
   const tanH = tanV * (visW / innerHeight);
   return Math.max(r / tanV, r / tanH) * pad;
 }
 
 function frame() {
+  if (isWorldMode()) {
+    applyWorldCameraOverview();
+    scheduleSave();
+    return;
+  }
   // Aset boleh menentukan bagian yang dibingkai kamera (asset.focus), mis. bollard tanpa konteks kapal.
   const f = state.mode === 'Satu aset' && actives[0]?.asset.focus;
   const box = !f ? sceneBox() : f.isBox3 ? f.clone() : new THREE.Box3().setFromObject(f).expandByScalar(0.6);
@@ -630,6 +823,16 @@ function hasWater() {
 function applyDisplay() {
   helpers.clear();
   clearMarkers();
+  if (isWorldMode() && activeWorld) {
+    activeWorld.root.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (m && 'wireframe' in m) m.wireframe = state.wireframe;
+      }
+    });
+    return;
+  }
   for (const { asset } of actives) {
     asset.root.traverse((o) => {
       if (o.isMesh && o.material && 'wireframe' in o.material) o.material.wireframe = state.wireframe;
@@ -655,79 +858,240 @@ function applyDisplay() {
   }
 }
 
-// ---------- Daftar aset ----------
+// ---------- Daftar aset (sidebar kiri, bisa di-hide) ----------
+const WORLD_ENTRIES = [
+  { scenario: null, label: 'Jelajah Dunia', code: '3D' },
+  { scenario: 'unloading', label: 'Mode 1: Bongkar', code: 'M1' },
+  { scenario: 'loading', label: 'Mode 2: Muat', code: 'M2' },
+  { scenario: 'rainStop', label: 'Mode 3: Hujan', code: 'M3' },
+];
+const LIST_GROUPS = [
+  { id: 'kapal', label: 'Kapal', icon: 'ship', ids: ['bulkCarrier', 'barge', 'tugboat'] },
+  { id: 'alat', label: 'Alat Bongkar Muat', icon: 'crane', ids: ['ecoHopper', 'grabCrane', 'shipUnloader', 'shiploader'] },
+  { id: 'angkut', label: 'Angkut & Simpan', icon: 'building-warehouse', ids: ['enclosedConveyor', 'bucketElevator', 'transferTower', 'grainSilo', 'bulkTruck'] },
+  { id: 'dermaga', label: 'Dermaga & Tambat', icon: 'anchor', ids: ['quay', 'breakwater', 'weighbridge', 'bollard', 'fender'] },
+  { id: 'properti', label: 'Properti', icon: 'bulb', ids: ['highMastLight', 'railBuffer'] },
+  { id: 'muatan', label: 'Muatan', icon: 'box', ids: ['container'] },
+];
 const list = document.getElementById('list');
-function syncListChevron() {
-  const chev = document.querySelector('#listToggle .chev');
-  if (chev) chev.className = `ti ti-${list.classList.contains('open') ? 'chevron-up' : 'chevron-down'} chev`;
-}
-document.addEventListener('pointerdown', (e) => {
-  if (!list.contains(e.target)) {
-    list.classList.remove('open');
-    syncListChevron();
+let listQuery = '';
+const listCollapsed = new Set();
+
+const listToggleBtn = document.createElement('button');
+listToggleBtn.id = 'listToggle';
+listToggleBtn.type = 'button';
+listToggleBtn.className = 'ui-btn ui-panel';
+document.body.appendChild(listToggleBtn);
+listToggleBtn.onclick = () => {
+  state.listHidden = !state.listHidden;
+  if (isMobile() && !state.listHidden) {
+    state.dockHidden = true;
+    applyDock();
   }
-});
-function buildList() {
-  list.innerHTML = '';
-  const activeDef = REGISTRY.find((d) => d.id === state.id);
-  const toggle = document.createElement('div');
-  toggle.id = 'listToggle';
-  toggle.className = 'ui-btn';
-  toggle.setAttribute('role', 'button');
-  toggle.tabIndex = 0;
-  const activeIcon = state.mode === 'Galeri' ? 'layout-grid' : (activeDef?.icon ?? 'cube');
-  const activeLabel = state.mode === 'Galeri' ? 'Galeri' : (activeDef?.label ?? state.id);
-  const chevIcon = list.classList.contains('open') ? 'chevron-up' : 'chevron-down';
-  toggle.innerHTML = `<span class="lbl">${ic(activeIcon)}<span>${activeLabel}</span></span><i class="ti ti-${chevIcon} chev"></i>`;
-  toggle.onclick = () => {
-    list.classList.toggle('open');
-    syncListChevron();
-  };
-  toggle.onkeydown = (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      toggle.click();
+  applyListDock();
+};
+
+function applyListDock() {
+  document.body.classList.toggle('list-open', !state.listHidden);
+  list.classList.toggle('list-hidden', state.listHidden);
+  listToggleBtn.classList.toggle('hidden', state.listHidden);
+  listToggleBtn.innerHTML = ic(state.listHidden ? 'layout-sidebar-left-expand' : 'layout-sidebar-left-collapse');
+  tipOn(listToggleBtn, state.listHidden ? 'tampilkan daftar aset' : 'sembunyikan daftar aset');
+}
+
+function renderListItems() {
+  const items = document.getElementById('listItems');
+  if (!items) return;
+  items.innerHTML = '';
+  const q = listQuery.trim().toLowerCase();
+  const byId = new Map(REGISTRY.map((d) => [d.id, d]));
+  const groupedIds = new Set(LIST_GROUPS.flatMap((g) => g.ids));
+  const extra = REGISTRY.filter((d) => !groupedIds.has(d.id));
+  const groups = extra.length
+    ? [...LIST_GROUPS, { id: 'lainnya', label: 'Lainnya', icon: 'dots', ids: extra.map((d) => d.id) }]
+    : LIST_GROUPS;
+
+  let shown = 0;
+
+  // Seksi Dunia & Adegan (Terminal Curah Kering) di bagian atas sidebar
+  const worldMatches = WORLD_ENTRIES.filter((e) =>
+    !q || e.label.toLowerCase().includes(q) || 'terminal curah kering dunia adegan'.includes(q)
+  );
+  if (worldMatches.length) {
+    shown += worldMatches.length;
+    const sec = document.createElement('div');
+    const isClosed = !q && listCollapsed.has('dunia');
+    sec.className = `list-cat list-cat-world${isClosed ? ' closed' : ''}`;
+
+    const head = document.createElement('div');
+    head.className = 'list-cat-head';
+    head.setAttribute('role', 'button');
+    head.tabIndex = 0;
+    head.setAttribute('aria-expanded', String(!isClosed));
+    head.innerHTML = `<i class="ti ti-chevron-down list-chev"></i>${ic('world')}<span class="list-cat-lbl">Dunia & Adegan</span><span class="list-cat-cnt">${worldMatches.length}</span>`;
+    const toggleCat = () => {
+      if (q) return;
+      const closed = sec.classList.toggle('closed');
+      if (closed) listCollapsed.add('dunia');
+      else listCollapsed.delete('dunia');
+      head.setAttribute('aria-expanded', String(!closed));
+    };
+    head.onclick = toggleCat;
+    head.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        toggleCat();
+      }
+    };
+    sec.appendChild(head);
+
+    const body = document.createElement('div');
+    body.className = 'list-cat-body';
+    for (const entry of worldMatches) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.innerHTML = `<span class="list-lbl">${entry.label}</span><span class="list-code">${entry.code}</span>`;
+      b.className = `ui-btn list-item${state.mode === 'Dunia' && state.worldScenario === entry.scenario ? ' on' : ''}`;
+      b.onclick = () => {
+        if (isMobile()) {
+          state.listHidden = true;
+          applyListDock();
+        }
+        if (isEditing()) exitEdit({ rebuild: false });
+        state.mode = 'Dunia';
+        state.worldScenario = entry.scenario;
+        if (entry.scenario) {
+          state.play = true;
+          state.worldAutoCamera = true;
+        }
+        buildList();
+        build({ reframe: true });
+      };
+      body.appendChild(b);
     }
-  };
-  list.appendChild(toggle);
+    sec.appendChild(body);
+    items.appendChild(sec);
+  }
 
-  const items = document.createElement('div');
-  items.id = 'listItems';
-  list.appendChild(items);
+  for (const grp of groups) {
+    const defs = grp.ids
+      .map((id) => byId.get(id))
+      .filter((def) => def && (!q || def.label.toLowerCase().includes(q) || (def.code || '').toLowerCase().includes(q)));
+    if (!defs.length) continue;
+    shown += defs.length;
 
-  for (const def of REGISTRY) {
-    const b = document.createElement('button');
-    b.innerHTML = `${ic(def.icon ?? 'cube')}<span>${def.label}</span>`;
-    b.className = `ui-btn${state.mode === 'Satu aset' && state.id === def.id ? ' on' : ''}`;
-    b.onclick = () => {
-      list.classList.remove('open');
-      state.id = def.id;
-      state.mode = 'Satu aset';
-      state.phase = 0;
+    const sec = document.createElement('div');
+    const isClosed = !q && listCollapsed.has(grp.id);
+    sec.className = `list-cat${isClosed ? ' closed' : ''}`;
+
+    const head = document.createElement('div');
+    head.className = 'list-cat-head';
+    head.setAttribute('role', 'button');
+    head.tabIndex = 0;
+    head.setAttribute('aria-expanded', String(!isClosed));
+    head.innerHTML = `<i class="ti ti-chevron-down list-chev"></i>${ic(grp.icon)}<span class="list-cat-lbl">${grp.label}</span><span class="list-cat-cnt">${defs.length}</span>`;
+    const toggleCat = () => {
+      if (q) return;
+      const closed = sec.classList.toggle('closed');
+      if (closed) listCollapsed.add(grp.id);
+      else listCollapsed.delete(grp.id);
+      head.setAttribute('aria-expanded', String(!closed));
+    };
+    head.onclick = toggleCat;
+    head.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        toggleCat();
+      }
+    };
+    sec.appendChild(head);
+
+    const body = document.createElement('div');
+    body.className = 'list-cat-body';
+    for (const def of defs) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.innerHTML = `<span class="list-lbl">${def.label}</span>${def.code ? `<span class="list-code">${def.code}</span>` : ''}`;
+      b.className = `ui-btn list-item${state.mode === 'Satu aset' && state.id === def.id ? ' on' : ''}`;
+      b.onclick = () => {
+        if (isMobile()) {
+          state.listHidden = true;
+          applyListDock();
+        }
+        state.id = def.id;
+        state.mode = 'Satu aset';
+        state.phase = 0;
+        buildList();
+        build();
+      };
+      body.appendChild(b);
+    }
+    sec.appendChild(body);
+    items.appendChild(sec);
+  }
+  if (!shown) {
+    items.innerHTML = '<div class="list-empty">Tidak ditemukan.</div>';
+  }
+}
+
+function buildList() {
+  if (!list.querySelector('.list-bar')) {
+    list.innerHTML = '';
+    const bar = document.createElement('div');
+    bar.className = 'list-bar';
+    bar.innerHTML = `${ic('folders')}<span>Aset</span><span class="list-total">${REGISTRY.length}</span>`;
+    list.appendChild(bar);
+
+    const sw = document.createElement('div');
+    sw.className = 'list-search-wrap';
+    sw.innerHTML = ic('search');
+    const inp = document.createElement('input');
+    inp.type = 'search';
+    inp.className = 'list-search';
+    inp.placeholder = 'Cari aset…';
+    inp.value = listQuery;
+    inp.oninput = () => {
+      listQuery = inp.value;
+      renderListItems();
+    };
+    sw.appendChild(inp);
+    list.appendChild(sw);
+
+    const items = document.createElement('div');
+    items.id = 'listItems';
+    list.appendChild(items);
+
+    const foot = document.createElement('div');
+    foot.className = 'list-foot';
+    const g = document.createElement('button');
+    g.type = 'button';
+    g.className = 'ui-btn list-gallery';
+    g.innerHTML = `${ic('layout-grid')}<span>Galeri</span>`;
+    tipOn(g, 'semua aset berjajar');
+    g.onclick = () => {
+      if (isMobile()) {
+        state.listHidden = true;
+        applyListDock();
+      }
+      if (isEditing()) exitEdit({ rebuild: false }); // Mode Edit hanya untuk satu aset
+      state.mode = 'Galeri';
       buildList();
       build();
     };
-    items.appendChild(b);
+    foot.appendChild(g);
+    list.appendChild(foot);
   }
-  items.insertAdjacentHTML('beforeend', '<span class="ui-sep" style="height:1px;width:auto;margin:3px 4px"></span>');
-  const g = document.createElement('button');
-  g.innerHTML = `${ic('layout-grid')}<span>Galeri</span>`;
-  tipOn(g, 'galeri: semua aset berjajar');
-  g.className = `ui-btn${state.mode === 'Galeri' ? ' on' : ''}`;
-  g.onclick = () => {
-    list.classList.remove('open');
-    if (isEditing()) exitEdit({ rebuild: false }); // Mode Edit hanya untuk satu aset
-    state.mode = 'Galeri';
-    buildList();
-    build();
-  };
-  items.appendChild(g);
+  renderListItems();
+  list.querySelector('.list-gallery')?.classList.toggle('on', state.mode === 'Galeri');
+  applyListDock();
 }
 
 // ---------- Panel kontrol ----------
 let gui;
 let animUi = null;
 let animUiCache = null;
+let scenarioUi = null;
+let scenarioUiCache = null;
 
 function formatSpeed(s) {
   return `${Number.isInteger(s) ? s : String(s).replace('.', ',')}×`;
@@ -847,10 +1211,179 @@ function buildAnimPlayer(container) {
   syncAnimUi(true);
 }
 
+function syncScenarioUi(force = false) {
+  if (!scenarioUi || !scenarioRunner) return;
+  const st = scenarioRunner.getState();
+  const dur = Math.max(1e-3, st.duration || 1);
+  const t = st.time ?? 0;
+  const pct = Math.round(Math.max(0, Math.min(1, t / dur)) * 1000) / 10;
+  const timeText = `${formatTimeMMSS(t)} / ${formatTimeMMSS(dur)}`;
+  const chapId = st.chapter?.id ?? '';
+
+  const { playBtn, slowerBtn, fasterBtn, speedBtn, scrub, timeEl, chapEl, chapterBtns } = scenarioUi;
+  if (force || !scenarioUiCache || scenarioUiCache.play !== state.play) {
+    playBtn.innerHTML = ic(state.play ? 'player-pause' : 'player-play');
+    playBtn.classList.toggle('on', state.play);
+    playBtn.setAttribute('aria-label', state.play ? 'Jeda adegan' : 'Putar adegan');
+    tipOn(playBtn, state.play ? 'jeda adegan' : 'putar adegan');
+  }
+  if (force || !scenarioUiCache || scenarioUiCache.speed !== state.speed) {
+    speedBtn.textContent = formatSpeed(state.speed);
+    slowerBtn.disabled = state.speed <= SPEED_STEPS[0];
+    fasterBtn.disabled = state.speed >= SPEED_STEPS[SPEED_STEPS.length - 1];
+  }
+  if (!scenarioUi.dragging && (force || !scenarioUiCache || scenarioUiCache.pct !== pct)) {
+    scrub.value = String(t);
+    scrub.style.setProperty('--pct', `${pct}%`);
+  }
+  if (force || !scenarioUiCache || scenarioUiCache.timeText !== timeText) {
+    timeEl.textContent = timeText;
+  }
+  if (force || !scenarioUiCache || scenarioUiCache.chapId !== chapId) {
+    chapEl.textContent = st.chapter?.label ?? '';
+    for (const [cid, btn] of chapterBtns) {
+      btn.classList.toggle('on', cid === chapId);
+    }
+    updateScenarioBanner();
+  } else if (scenarioUiCache.timeText !== timeText) {
+    updateScenarioBanner();
+  }
+  scenarioUiCache = { play: state.play, speed: state.speed, pct, timeText, chapId };
+}
+
+function buildScenarioPlayer(container) {
+  if (!scenarioRunner) return;
+  const st = scenarioRunner.getState();
+  const dur = Math.max(1, st.duration || 60);
+  const chapters = scenarioRunner.getChapters();
+
+  const wrap = document.createElement('div');
+  wrap.className = 'anim-player scenario-player';
+
+  const meta = document.createElement('div');
+  meta.className = 'sc-meta';
+  const timeEl = document.createElement('span');
+  timeEl.className = 'sc-time';
+  const chapEl = document.createElement('span');
+  chapEl.className = 'sc-chap';
+  meta.append(timeEl, chapEl);
+
+  const scrub = document.createElement('input');
+  scrub.type = 'range';
+  scrub.className = 'anim-scrub';
+  scrub.min = '0';
+  scrub.max = String(dur);
+  scrub.step = '0.05';
+  scrub.value = String(st.time ?? 0);
+  scrub.setAttribute('aria-label', 'Garis waktu adegan');
+  tipOn(scrub, 'geser waktu adegan (MM:SS)');
+
+  const bar = document.createElement('div');
+  bar.className = 'anim-bar';
+
+  const resetBtn = document.createElement('button');
+  resetBtn.type = 'button';
+  resetBtn.className = 'ui-btn anim-btn';
+  resetBtn.innerHTML = ic('refresh');
+  resetBtn.setAttribute('aria-label', 'Mulai dari awal');
+  tipOn(resetBtn, 'kembali ke 00:00');
+  resetBtn.onclick = () => resetPose();
+
+  const slowerBtn = document.createElement('button');
+  slowerBtn.type = 'button';
+  slowerBtn.className = 'ui-btn anim-btn';
+  slowerBtn.innerHTML = ic('player-track-prev');
+  slowerBtn.setAttribute('aria-label', 'Perlambat');
+  tipOn(slowerBtn, 'lebih lambat');
+  slowerBtn.onclick = () => {
+    const idx = SPEED_STEPS.findIndex((v) => v >= state.speed - 1e-6);
+    const nextIdx = Math.max(0, (idx === -1 ? SPEED_STEPS.length : idx) - 1);
+    state.speed = SPEED_STEPS[nextIdx];
+    syncScenarioUi();
+    scheduleSave();
+  };
+
+  const playBtn = document.createElement('button');
+  playBtn.type = 'button';
+  playBtn.className = 'ui-btn anim-btn play';
+  playBtn.onclick = () => {
+    state.play = !state.play;
+    syncScenarioUi();
+    scheduleSave();
+  };
+
+  const fasterBtn = document.createElement('button');
+  fasterBtn.type = 'button';
+  fasterBtn.className = 'ui-btn anim-btn';
+  fasterBtn.innerHTML = ic('player-track-next');
+  fasterBtn.setAttribute('aria-label', 'Percepat');
+  tipOn(fasterBtn, 'lebih cepat');
+  fasterBtn.onclick = () => {
+    const idx = SPEED_STEPS.findIndex((v) => v > state.speed + 1e-6);
+    state.speed = idx === -1 ? SPEED_STEPS[SPEED_STEPS.length - 1] : SPEED_STEPS[idx];
+    syncScenarioUi();
+    scheduleSave();
+  };
+
+  const speedBtn = document.createElement('button');
+  speedBtn.type = 'button';
+  speedBtn.className = 'ui-btn anim-speed';
+  tipOn(speedBtn, 'laju adegan (klik untuk 1×)');
+  speedBtn.onclick = () => {
+    state.speed = 1;
+    syncScenarioUi();
+    scheduleSave();
+  };
+
+  bar.append(resetBtn, slowerBtn, playBtn, fasterBtn, speedBtn);
+  wrap.append(meta, scrub, bar);
+
+  const chapterBtns = new Map();
+  if (chapters.length) {
+    const clist = document.createElement('div');
+    clist.className = 'sc-chapters';
+    chapters.forEach((ch, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ui-btn sc-chap-btn';
+      btn.innerHTML = `<span class="sc-chap-t">${formatTimeMMSS(ch.start)}</span><span class="sc-chap-l">${ch.label}</span>`;
+      tipOn(btn, ch.caption ? `${ch.label}\n${ch.caption}` : ch.label);
+      btn.onclick = () => {
+        scenarioRunner?.jumpToChapter(idx);
+        syncScenarioUi(true);
+      };
+      chapterBtns.set(ch.id, btn);
+      clist.appendChild(btn);
+    });
+    wrap.appendChild(clist);
+  }
+
+  container.appendChild(wrap);
+  scenarioUi = { playBtn, slowerBtn, fasterBtn, speedBtn, scrub, timeEl, chapEl, chapterBtns, dragging: false };
+
+  scrub.addEventListener('pointerdown', () => { scenarioUi.dragging = true; });
+  const endDrag = () => { if (scenarioUi) scenarioUi.dragging = false; };
+  scrub.addEventListener('pointerup', endDrag);
+  scrub.addEventListener('pointercancel', endDrag);
+  scrub.addEventListener('change', endDrag);
+  scrub.addEventListener('input', () => {
+    const v = parseFloat(scrub.value);
+    state.play = false;
+    if (scenarioRunner && Number.isFinite(v)) {
+      scenarioRunner.setTime(v);
+      scrub.style.setProperty('--pct', `${((v / dur) * 100).toFixed(1)}%`);
+      syncScenarioUi(true);
+    }
+  });
+  syncScenarioUi(true);
+}
+
 function buildGui() {
   if (gui) gui.destroy();
   animUi = null;
   animUiCache = null;
+  scenarioUi = null;
+  scenarioUiCache = null;
   gui = new GUI({ title: 'Kontrol' });
   gui.$title.innerHTML = `${ic('adjustments-horizontal')}Kontrol`;
   // Info aset sebagai deskripsi di bawah judul Kontrol (diisi oleh updateInfo)
@@ -868,6 +1401,85 @@ function buildGui() {
     tipOn(folder.$title, tip);
     return folder;
   };
+
+  if (isWorldMode()) {
+    if (state.worldScenario && scenarioRunner) {
+      const ft = tf(gui.addFolder(''), 'movie', 'Timeline Adegan', 'kontrol pemutar skenario & loncat babak');
+      buildScenarioPlayer(ft.$children);
+    }
+
+    const fw = tf(gui.addFolder(''), 'world', 'Dunia & Skenario', 'pengaturan Terminal Curah Kering');
+    const modeProxy = { mode: state.worldScenario ?? '' };
+    fw.add(modeProxy, 'mode', {
+      'Jelajah Dunia': '',
+      'Mode 1: Bongkar': 'unloading',
+      'Mode 2: Muat': 'loading',
+      'Mode 3: Hujan': 'rainStop',
+    }).name('Mode').onChange((val) => {
+      state.worldScenario = val || null;
+      if (state.worldScenario) {
+        state.play = true;
+        state.worldAutoCamera = true;
+      }
+      buildList();
+      build({ reframe: true });
+    });
+
+    fw.add(state, 'worldPreset', {
+      'Penuh (16 aset)': 'penuh',
+      'Fokus Dermaga': 'fokusDermaga',
+    }).name('Kepadatan').onChange(() => {
+      build({ reframe: false, forceWorldRebuild: true });
+    });
+
+    fw.add(state, 'worldShipClass', ['Panamax', 'Supramax', 'Handysize', 'Barge'])
+      .name('Kelas Kapal')
+      .onChange(() => {
+        build({ reframe: false, forceWorldRebuild: true });
+      });
+
+    fw.add(state, 'worldCargoType', ['Gandum', 'Jagung'])
+      .name('Jenis Biji')
+      .onChange(() => {
+        build({ reframe: false, forceWorldRebuild: true });
+      });
+
+    fw.add(state, 'worldCutawaySilo2')
+      .name('Belah Silo 2')
+      .onChange(() => {
+        build({ reframe: false, forceWorldRebuild: true });
+      });
+
+    if (!state.worldScenario) {
+      fw.add(state, 'play').name('Ombak & Radar').listen();
+      fw.add(state, 'worldTide', -1.2, 1.2, 0.05).name('Pasang Surut (m)').listen().onChange((v) => {
+        activeWorld?.setTide?.(v);
+      });
+      fw.add(state, 'worldRain', 0, 1, 0.02).name('Cuaca Hujan').listen().onChange((v) => {
+        activeWorld?.setWeather?.(v);
+      });
+    }
+
+    const fc = tf(gui.addFolder(''), 'camera', 'Kamera', 'kamera sutradara & sudut cepat');
+    if (state.worldScenario) {
+      t(fc.add(state, 'worldAutoCamera').listen().onChange((v) => {
+        scenarioRunner?.setAutoCamera(v);
+        scheduleSave();
+      }), 'video', 'otomatis', 'Kamera Sutradara otomatis (matikan untuk Orbit Bebas)');
+    }
+    for (const qv of QUICK_VIEWS) {
+      fc.add({ go: () => applyWorldQuickView(qv.id) }, 'go').name(qv.label);
+    }
+
+    const fv = tf(gui.addFolder(''), 'eye', 'Tampilan', 'tampilan');
+    t(fv.add(state, 'autoRotate').listen().onChange(() => scheduleSave()), 'rotate-360', 'orbit', 'kamera berputar otomatis');
+    t(fv.add(state, 'ao').onChange(() => scheduleSave()), 'shadow', 'ambient occlusion', 'Ground-Truth Ambient Occlusion (GTAO)');
+    t(fv.add(state, 'wireframe').onChange(() => { applyDisplay(); scheduleSave(); }), 'grid-pattern', 'wireframe', 'lihat segitiga penyusun');
+    t(fv.add({ f: frame }, 'f'), 'maximize', 'default', 'kembalikan kamera ke tampak udara');
+    t(fv.add({ s: screenshot }, 's'), 'photo-down', '.PNG', 'simpan gambar (.PNG)');
+    applyDock();
+    return;
+  }
 
   const fd = tf(gui.addFolder(''), 'player-play', 'Animation', 'kontrol animasi');
   buildAnimPlayer(fd.$children);
@@ -968,14 +1580,15 @@ document.body.appendChild(dockBtn);
 dockBtn.onclick = () => {
   state.dockHidden = !state.dockHidden;
   if (isMobile() && !state.dockHidden) {
-    list.classList.remove('open');
-    syncListChevron();
+    state.listHidden = true;
+    applyListDock();
   }
   applyDock();
 };
 function applyDock() {
   document.body.classList.toggle('dock-open', !state.dockHidden);
   gui?.domElement.classList.toggle('dock-hidden', state.dockHidden);
+  document.getElementById('editPanel')?.classList.toggle('dock-hidden', state.dockHidden);
   dockBtn.classList.toggle('hidden', state.dockHidden);
   dockBtn.innerHTML = ic(state.dockHidden ? 'layout-sidebar-right-expand' : 'layout-sidebar-right-collapse');
   tipOn(dockBtn, state.dockHidden ? 'tampilkan panel' : 'sembunyikan panel');
@@ -983,6 +1596,20 @@ function applyDock() {
 
 function resetPose() {
   state.play = false;
+  if (isWorldMode()) {
+    if (scenarioRunner) {
+      scenarioRunner.reset();
+      syncScenarioUi(true);
+    } else {
+      state.worldTide = 0;
+      state.worldRain = 0;
+      activeWorld?.setTide?.(0);
+      activeWorld?.setWeather?.(0);
+    }
+    gui?.controllersRecursive().forEach((c) => c.updateDisplay());
+    scheduleSave();
+    return;
+  }
   state.phase = 0;
   for (const { asset } of actives) {
     asset.resetPose();
@@ -996,7 +1623,10 @@ function resetPose() {
 function screenshot() {
   renderFrame();
   const a = document.createElement('a');
-  a.download = `${state.mode === 'Galeri' ? 'galeri' : state.id}.png`;
+  const name = isWorldMode()
+    ? (state.worldScenario || 'terminal-curah-kering')
+    : (state.mode === 'Galeri' ? 'galeri' : state.id);
+  a.download = `${name}.png`;
   a.href = renderer.domElement.toDataURL('image/png');
   a.click();
 }
@@ -1005,6 +1635,34 @@ function screenshot() {
 function updateInfo() {
   const info = document.getElementById('info');
   if (!info) return;
+  const k = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${Math.round(n)}`);
+  if (isWorldMode() && activeWorld) {
+    let tris = 0, meshes = 0, instances = 0;
+    activeWorld.root.traverse((o) => {
+      if (!o.isMesh || o.name.startsWith('penanda:')) return;
+      meshes++;
+      const g = o.geometry;
+      if (!g?.attributes?.position) return;
+      const per = (g.index ? g.index.count : g.attributes.position.count) / 3;
+      const n = o.isInstancedMesh ? o.count : 1;
+      if (o.isInstancedMesh) instances += n;
+      tris += per * n;
+    });
+    const assetCount = Object.keys(activeWorld.assets || {}).length;
+    const title = state.worldScenario && scenarioRunner?.scenario?.label
+      ? scenarioRunner.scenario.label
+      : 'Terminal Curah Kering';
+    info.innerHTML = `<b>${title}</b>
+      <div class="stats">
+        <span class="stat s">${ic('building-factory-2')}${assetCount} aset</span>
+        <span class="stat m">${ic('box-multiple')}${meshes} mesh</span>
+        <span class="stat t">${ic('triangle')}${k(tris)} segitiga</span>
+      </div>`;
+    tipOn(info.querySelector('.s'), `${assetCount} aset terpasang (${state.worldPreset})`);
+    tipOn(info.querySelector('.m'), instances ? `${meshes} mesh\ntermasuk ${instances.toLocaleString('id-ID')} instancing` : `${meshes} mesh`);
+    tipOn(info.querySelector('.t'), `${Math.round(tris).toLocaleString('id-ID')} segitiga`);
+    return;
+  }
   const f = state.mode === 'Satu aset' && actives[0]?.asset.focus;
   const box = f?.isBox3 ? f.clone() : sceneBox();
   const s = box.getSize(new THREE.Vector3());
@@ -1021,7 +1679,6 @@ function updateInfo() {
       tris += per * n;
     });
   const name = state.mode === 'Galeri' ? 'Galeri' : actives[0].def.label;
-  const k = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${Math.round(n)}`);
   info.innerHTML = `<b>${name}</b>
     <div class="stats">
       <span class="stat s">${ic('ruler-measure')}${s.x.toFixed(2)} × ${s.z.toFixed(2)} × ${s.y.toFixed(2)} m</span>
@@ -1039,28 +1696,38 @@ function tick() {
   const dt = Math.min(clock.getDelta(), 0.1);
   const time = clock.elapsedTime;
   // geser titik tengah kamera mengikuti panel (halus, seirama animasi panel)
-  const shiftTarget = panelPx();
+  const shiftTarget = panelShiftPx();
   if (viewShift === null) applyViewShift(shiftTarget);
   else if (Math.abs(viewShift - shiftTarget) > 0.5) applyViewShift(viewShift + (shiftTarget - viewShift) * Math.min(1, dt * 14));
   else if (viewShift !== shiftTarget) applyViewShift(shiftTarget);
 
-  const scrubbed = state.phase !== state._lastPhase;
-  if (state.mode === 'Galeri') {
-    // Di galeri setiap aset berjalan dengan durasi siklusnya sendiri.
-    for (const a of actives) {
-      if (state.play) a.phase = ((a.phase ?? 0) + (dt * state.speed) / a.asset.demoDuration) % 1;
-      if (a.asset.demo && (state.play || scrubbed)) a.asset.demo(state.play ? a.phase : state.phase);
+  if (isWorldMode()) {
+    if (scenarioRunner) {
+      if (state.play) scenarioRunner.step(dt, { play: true, speed: state.speed, loop: true });
+      syncScenarioUi();
+    } else if (activeWorld) {
+      if (state.play) worldElapsed += dt * state.speed;
+      activeWorld.update?.(worldElapsed, dt);
     }
-    if (state.play) state.phase = actives[0]?.phase ?? 0;
-  } else if (actives.length) {
-    const { asset } = actives[0];
-    if (state.play) state.phase = (state.phase + (dt * state.speed) / asset.demoDuration) % 1;
-    // Saat dijeda, demo hanya dipanggil bila posisi siklus digeser → slider joint manual tidak tertimpa.
-    if (asset.demo && (state.play || scrubbed)) asset.demo(state.phase);
+  } else {
+    const scrubbed = state.phase !== state._lastPhase;
+    if (state.mode === 'Galeri') {
+      // Di galeri setiap aset berjalan dengan durasi siklusnya sendiri.
+      for (const a of actives) {
+        if (state.play) a.phase = ((a.phase ?? 0) + (dt * state.speed) / a.asset.demoDuration) % 1;
+        if (a.asset.demo && (state.play || scrubbed)) a.asset.demo(state.play ? a.phase : state.phase);
+      }
+      if (state.play) state.phase = actives[0]?.phase ?? 0;
+    } else if (actives.length) {
+      const { asset } = actives[0];
+      if (state.play) state.phase = (state.phase + (dt * state.speed) / asset.demoDuration) % 1;
+      // Saat dijeda, demo hanya dipanggil bila posisi siklus digeser → slider joint manual tidak tertimpa.
+      if (asset.demo && (state.play || scrubbed)) asset.demo(state.phase);
+    }
+    state._lastPhase = state.phase;
+    syncAnimUi();
+    for (const { asset } of actives) asset.update(time, dt);
   }
-  state._lastPhase = state.phase;
-  syncAnimUi();
-  for (const { asset } of actives) asset.update(time, dt);
   updateQc();
   updateEditor();
   controls.autoRotate = state.autoRotate;
@@ -1074,7 +1741,7 @@ addEventListener('resize', () => {
   composer?.setSize(innerWidth, innerHeight);
   gtaoPass?.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
-  applyViewShift(panelPx());
+  applyViewShift(panelShiftPx());
 });
 
 setupQc({ renderer, camera, controls, scene, state, getActives: () => actives, fitDist });
@@ -1087,7 +1754,7 @@ setupEditor({
   },
   // Masuk/keluar Mode Edit: aset dibangun ulang (Mode Edit tanpa penggabungan mesh).
   onModeChange: () => {
-    if (state.mode === 'Galeri') state.mode = 'Satu aset';
+    if (state.mode === 'Galeri' || state.mode === 'Dunia') state.mode = 'Satu aset';
     buildList();
     build({ reframe: false });
   },
@@ -1096,8 +1763,8 @@ await loadCustomPresets();
 const restored = loadSession();
 buildList();
 build({ reframe: !restored?.cam });
-if (restored?.cam) restoreCamera(restored.cam);
-if (restored && !state.play && actives.length) {
+if (restored?.cam && !isWorldMode()) restoreCamera(restored.cam);
+if (restored && !state.play && actives.length && !isWorldMode()) {
   for (const { asset } of actives) asset.demo?.(state.phase);
   if (state.mode === 'Satu aset' && restored.joints) {
     const { asset } = actives[0];
@@ -1110,6 +1777,14 @@ if (restored && !state.play && actives.length) {
 }
 state._lastPhase = state.phase;
 sessionReady = true;
+// Bila user menggeser mouse/sentuh saat Kamera Otomatis aktif di mode Adegan, beralih mulus ke Orbit Bebas.
+controls.addEventListener('start', () => {
+  if (isWorldMode() && state.worldScenario && state.worldAutoCamera) {
+    state.worldAutoCamera = false;
+    scenarioRunner?.setAutoCamera(false);
+    gui?.controllersRecursive().forEach((c) => c.updateDisplay());
+  }
+});
 controls.addEventListener('change', () => scheduleSave(250));
 addEventListener('pagehide', saveSession);
 addEventListener('beforeunload', saveSession);
@@ -1124,9 +1799,12 @@ window.__viewer = {
   deletePreset: (id, name, opts) => deletePresetFor(id, name, opts),
   getCustomPresets: () => structuredClone(customPresets),
   get actives() { return actives; },
+  get world() { return activeWorld; },
+  get scenarioRunner() { return scenarioRunner; },
   editor: editorDebug,
   // Bangun ulang aset tertentu (dipakai untuk pemeriksaan otomatis)
   show(id, params = {}) {
+    if (isEditing()) exitEdit({ rebuild: false });
     state.mode = 'Satu aset';
     state.id = id;
     Object.assign(paramsById[id], params);
@@ -1137,12 +1815,91 @@ window.__viewer = {
     const def = REGISTRY.find((d) => d.id === id);
     const all = def ? mergedPresets(def) : null;
     if (!all?.[presetName]) return false;
+    if (isEditing()) exitEdit({ rebuild: false });
     state.mode = 'Satu aset';
     state.id = id;
     Object.assign(paramsById[id], all[presetName]);
     buildList();
     build();
     return true;
+  },
+  // Muat Dunia Terminal (mode Jelajah Dunia) untuk pemeriksaan headless / konsol
+  loadWorld(opts = {}) {
+    if (isEditing()) exitEdit({ rebuild: false });
+    if (opts.worldPreset) state.worldPreset = opts.worldPreset;
+    if (opts.shipClass) state.worldShipClass = opts.shipClass;
+    if (opts.cargoType) state.worldCargoType = opts.cargoType;
+    if (typeof opts.cutawaySilo2 === 'boolean') state.worldCutawaySilo2 = opts.cutawaySilo2;
+    state.mode = 'Dunia';
+    state.worldScenario = null;
+    state.play = opts.play ?? false;
+    buildList();
+    build({ reframe: true, forceWorldRebuild: Boolean(opts.forceRebuild) });
+    renderFrame();
+    return activeWorld;
+  },
+  // Muat Skenario Adegan ('unloading' | 'loading' | 'rainStop') pada Dunia Terminal
+  loadScenario(scenarioId, opts = {}) {
+    if (isEditing()) exitEdit({ rebuild: false });
+    if (opts.worldPreset) state.worldPreset = opts.worldPreset;
+    if (opts.shipClass) state.worldShipClass = opts.shipClass;
+    if (opts.cargoType) state.worldCargoType = opts.cargoType;
+    if (typeof opts.cutawaySilo2 === 'boolean') state.worldCutawaySilo2 = opts.cutawaySilo2;
+    if (typeof opts.autoCamera === 'boolean') state.worldAutoCamera = opts.autoCamera;
+    state.mode = 'Dunia';
+    state.worldScenario = scenarioId;
+    state.play = opts.play ?? false;
+    buildList();
+    build({ reframe: true, forceWorldRebuild: Boolean(opts.forceRebuild) });
+    if (typeof opts.time === 'number' && Number.isFinite(opts.time)) {
+      scenarioRunner?.setTime(opts.time, { applyCamera: state.worldAutoCamera });
+      syncScenarioUi(true);
+    }
+    controls.update();
+    renderFrame();
+    return scenarioRunner?.getState() ?? null;
+  },
+  setScenarioTime(tSec, opts = {}) {
+    if (!scenarioRunner) return null;
+    state.play = false;
+    const res = scenarioRunner.setTime(tSec, opts);
+    syncScenarioUi(true);
+    controls.update();
+    renderFrame();
+    return res;
+  },
+  renderScenarioFrame(tSec) {
+    if (!scenarioRunner) return null;
+    state.play = false;
+    const res = scenarioRunner.setTime(tSec, { applyCamera: state.worldAutoCamera });
+    syncScenarioUi(true);
+    controls.update();
+    renderFrame();
+    return res;
+  },
+  jumpToChapter(idOrIndex) {
+    if (!scenarioRunner) return null;
+    const res = scenarioRunner.jumpToChapter(idOrIndex);
+    syncScenarioUi(true);
+    controls.update();
+    renderFrame();
+    return res;
+  },
+  applyQuickView(viewId) {
+    const ok = applyWorldQuickView(viewId);
+    renderFrame();
+    return ok;
+  },
+  getWorldSummary() {
+    return {
+      mode: state.mode,
+      worldPreset: state.worldPreset,
+      shipClass: state.worldShipClass,
+      cargoType: state.worldCargoType,
+      cutawaySilo2: state.worldCutawaySilo2,
+      assetKeys: activeWorld ? Object.keys(activeWorld.assets || {}) : [],
+      scenarioState: scenarioRunner ? scenarioRunner.getState() : null,
+    };
   },
   // Pose + kamera tertentu, lalu render satu frame (tanpa menunggu loop)
   pose(phase, cam, target) {

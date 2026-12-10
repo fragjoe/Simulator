@@ -20,6 +20,7 @@ Setiap aset yang didaftarkan di `REGISTRY` (`src/viewer/viewer.js`) memiliki kod
 | `P` | Breakwater (*pemecah ombak*) | `infrastruktur/breakwater` |
 | `K` | Bulk Carrier (*kapal curah*) | `kapal/bulk-carrier` |
 | `N` | Barge (*tongkang curah*, aset terpisah dari `K` sejak §95) | `kapal/barge` |
+| `A` | Tugboat (*kapal tunda* penarik tongkang, §100) | `kapal/tugboat` |
 | `G` | Grab Crane (*derek capit*) | `alat/grab-crane` |
 | `H` | Eco-Hopper (*corong anti-debu*) | `alat/eco-hopper` |
 | `U` | Ship Unloader (*pembongkar kontinu*) | `alat/ship-unloader` |
@@ -29,6 +30,9 @@ Setiap aset yang didaftarkan di `REGISTRY` (`src/viewer/viewer.js`) memiliki kod
 | `S` | Grain Silo / Flat Storage (*silo & gudang*) | `simpan/grain-silo` |
 | `T` | Bulk Truck (*truk curah*) | `kendaraan/bulk-truck` |
 | `W` | Weighbridge (*jembatan timbang*) | `infrastruktur/weighbridge` |
+| `X` | Transfer Tower (*menara transfer conveyor*, §101) | `angkut/transfer-tower` |
+| `M` | High-Mast Light (*tiang lampu sorot pelabuhan*, §101) | `properti/high-mast-light` |
+| `R` | Rail Buffer (*bumper ujung rel dermaga*, §101) | `properti/rail-buffer` |
 
 ## 3. Penamaan Bagian (`mesh.name`) & Kode QC
 

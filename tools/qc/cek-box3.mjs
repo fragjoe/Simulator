@@ -39,7 +39,8 @@ const ASSETS = [
   ['C', 'muatan/container'], ['B', 'tambat/bollard'], ['F', 'tambat/fender'],
   ['D', 'infrastruktur/quay'], ['P', 'infrastruktur/breakwater'], ['H', 'alat/eco-hopper'],
   ['G', 'alat/grab-crane'], ['T', 'kendaraan/bulk-truck'], ['K', 'kapal/bulk-carrier'],
-  ['V', 'angkut/enclosed-conveyor'], ['S', 'simpan/grain-silo'], ['E', 'angkut/bucket-elevator'], ['U', 'alat/ship-unloader'], ['N', 'kapal/barge'], ['W', 'infrastruktur/weighbridge'], ['L', 'alat/shiploader'],
+  ['V', 'angkut/enclosed-conveyor'], ['S', 'simpan/grain-silo'], ['E', 'angkut/bucket-elevator'], ['U', 'alat/ship-unloader'], ['N', 'kapal/barge'], ['W', 'infrastruktur/weighbridge'], ['L', 'alat/shiploader'], ['A', 'kapal/tugboat'],
+  ['X', 'angkut/transfer-tower'], ['M', 'properti/high-mast-light'], ['R', 'properti/rail-buffer'],
 ].filter(([c]) => !ONLY.length || ONLY.includes(c));
 
 async function run() {

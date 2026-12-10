@@ -616,11 +616,14 @@ function buildViews() {
       add(`${ic('zoom-in')}<span class="txt">${i + 1}</span>`, `close-up: ${name}`, () => goCustom(v, acts[0].asset.root), 'special');
     });
   }
-  // Bantuan cara memakai mouse
+  // Bantuan cara memakai mouse / pintasan
   el.insertAdjacentHTML('beforeend', '<span class="ui-sep help-sep"></span>');
   add(
     ic('help-circle'),
-    'seret: putar · scroll: zoom\nklik kanan: geser\narahkan: intip · klik: pilih\nklik ulang: lapis belakang\nV: sembunyi/tampil · Shift+V: tampil semua',
+    () =>
+      ctx.state.editMode
+        ? 'G geser · R putar · S skala · T tarik sisi\nX/Y/Z kunci sumbu · L lokal/dunia\nF fokus · I isolasi · V sembunyi\nShift+V tampil semua · Esc batal pilih'
+        : 'seret: putar · scroll: zoom\nklik kanan: geser\narahkan: intip · klik: pilih\nklik ulang: lapis belakang\nV: sembunyi/tampil · Shift+V: tampil semua',
     () => {},
     'help'
   );

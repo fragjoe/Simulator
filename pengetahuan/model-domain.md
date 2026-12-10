@@ -55,7 +55,7 @@ Setiap *socket* memiliki tipe agar aset hanya tersambung ke pasangan yang masuk 
 |---|---|---|---|
 | `mooring_line` | `B` Bollard (`neck`), `D` Dermaga (`bollard_N`) | `K` Kapal (`chock_N`) | Titik ikat tali tambat menahan posisi kapal. |
 | `hull_fender` | `F` Fender (`panelFace`), `D` Dermaga (`fender_N`) | `K` Kapal, `N` Tongkang (`portHullContact`) | Bidang sentuh lambung kiri kapal saat sandar. |
-| `tow_line` | `N` Tongkang (`towPoint`, pelat segitiga tali kekang di haluan) | Kapal tunda (*tug*, aset menyusul) | Titik tarik tongkang oleh kapal tunda; sementara belum berpasangan. |
+| `tow_line` | `N` Tongkang (`towPoint`, pelat segitiga tali kekang di haluan) | `A` Kapal tunda (`towHook`, mata kait tunda di dek buritan) | Titik tarik tongkang oleh kapal tunda; tali tunda kawat baja dari kait ke `towPoint`. |
 | `rail_track` | `D` Dermaga (`seaRail`, `landRail`) | `U` Ship Unloader, `L` Shiploader, `H` Eco-Hopper rel, `G` Grab Crane rel | Jalur gerak *traveling* menyusuri sumbu `X` sepanjang palka. |
 | `hatch_opening` | `K` Kapal (`hold_1` .. `hold_N`) | `G` Grab, `U` Ship Unloader (ujung hisap/leg), `L` Shiploader (ujung *trimming chute*) | Bukaan palka tempat biji diambil atau dituang; **terkunci saat hujan**. |
 | `grain_drop` | `G` Grab (`grabMouth`), `H` Eco-Hopper (`dischargeChute`), `S` Silo (`bottomOutlet`) | `H` Eco-Hopper (`intakeMouth`), `V` Conveyor (`feedIn`), `T` Truk Curah (`cargoBedIn`) | Titik jatuh muatan biji-bijian oleh gravitasi. |

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { M } from '../../../core/materials.js';
 import {
   rbox, ibeam, gussetPlate, pipeBetween, arcSeg,
-  BEVEL_PRESET, at, nm, mergeStaticByMaterial,
+  BEVEL_PRESET, at, nm, mergeStaticByMaterial, mergeStaticUpright,
 } from '../../../core/helpers.js';
 import { createAnchorBolt } from '../../../komponen/fasteners.js';
 import { createLadder } from '../../../komponen/ladder.js';
@@ -397,14 +397,9 @@ export function buildTrestleAndTruss(spec, worldRoot, runRoot) {
     }
   }
 
-  // Merge struktur statis miring ke grup tegak di worldRoot agar Box3 & ground viewer akurat 100% (R-SCALE-01)
+  // Struktur statis miring digabung di grup tegak worldRoot agar Box3 & lantai Viewer akurat (R-SCALE-01)
   runRoot.add(staticRun);
-  runRoot.updateMatrixWorld(true);
-  const mergedRunInWorld = new THREE.Group();
-  mergedRunInWorld.name = 'trussMergedWorld';
-  worldRoot.add(mergedRunInWorld);
-  mergedRunInWorld.attach(staticRun);
   mergeStaticByMaterial(staticWorld, 'trestleStructure', { recursive: true });
-  mergeStaticByMaterial(mergedRunInWorld, 'trussStructure', { recursive: true });
+  mergeStaticUpright(staticRun, worldRoot, 'trussStructure');
   worldRoot.add(staticWorld);
 }

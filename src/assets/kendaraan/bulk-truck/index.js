@@ -16,6 +16,9 @@
  *             showCargo (boolean), cabColor (Hijau / Putih / Merah / Biru)
  * Joint     : tarpOpen (0..1), cargoLevel (0..1), tipAngle (0..48° tipper),
  *             hopperGate (0..1 hopper), articulation (-35..+35° hopper),
+ *             trailerPitch (-4..+4° hopper, angguk trailer di fifth wheel; + = ekor turun),
+ *             rearBogie & trailerBogie (-6..+6°, ayun bogie tandem penyeimbang) — ketiganya
+ *             diatur otomatis oleh a.groundFit.place() agar semua ban menapak di ramp,
  *             landingGear (0..1 hopper), steerAngle (-35..+35°), wheelTravel (-30..+30 m)
  * Socket    : cargoBedIn (grain_intake), cargoDischargeOut (grain_drop),
  *             wheelCenter (truck_lane)
@@ -26,9 +29,9 @@ import { paint, paintedPlate } from '../../../core/materials.js';
 import { shadowAll, canvasTexture } from '../../../core/helpers.js';
 import { smooth } from '../../../core/anim.js';
 import { createRng } from '../../../core/rng.js';
-import { buildCabAndChassis, WHEEL_R } from './cab.js';
+import { buildCabAndChassis, WHEEL_R, BOGIE_MAX } from './cab.js';
 import { buildTipperBody } from './tipper.js';
-import { buildHopperTrailer } from './hopper-trailer.js';
+import { buildHopperTrailer, TRAILER_PITCH_MAX } from './hopper-trailer.js';
 
 const CAB_COLORS = {
   Hijau: '#2a6f44', // 📐 hijau khas truk curah Hino 500
@@ -296,7 +299,7 @@ export default {
     let tipperRig = null;
     let hopperRig = null;
     if (isHopper) {
-      hopperRig = buildHopperTrailer(a.root, spec, mats, { showCargo: Boolean(p.showCargo) });
+      hopperRig = buildHopperTrailer(a.root, spec, mats, { showCargo: Boolean(p.showCargo), fifthTilt: cabRig.fifthTilt });
     } else {
       tipperRig = buildTipperBody(a.root, spec, mats, { showCargo: Boolean(p.showCargo) });
     }
@@ -370,6 +373,18 @@ export default {
         pivots: [{ obj: hopperRig.trailerPivot, axis: 'y', sign: 1 }],
       });
 
+      a.addJoint('trailerPitch', {
+        label: 'Angguk trailer (Fifth Wheel)',
+        group: 'Sasis & Kemudi',
+        type: 'fn',
+        min: -TRAILER_PITCH_MAX,
+        max: TRAILER_PITCH_MAX,
+        value: 0,
+        unit: '°',
+        apply: (deg) => hopperRig.applyPitch(deg),
+        pivots: [{ obj: hopperRig.trailerPivot, axis: 'z', sign: 1 }],
+      });
+
       a.addJoint('landingGear', {
         label: 'Kaki penyangga trailer',
         group: 'Sasis & Kemudi',
@@ -379,6 +394,37 @@ export default {
         value: 0,
         unit: '',
         apply: (v) => hopperRig.applyLandingGear(v),
+      });
+    }
+
+    a.addJoint('rearBogie', {
+      label: 'Ayun bogie tandem belakang',
+      group: 'Sasis & Kemudi',
+      type: 'fn',
+      min: -BOGIE_MAX,
+      max: BOGIE_MAX,
+      value: 0,
+      unit: '°',
+      apply: (deg) => {
+        cabRig.rearBogie.set(THREE.MathUtils.clamp(deg, -BOGIE_MAX, BOGIE_MAX));
+        syncWheels();
+      },
+      pivots: [{ obj: cabRig.rearBogie.group, axis: 'z', sign: 1 }],
+    });
+    if (isHopper) {
+      a.addJoint('trailerBogie', {
+        label: 'Ayun bogie tandem trailer',
+        group: 'Sasis & Kemudi',
+        type: 'fn',
+        min: -BOGIE_MAX,
+        max: BOGIE_MAX,
+        value: 0,
+        unit: '°',
+        apply: (deg) => {
+          hopperRig.trailerBogie.set(THREE.MathUtils.clamp(deg, -BOGIE_MAX, BOGIE_MAX));
+          syncWheels();
+        },
+        pivots: [{ obj: hopperRig.trailerBogie.group, axis: 'z', sign: 1 }],
       });
     }
 
@@ -416,6 +462,92 @@ export default {
     a.addSocket('cargoBedIn', inAnchor, 0, 0, 0, { type: 'grain_intake' });
     a.addSocket('cargoDischargeOut', outAnchor, 0, 0, 0, { type: 'grain_drop' });
     a.addSocket('wheelCenter', a.root, 0, 0, 0, { type: 'truck_lane' });
+
+    // --- Penapak tanah (bidang XY jalan): semua ban menapak di permukaan tak rata (ramp) ---
+    // Tak diketahui: tinggi y0 & angguk sasis, ayun bogie tandem, (+ angguk trailer & bogie trailer).
+    // Syarat: celah ban = 0 untuk gandar depan, 2 gandar tandem, (+ 2 gandar trailer) → Newton numerik kecil.
+    // place(x, groundAt) mengatur joint & mengembalikan {y, pitch} untuk holder induk (posisi x, rotasi z).
+    const bogieT = { px: cabRig.rearBogie.px, py: cabRig.rearBogie.py };
+    const trl = isHopper
+      ? { ax: hopperRig.pitchAxis, kx: spec.fifthX, bx: hopperRig.trailerBogie.px, by: hopperRig.trailerBogie.py, axles: hopperRig.axlesLocal }
+      : null;
+    const rot = (px, py, cx, cy, ang) => {
+      const c = Math.cos(ang);
+      const sn = Math.sin(ang);
+      return [cx + c * (px - cx) - sn * (py - cy), cy + sn * (px - cx) + c * (py - cy)];
+    };
+    const gaps = (x, u, groundAt) => {
+      const [y0, pitch, b1, tp, b2] = u;
+      const toWorld = (px, py) => {
+        const c = Math.cos(pitch);
+        const sn = Math.sin(pitch);
+        return [x + c * px - sn * py, y0 + sn * px + c * py];
+      };
+      const gap = ([wx, wy]) => wy - WHEEL_R - groundAt(wx);
+      const out = [gap(toWorld(spec.frontAxleX, WHEEL_R))];
+      for (const rx of spec.rearAxles) out.push(gap(toWorld(...rot(rx, WHEEL_R, bogieT.px, bogieT.py, b1))));
+      if (trl) {
+        for (const tx of trl.axles) {
+          const [lx, ly] = rot(tx, WHEEL_R, trl.bx, trl.by, b2); // rangka lokal trailer (x dari kingpin)
+          out.push(gap(toWorld(...rot(trl.kx + lx, ly, trl.ax.x, trl.ax.y, tp))));
+        }
+      }
+      return out;
+    };
+    const solve = (A, bvec) => {
+      const n = bvec.length;
+      const m = A.map((row, i) => [...row, bvec[i]]);
+      for (let c = 0; c < n; c++) {
+        let piv = c;
+        for (let r = c + 1; r < n; r++) if (Math.abs(m[r][c]) > Math.abs(m[piv][c])) piv = r;
+        [m[c], m[piv]] = [m[piv], m[c]];
+        if (Math.abs(m[c][c]) < 1e-12) return null;
+        for (let r = 0; r < n; r++) {
+          if (r === c) continue;
+          const f = m[r][c] / m[c][c];
+          for (let k = c; k <= n; k++) m[r][k] -= f * m[c][k];
+        }
+      }
+      return m.map((row, i) => row[n] / row[i]);
+    };
+    const D2R = Math.PI / 180;
+    const lims = [null, null, BOGIE_MAX * D2R, TRAILER_PITCH_MAX * D2R, BOGIE_MAX * D2R];
+    a.groundFit = {
+      wheelR: WHEEL_R,
+      place: (x, groundAt) => {
+        const fx = spec.frontAxleX;
+        const rx = (spec.rearAxles[0] + spec.rearAxles[1]) * 0.5;
+        const hf = groundAt(x + fx);
+        const hr = groundAt(x + rx);
+        const pitch0 = Math.atan2(hf - hr, fx - rx);
+        const u = [hr - Math.sin(pitch0) * rx, pitch0, 0];
+        if (trl) u.push(0, 0);
+        const n = u.length;
+        for (let it = 0; it < 12; it++) {
+          const r = gaps(x, u, groundAt);
+          if (Math.max(...r.map(Math.abs)) < 1e-5) break;
+          const J = r.map(() => new Array(n).fill(0));
+          for (let j = 0; j < n; j++) {
+            const up = u.slice();
+            up[j] += 1e-5;
+            const rp = gaps(x, up, groundAt);
+            for (let i = 0; i < n; i++) J[i][j] = (rp[i] - r[i]) / 1e-5;
+          }
+          const du = solve(J, r.map((v) => -v));
+          if (!du) break;
+          for (let j = 0; j < n; j++) {
+            u[j] += du[j];
+            if (lims[j]) u[j] = THREE.MathUtils.clamp(u[j], -lims[j], lims[j]);
+          }
+        }
+        a.set('rearBogie', u[2] / D2R);
+        if (trl) {
+          a.set('trailerPitch', u[3] / D2R);
+          a.set('trailerBogie', u[4] / D2R);
+        }
+        return { y: u[0], pitch: u[1] };
+      },
+    };
 
     a.qcMetrics = {
       spec,

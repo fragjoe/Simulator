@@ -49,3 +49,7 @@ REF-0xx  <nama-file-atau-sumber>
 | `REF-015` | `V` Conveyor Tertutup — Hi Roller / Bruks Belt & Bühler / Tramco Chain | Datasheet (`📐`/`👤`) | `referensi/kartu/enclosed-conveyor.md` | `spek/enclosed-conveyor.md` | Aktif |
 | `REF-016` | `S` Silo & Gudang — GSI 40-Series Flat/Hopper & Flat Storage Warehouse | Datasheet (`📐`/`❓`) | `referensi/kartu/grain-silo.md` | `spek/grain-silo.md` | Aktif |
 | `REF-017` | `E` Bucket Elevator — Bühler RGEL / AGI Sweet / Chief (NFPA 61) | Datasheet (`📐`/`👤`) | `referensi/kartu/bucket-elevator.md` | `spek/bucket-elevator.md` | Aktif |
+| `REF-018` | `U` Ship Unloader — Vigan NIV (pneumatis), Bühler Portalink (rantai), Siwertell rel (sekrup) | Halaman produk/katalog (`📐`/`❓`) | `referensi/kartu/ship-unloader.md` | `spek/ship-unloader.md` | Aktif |
+| `REF-019` | `L` Shiploader — NEUERO, Bühler Portaload/Portalink, thyssenkrupp, Siwertell, Cimbria Moduflex (rel, biji-bijian) | Katalog/halaman produk (`📐`/`❓`) | `referensi/kartu/shiploader.md` | `spek/shiploader.md` | Aktif |
+| `REF-020` | `W` Jembatan Timbang — Rice Lake SURVIVOR OTR (baja/beton) & Mettler Toledo VTS101, above-ground | Datasheet (`📐`/`❓`) | `referensi/kartu/weighbridge.md` | `spek/weighbridge.md` | Aktif |
+| `REF-021` | Tongkang Curah — Deck barge 270 / 300 / 330 ft (Blackpink 331 BKI, broker 300 ft, spek 180 ft) | Datasheet/iklan (`📐`/`❓`) | `referensi/kartu/barge.md` | `spek/barge.md` | Aktif |

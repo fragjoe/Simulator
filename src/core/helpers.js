@@ -582,3 +582,22 @@ export function mergeStaticByMaterial(group, fallbackName, { recursive = false }
   }
   return group;
 }
+
+// Gabungkan bagian statis dari grup miring/berputar ke dalam grup tegak (R-PERF-01 / R-SCALE-01).
+// Box3().setFromObject() mode cepat memutar AABB lokal tiap mesh ke dunia; mesh gabungan panjang
+// (mis. rangka conveyor 18–30 m) di dalam grup miring 15° membuat AABB itu melar ke bawah sehingga
+// minY "semu" (-0,62 m) dan lantai Viewer ikut turun. Dengan attach() ke grup tegak lebih dulu,
+// titik gabungan tersimpan dalam sumbu tegak sehingga AABB = titik terendah sebenarnya.
+// staticGroup : grup berisi bagian statis (boleh sudah menempel di parent miring mana pun)
+// uprightParent : grup tegak (tanpa rotasi) tempat hasil gabungan ditaruh, mis. worldRoot aset
+// Hanya untuk bagian yang TIDAK ikut bergerak bersama joint grup miringnya (R-PART-01).
+export function mergeStaticUpright(staticGroup, uprightParent, fallbackName, opts = {}) {
+  const holder = new THREE.Group();
+  holder.name = `${fallbackName}Upright`;
+  uprightParent.add(holder);
+  uprightParent.updateMatrixWorld(true);
+  staticGroup.updateMatrixWorld(true);
+  holder.attach(staticGroup); // pertahankan posisi dunia, pindah ke sumbu tegak
+  mergeStaticByMaterial(holder, fallbackName, { recursive: true, ...opts });
+  return holder;
+}

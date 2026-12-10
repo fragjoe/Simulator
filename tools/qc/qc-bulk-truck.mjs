@@ -5,6 +5,7 @@
 // 3. Uji belok ban depan ±35° bebas menembus sasis utama & lengkung roda (R-COLL-03).
 // 4. Tipper: silinder hidrolik 4 tingkat bersarang eksak di 0°/24°/48°, tailgate tegak, & bak bebas kabin/ban (R-KIN-02).
 // 5. Hopper Trailer: articulation ±35° bebas menabrak kabin & spakbor traktor, landing gear 2 fase tepat y = 0 & terlipat >= 0,40 m.
+// 5b. Sendi ramp: bogie tandem ±6° (ban tetap ≥ 2 cm di bawah spakbor lengkung) & angguk trailer (batas joint) bebas tabrak.
 // 6. Aliran tuang biji & siklus demo(t) 100 langkah bebas tembus lantai y = 0 + integrasi UI Viewer.
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -441,7 +442,24 @@ async function run() {
         const pourLogicOk = !pClosed && pOpen === Boolean(cfg.params.showCargo);
         a.set('hopperGate', 0);
 
-        variantSpecificOk = artClearOk && landingGearOk && trailerStructureOk && pourLogicOk;
+        // 5d. Angguk trailer (batas joint) di fifth wheel: pelat kingpin bebas catwalk & spakbor traktor, dinding depan bebas kabin
+        let pitchHits = [];
+        const pMax = a.joints.trailerPitch.max;
+        for (const deg of [-pMax, pMax]) {
+          a.set('trailerPitch', deg);
+          a.root.updateMatrixWorld(true);
+          const kpBox = unionBoxes(findPartBoxes('trailerKingpinPlate'));
+          if (findPartBoxes('tractorCatwalk').some((b) => b.intersectsBox(kpBox))) pitchHits.push(`catwalk@${deg}`);
+          if (mudBs.some((b) => b.intersectsBox(kpBox))) pitchHits.push(`spakbor@${deg}`);
+          if (unionBoxes(findPartBoxes('hopperFrontWall')).intersectsBox(cabBox)) pitchHits.push(`kabin@${deg}`);
+        }
+        a.set('trailerPitch', 0);
+        a.root.updateMatrixWorld(true);
+        const pitchClearOk = pitchHits.length === 0;
+
+        variantSpecificOk = artClearOk && landingGearOk && trailerStructureOk && pourLogicOk && pitchClearOk;
+        variantDetails.pitchClearOk = pitchClearOk;
+        variantDetails.pitchHits = pitchHits;
         Object.assign(variantDetails, {
           artClearOk,
           artCabHits,
@@ -457,6 +475,37 @@ async function run() {
           pourLogicOk,
         });
       }
+
+      // 5b. Bogie tandem ±6°: pusat roda bergeser ≤ 9 cm dari pusat lengkung spakbor (celah spakbor 11 cm)
+      const bogieMove = (jointName, imName) => {
+        const im = a.root.getObjectByName(imName);
+        if (!im || !a.joints[jointName]) return 0;
+        const centers = (out = []) => {
+          a.root.updateMatrixWorld(true);
+          for (let i = 0; i < im.count; i++) {
+            im.getMatrixAt(i, tmpM);
+            out.push(new THREE.Vector3().setFromMatrixPosition(tmpM.clone().premultiply(im.matrixWorld)));
+          }
+          return out;
+        };
+        a.set(jointName, 0);
+        const rest = centers();
+        let worst = 0;
+        for (const deg of [a.joints[jointName].min, a.joints[jointName].max]) {
+          a.set(jointName, deg);
+          centers().forEach((c, i) => { worst = Math.max(worst, c.distanceTo(rest[i])); });
+        }
+        a.set(jointName, 0);
+        a.root.updateMatrixWorld(true);
+        return worst;
+      };
+      const rearBogieMove = bogieMove('rearBogie', 'truckWheelRearTyre');
+      const trailerBogieMove = bogieMove('trailerBogie', 'trailerWheelRearTyre');
+      const bogieClearOk = rearBogieMove <= 0.09 && trailerBogieMove <= 0.09;
+      variantDetails.bogieClearOk = bogieClearOk;
+      variantDetails.rearBogieMove = +rearBogieMove.toFixed(3);
+      variantDetails.trailerBogieMove = +trailerBogieMove.toFixed(3);
+      variantSpecificOk = variantSpecificOk && bogieClearOk;
 
       // 6. Cek demo(t) 100 langkah: tidak ada bagian jatuh di bawah y = -0.02 m
       let demoMinY = Infinity;

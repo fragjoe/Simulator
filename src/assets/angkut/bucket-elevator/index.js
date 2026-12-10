@@ -388,27 +388,19 @@ export default {
       },
     });
 
-    // Sockets terminal (selaras model-domain.md)
-    a.sockets.bootIn = {
-      pos: spec.bootInPos.clone(),
-      dir: new THREE.Vector3(-1, 0, 0),
-      type: 'grain_intake',
+    // Sockets terminal (selaras model-domain.md). Pakai addSocket (Object3D) agar penanda socket Viewer bisa menempel;
+    // arah aliran disimpan di userData.dir.
+    const sock = (name, pos, dir, type) => {
+      const s = a.addSocket(name, a.root, pos.x, pos.y, pos.z, { type });
+      s.userData.dir = dir;
+      return s;
     };
-    a.sockets.headOut = {
-      pos: spec.headOutPos.clone(),
-      dir: new THREE.Vector3(0, -1, 0),
-      type: 'grain_drop',
-    };
-    if (diverterMode === 'twoWay') {
-      a.sockets.headOutAlt = {
-        pos: spec.headOutAltPos.clone(),
-        dir: new THREE.Vector3(0, -1, 0),
-        type: 'grain_drop',
-      };
-    }
+    sock('bootIn', spec.bootInPos, new THREE.Vector3(-1, 0, 0), 'grain_intake');
+    sock('headOut', spec.headOutPos, new THREE.Vector3(0, -1, 0), 'grain_drop');
+    if (diverterMode === 'twoWay') sock('headOutAlt', spec.headOutAltPos, new THREE.Vector3(0, -1, 0), 'grain_drop');
 
     // Fokus kamera & sudut pandang cepat Viewer
-    a.focus = new THREE.Vector3(0, spec.headShaftY * 0.45, 0);
+    // Viewer membingkai seluruh aset (focus harus Box3/Object3D; Vector3 membuat frame() error)
     a.views = {
       'Siluet penuh menara (+Z)': {
         cam: [spec.headShaftY * 0.55, spec.headShaftY * 0.48, spec.headShaftY * 0.92],

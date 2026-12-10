@@ -120,7 +120,7 @@ async function run() {
       if (meshes > 120) issues.push(`meshes=${meshes} > 120`);
 
       // Cek socket bootIn y = 1.20 m
-      const bootInY = a.sockets.bootIn?.pos?.y ?? -1;
+      const bootInY = a.sockets.bootIn?.position?.y ?? -1;
       if (Math.abs(bootInY - 1.20) > 0.02) issues.push(`bootIn.y=${bootInY.toFixed(3)} != 1.20`);
 
       // Cek raycast tembus kaca intip (abaikan kaca transparan itu sendiri) -> harus mengenai sabuk/ember/puli!
@@ -219,7 +219,7 @@ async function run() {
         height: Number((box.max.y - box.min.y).toFixed(2)),
         minY: Number(box.min.y.toFixed(3)),
         bootInY: Number(bootInY.toFixed(2)),
-        headOutY: Number((a.sockets.headOut?.pos?.y ?? 0).toFixed(2)),
+        headOutY: Number((a.sockets.headOut?.position?.y ?? 0).toFixed(2)),
         sightHits: `${sightHitsOk}/${sightTotal}`,
         hatchHits: `${hatchHitsOk}/${a.spec.inspectionHatches.length}`,
         issues,

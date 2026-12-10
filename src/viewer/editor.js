@@ -257,11 +257,61 @@ function revert(objs) {
 }
 
 function afterChange() {
+  if (!ed.proxyRef) syncProxy();
   saveEdits();
   refreshSelectionUi();
   renderChanges();
   markTree();
   scheduleChecks();
+}
+
+// ---------- Gizmo di tengah bagian ----------
+// Banyak bagian prosedural punya titik asal jauh dari bendanya (geometri dibuat langsung di koordinat induk).
+// Gizmo karena itu dipasang ke "proksi" di tengah kotak batas bagian (searah bagian), lalu perubahan proksi
+// diteruskan ke bagian: dunia_baru = proksi_sekarang × proksi_awal⁻¹ × dunia_awal.
+function centerWorld(o) {
+  return o.localToWorld(localBox(o).getCenter(new THREE.Vector3()));
+}
+function syncProxy() {
+  const o = ed.selected;
+  const px = ed.proxy;
+  if (!o || !px) return;
+  o.updateMatrixWorld(true);
+  const q = new THREE.Quaternion();
+  o.matrixWorld.decompose(new THREE.Vector3(), q, new THREE.Vector3());
+  px.position.copy(centerWorld(o));
+  px.quaternion.copy(q);
+  px.scale.set(1, 1, 1);
+  px.updateMatrixWorld(true);
+}
+function proxyStart() {
+  const o = ed.selected;
+  if (!o) return;
+  syncProxy();
+  o.updateMatrixWorld(true);
+  ed.proxyRef = { o, P0inv: ed.proxy.matrixWorld.clone().invert(), W0: o.matrixWorld.clone() };
+}
+function proxyApply() {
+  const r = ed.proxyRef;
+  if (!r) return;
+  const { o } = r;
+  ed.proxy.updateMatrixWorld(true);
+  const W = ed.proxy.matrixWorld.clone().multiply(r.P0inv).multiply(r.W0);
+  o.parent.updateMatrixWorld(true);
+  const L = o.parent.matrixWorld.clone().invert().multiply(W);
+  L.decompose(o.position, o.quaternion, o.scale);
+  o.updateMatrixWorld(true);
+}
+// Jalankan fn lalu kembalikan pusat bagian ke posisi dunia semula (putar/skala berporos di tengah bagian).
+function keepCenter(o, fn) {
+  const c0 = centerWorld(o);
+  fn();
+  o.updateMatrixWorld(true);
+  const c1 = centerWorld(o);
+  const a = o.parent.worldToLocal(c0.clone());
+  const b = o.parent.worldToLocal(c1);
+  o.position.add(a.sub(b));
+  o.updateMatrixWorld(true);
 }
 
 // ---------- Seleksi ----------
@@ -279,7 +329,8 @@ function select(o) {
     ed.box.material.depthTest = false;
     ed.box.renderOrder = 20;
     ctx.scene.add(ed.box);
-    if (ed.tool !== 'pull') ed.tc.attach(ed.selected);
+    syncProxy();
+    if (ed.tool !== 'pull') ed.tc.attach(ed.proxy);
   }
   syncHandles();
   refreshSelectionUi();
@@ -443,31 +494,33 @@ function setSize(o, a, val) {
   const cur = sizeOf(o)[a];
   if (!(val > 0) || cur <= 0) return;
   if (ed.anchors.get(o)) delete ed.anchors.get(o)[a];
-  doEdit([o], () => {
+  doEdit([o], () => keepCenter(o, () => {
     o.scale[a] *= val / cur;
-    o.updateMatrixWorld(true);
-  });
+  }));
 }
+// Posisi = pusat kotak batas bagian, dalam koordinat aset (bukan titik asal yang bisa jauh dari bendanya).
 function assetPosOf(o) {
   o.updateMatrixWorld(true);
-  return rootObj().worldToLocal(o.getWorldPosition(new THREE.Vector3()));
+  return rootObj().worldToLocal(centerWorld(o));
 }
 function setAssetPos(o, a, val) {
   const p = assetPosOf(o);
-  p[a] = val;
+  const target = p.clone();
+  target[a] = val;
   doEdit([o], () => {
-    const w = rootObj().localToWorld(p.clone());
-    o.position.copy(o.parent.worldToLocal(w));
+    const w0 = rootObj().localToWorld(p.clone());
+    const w1 = rootObj().localToWorld(target);
+    const d = o.parent.worldToLocal(w1).sub(o.parent.worldToLocal(w0));
+    o.position.add(d);
     o.updateMatrixWorld(true);
   });
 }
 function setRotDeg(o, a, deg) {
-  doEdit([o], () => {
+  doEdit([o], () => keepCenter(o, () => {
     const eul = new THREE.Euler().setFromQuaternion(o.quaternion, 'XYZ');
     eul[a] = THREE.MathUtils.degToRad(deg);
     o.quaternion.setFromEuler(eul);
-    o.updateMatrixWorld(true);
-  });
+  }));
 }
 
 // ---------- Kamera ----------
@@ -532,7 +585,10 @@ function setTool(t) {
   if (t === 'pull') ed.tc.detach();
   else {
     ed.tc.setMode(t);
-    if (ed.selected) ed.tc.attach(ed.selected);
+    if (ed.selected) {
+      syncProxy();
+      ed.tc.attach(ed.proxy);
+    }
   }
   applyAxisLock();
   syncHandles();
@@ -1007,7 +1063,7 @@ function buildPanel() {
       ui.fields[key][a] = inp;
     }
   };
-  addRow('pos', 'Posisi m', 'posisi titik asal bagian, koordinat aset (meter)', 'm', setAssetPos);
+  addRow('pos', 'Posisi m', 'posisi pusat bagian, koordinat aset (meter)', 'm', setAssetPos);
   addRow('rot', 'Putar °', 'rotasi bagian terhadap induknya (derajat)', '°', setRotDeg);
   addRow('size', 'Ukuran m', 'ukuran bagian per sumbu lokalnya (meter); ketik untuk skala dari tengah', 'm', setSize);
   const row3 = document.createElement('div');
@@ -1354,6 +1410,9 @@ export function setupEditor(c) {
   ed.tc.name = 'penanda:gizmo';
   ed.tc.setSpace(ed.space);
   ctx.scene.add(ed.tc);
+  ed.proxy = new THREE.Object3D();
+  ed.proxy.name = 'penanda:gizmoProxy';
+  ctx.scene.add(ed.proxy);
   ed.handles = makeHandles();
   ctx.scene.add(ed.handles);
   setSnap(ed.snap);
@@ -1361,10 +1420,21 @@ export function setupEditor(c) {
     ctx.controls.enabled = !e.value;
   });
   ed.tc.addEventListener('mouseDown', () => {
-    if (ed.selected) beginEdit([ed.selected]);
+    if (ed.selected) {
+      proxyStart();
+      beginEdit([ed.selected]);
+    }
   });
-  ed.tc.addEventListener('mouseUp', () => commitEdit());
-  ed.tc.addEventListener('objectChange', () => refreshSelectionUi(true));
+  ed.tc.addEventListener('mouseUp', () => {
+    ed.proxyRef = null;
+    commitEdit();
+    syncProxy();
+  });
+  ed.tc.addEventListener('objectChange', () => {
+    if (!ed.tc.dragging) return;
+    proxyApply();
+    refreshSelectionUi(true);
+  });
 
   const dom = ctx.renderer.domElement;
   let down = null;

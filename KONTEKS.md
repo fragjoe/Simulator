@@ -2,7 +2,7 @@
 
 > Baca file ini di awal setiap sesi, bersama `AGENTS.md`.
 > `catatan`/arsip lengkap ada di `catatan/HISTORI.md` (±1.800 baris). **Jangan dibaca penuh**: buka bagian yang dirujuk saja (nomor bagian ditulis "§N").
-> Perbarui file ini setiap selesai satu langkah kerja. Terakhir diperbarui: 10 Desember 2026.
+> Perbarui file ini setiap selesai satu langkah kerja. Terakhir diperbarui: 11 Desember 2026.
 
 ---
 
@@ -39,6 +39,7 @@ Simulator 3D industri maritim/pelabuhan dengan **Three.js murni prosedural**: se
 | Aturan urutan susun & bangun komponen per kategori (`R-ORDER-01`) di `TEMPLAT-SPEK.md` §4, tetap dengan **1× persetujuan di spek** lalu bangun tuntas tanpa jeda konfirmasi per bagian | §84 |
 | Temuan `V` titik terendah `Box3` semu dipromosikan: `mergeStaticUpright` + cek `cek-box3.mjs` lintas aset (`R-SCALE-01`, `R-PERF-01`) | §92 |
 | Anggaran segitiga di `anggaran-performa.md` dilonggarkan (`R-SMOOTH-01` didahulukan agar lengkung mulus tidak kotak); paket aturan bentuk referensi (`R-PROP-01`, `R-FORM-02`, `R-SURF-01`, `R-MESH-01`, `R-LOOK-01`) + 2 temuan `Baru` dipromosikan | §86 |
+| Promosi aturan hasil QC visual 6 aset (`VT, PB, FT, FL, HT, NB`): `R-MESH-02` (*outward winding*, larangan skala negatif, cek UV teks 2 sisi), `R-SURF-02` (anti-kedip koplanar *z-fighting*), plus perluasan `R-DETAIL-01` (kaca miring rapat & kokpit berkursi) & `R-COLL-03` (sapuan belok ekstrem `±35°`/`±75°`) | §105 |
 
 ## 4. Keputusan yang belum diambil / menunggu langkah
 
@@ -56,16 +57,16 @@ src/komponen/                    ladder.js, fasteners.js, sea.js, bulk-cargo.js,
 src/dunia/, src/adegan/          dunia 2 lapis (inti/ + terminal/curah-kering/) & 3 skenario deterministik (unloading, loading, rain-stop)
 src/assets/custom-presets.json   preset kustom yang disimpan user dari Viewer
 src/assets/muatan/container/     index.js, doors.js (C)
-src/assets/tambat/bollard/, tambat/fender/  index.js (B, F)
-src/assets/infrastruktur/        quay/ (D), breakwater/ (P), weighbridge/ (W), control-building/ (CB)
+src/assets/tambat/               bollard/ (B), fender/ (F), nav-buoy/ (NB)
+src/assets/infrastruktur/        quay/ (D), breakwater/ (P), weighbridge/ (W), control-building/ (CB), vts-tower/ (VT)
 src/assets/alat/                 eco-hopper/ (H), grab-crane/ (G), ship-unloader/ (U), shiploader/ (L), grain-probe/ (GP), bagging-unit/ (BU)
-src/assets/kendaraan/            bulk-truck/ (T), wheel-loader/ (WL)
-src/assets/kapal/                bulk-carrier/ (K), barge/ (N), tugboat/ (A), floating-crane/ (FC)
+src/assets/kendaraan/            bulk-truck/ (T), wheel-loader/ (WL), forklift/ (FL), flatbed-truck/ (FT)
+src/assets/kapal/                bulk-carrier/ (K), barge/ (N), tugboat/ (A), floating-crane/ (FC), pilot-boat/ (PB), harbor-tug/ (HT)
 src/assets/angkut/               enclosed-conveyor/ (V), bucket-elevator/ (E), transfer-tower/ (X), receiving-pit/ (RP)
 src/assets/properti/             high-mast-light/ (M), rail-buffer/ (R), gatehouse/ (GH)
 src/assets/simpan/grain-silo/    index.js, flat-silo.js, hopper-silo.js, warehouse.js (S)
 tools/spike/                     webgpu.html, webgpu.js, run-spike.mjs (spike sementara)
-tools/qc/                        qc-playwright.mjs, qc-batch-awal.mjs, qc-<aset>.mjs (18 aset), qc-dunia-adegan.mjs, cek-faceting.mjs, cek-box3.mjs, cek-dokumen.mjs
+tools/qc/                        qc-playwright.mjs, qc-batch-awal.mjs, qc-<aset>.mjs (24 aset), qc-dunia-adegan.mjs, cek-faceting.mjs, cek-box3.mjs, cek-dokumen.mjs
 tools/render/                    kerangka folder (ditunda ke tahap berikutnya sesuai arahan user)
 profil/                          profil-proyek.md
 skills/inti/_bersama/            peta-skill.md, label-asal.md, aturan-anti-slop.md, konvensi-penamaan.md, anggaran-performa.md, daftar-cek-qc.md
@@ -108,10 +109,11 @@ catatan/                         HISTORI.md, glosarium.md, TEMUAN-blender-skills
 18. ✅ **3 Aset Properti (`X` Transfer Tower, `M` High-Mast Light, `R` Rail Buffer):** selesai teknis (`0` Major/`0` Minor, Box3 gap `0,000 m`), terdaftar di Viewer. **Menunggu QC visual user.** (§101)
 19. ✅ **Dunia 2 Lapis (`src/dunia/`) & 3 Skenario (`src/adegan/`) + Viewer:** `inti/` + `terminal/curah-kering/` (`46`/`42` aset, `cutawaySilo2: true`), 5 revisi QC (prosedur ketat, transfer lurus + galeri atas datar, `W_main` timur `x=124`, belok truk `R=12m`, palka `#2/#4/#5`) lulus 100% (`0` error/NaN, `detDiffs = 0`). `tools/render/` ditunda. **Menunggu QC visual & revisi user sekalian tes PC rumah (RTX 5060 Ti).** (§101–102)
 20. ✅ **7 Aset Tambahan Batch A (`RP, WL, GP, GH`) & Batch B (`CB, BU, FC`) — total 27 aset di Viewer:** seluruhnya lulus 100% QC Playwright, `cek-faceting` (`0` Major), `cek-box3` (`0,000 m`), & `cek-dokumen` (`0` error/perhatian). **Menunggu QC visual user.** (§103)
+21. ✅ **6 Aset Pelengkap (`FL, FT, NB, PB, HT, VT`) — total 33 aset:** selesai bangun + revisi QC visual & audit menyeluruh (`VT` koplanar, `NB`/`HT` *outward normal*, `PB` UV `PILOT` + kaca rapat + detail, `FT` pagar/*tailgate*, `FL` kap/`cockpit.js` + belok `±75°`); lulus 100% QC Playwright, `cek-faceting` (`0` Major), `cek-box3` (`0,000 m`), & `cek-dokumen`. **Menunggu QC visual ulang user.** (§104–105)
 
 **Alat bantu QC:** 🔄 **Mode Edit Viewer** (§93): langkah 1 (View/Edit, pohon bagian, gizmo, tarik sisi, panel angka, batal/ulang, Salin prompt), langkah 3 (pengaman melayang/tembus), & perapihan UI selaras mode View (dock toggle, folder lipat, info statistik, bar sembunyi/isolasi, teks ringkas) selesai & lulus uji headless; berikutnya versi 2 (manusia patokan, overlay foto, sapu joint, ukur jarak). **Menunggu QC visual user.**
 
-**Skill inti alur aset** (`pencatat-referensi`, `spesifikasi-aset`, `bangun-aset`, `qc-anti-slop`) sudah stabil pasca Eco-Hopper dan disinkronkan saat ada aturan baru yang dipromosikan dari `catatan/temuan.md` (terakhir perluasan `R-COLL-02`, `R-SCALE-01`, `R-BULK-01` dari temuan `U`/`N`, §99). (§64, §84–86, §99)
+**Skill inti alur aset** (`pencatat-referensi`, `spesifikasi-aset`, `bangun-aset`, `qc-anti-slop`) sudah stabil pasca Eco-Hopper dan disinkronkan saat ada aturan baru yang dipromosikan dari `catatan/temuan.md` (terakhir `R-MESH-02`, `R-SURF-02`, & perluasan `R-DETAIL-01`/`R-COLL-03`, §105). (§64, §84–86, §99, §105)
 
 ## 8. Prinsip inti yang sudah dipelajari (ringkas)
 

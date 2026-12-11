@@ -37,6 +37,12 @@ import gatehouse from '../assets/properti/gatehouse/index.js';
 import controlBuilding from '../assets/infrastruktur/control-building/index.js';
 import baggingUnit from '../assets/alat/bagging-unit/index.js';
 import floatingCrane from '../assets/kapal/floating-crane/index.js';
+import forklift from '../assets/kendaraan/forklift/index.js';
+import flatbedTruck from '../assets/kendaraan/flatbed-truck/index.js';
+import navBuoy from '../assets/tambat/nav-buoy/index.js';
+import pilotBoat from '../assets/kapal/pilot-boat/index.js';
+import harborTug from '../assets/kapal/harbor-tug/index.js';
+import vtsTower from '../assets/infrastruktur/vts-tower/index.js';
 import { createTerminalWorld } from '../dunia/index.js';
 import { ScenarioRunner, SCENARIOS, QUICK_VIEWS } from '../adegan/index.js';
 
@@ -45,7 +51,8 @@ const REGISTRY = [
   bulkCarrier, enclosedConveyor, grainSilo, bucketElevator, transferTower,
   barge, weighbridge, shipUnloader, shiploader, tugboat, highMastLight, railBuffer,
   receivingPit, wheelLoader, grainProbe, gatehouse,
-  controlBuilding, baggingUnit, floatingCrane,
+  controlBuilding, baggingUnit, floatingCrane, forklift, flatbedTruck, navBuoy,
+  pilotBoat, harborTug, vtsTower,
 ];
 
 // ---------- Renderer, scene, cahaya ----------

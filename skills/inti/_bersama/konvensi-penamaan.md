@@ -40,6 +40,12 @@ Setiap aset yang didaftarkan di `REGISTRY` (`src/viewer/viewer.js`) memiliki kod
 | `CB` | Control Building (*gedung kontrol terminal 2 lantai*) | `infrastruktur/control-building` |
 | `BU` | Bagging Unit (*mobile bagging unit*) | `alat/bagging-unit` |
 | `FC` | Floating Crane (*floating crane ponton*) | `kapal/floating-crane` |
+| `FL` | Forklift (*forklift pelabuhan*) | `kendaraan/forklift` |
+| `FT` | Flatbed Truck (*truk flatbed & palet karung*) | `kendaraan/flatbed-truck` |
+| `NB` | Nav Buoy (*pelampung alur navigasi*) | `tambat/nav-buoy` |
+| `PB` | Pilot Boat (*kapal pandu*) | `kapal/pilot-boat` |
+| `HT` | Harbor Tug (*kapal tunda pelabuhan ASD*) | `kapal/harbor-tug` |
+| `VT` | VTS Tower (*menara radar VTS*) | `infrastruktur/vts-tower` |
 
 ## 3. Penamaan Bagian (`mesh.name`) & Kode QC
 

@@ -35,6 +35,12 @@
 | `CB` | `infrastruktur/control-building` | Gedung kontrol terminal 2 lantai | Selesai teknis — menunggu QC visual (Standar Dermaga / Pos Kompak / Pusat Kendali) |
 | `BU` | `alat/bagging-unit` | Mobile bagging unit | Selesai teknis — menunggu QC visual (Compac M140 / XL 120 Big Bag / Mode Transport) |
 | `FC` | `kapal/floating-crane` | Floating crane ponton | Selesai teknis — menunggu QC visual (Liebherr CBG 300 / CBG 350 / Kompak Sungai) |
+| `FL` | `kendaraan/forklift` | Forklift pelabuhan | Selesai teknis — menunggu QC visual (5 Ton Pelabuhan / 3 Ton Kompak / 7 Ton Apron) |
+| `FT` | `kendaraan/flatbed-truck` | Truk flatbed & palet karung | Selesai teknis — menunggu QC visual (Rigid 6×4 9,5 m / Semi-Trailer 40 ft / Rigid 4×2 7,5 m) |
+| `NB` | `tambat/nav-buoy` | Pelampung alur navigasi | Selesai teknis — menunggu QC visual (IALA Lateral Kanan / Kiri / Perairan Aman) |
+| `PB` | `kapal/pilot-boat` | Kapal pandu (*pilot boat*) | Selesai teknis — menunggu QC visual (Standar 15 m Damen 1505 / Kompak 13 m / Lepas Pantai 17 m) |
+| `HT` | `kapal/harbor-tug` | Kapal tunda pelabuhan (*ASD harbor tug*) | Selesai teknis — menunggu QC visual (ASD 2810 60 t / ASD 2411 50 t / ASD 2813 80 t) |
+| `VT` | `infrastruktur/vts-tower` | Menara radar VTS | Selesai teknis — menunggu QC visual (VTS Utama 27 m / Sedang 22 m / Pelabuhan Besar 32 m) |
 
 ---
 
@@ -50,6 +56,8 @@
 | **Kapal Curah (*Bulk Carrier*)** | *Supramax / Ultramax* | Lipat depan-belakang (*folding*) [👤] | `50k–65k DWT`, LOA `190–200 m`, lebar `32–34 m`, sarat `12–13 m`, 4 crane (`30–40 t`) |
 | **Kapal Curah (*Bulk Carrier*)** | *Panamax / Kamsarmax* | Geser kiri-kanan (*side-rolling*) [👤] | `65k–90k DWT`, LOA `225–229 m`, lebar maks `32,32 m`, sarat `12–14,5 m`, *gearless* |
 | **Floating Crane (`FC`)** | Ponton *transshipment* + spud + hopper | — (*clamshell grab* `14 m³`) | **Liebherr CBG 300 / CBG 350**: ponton `42–66 × 18–26 m`, boom `28–36 m`, angkat `25–45 t`, spud `8 m` |
+| **Kapal Pandu (`PB`)** | *Fast Deep-V Pilot Boat* + fender keliling + dek boarding | — (*COLREG Rule 29*) | **Damen Stan Pilot 1505 / 1705**: LOA `13–17 m`, lebar `4,3–5,3 m`, sarat `1,15–1,45 m`, rumah kemudi aerodinamis |
+| **Kapal Tunda Pelabuhan (`HT`)** | *ASD Harbor Tug* (haluan dorong + 2 azimuth thruster + FiFi) | — (fender silinder + W-fender) | **Damen ASD 2411 / 2810 / 2813**: LOA `24,5–28,6 m`, lebar `10,0–11,3 m`, sarat `4,2–5,2 m`, `50–80 t BP` |
 
 ### B. Kategori `alat` — Alat Bongkar & Muat Dermaga (`G`, `H`, `U`, `L`)
 
@@ -88,7 +96,10 @@
 | `T` | **Truk Curah** *(semua tipe [👤])* | **Truk tangki/hopper biji tertutup** (*grain hopper trailer*) | Pengisian lewat palka atas tertutup, bongkar lewat corong bawah [📐] |
 | `W` | **Jembatan Timbang** | *Above-ground / Pit-less* (dengan tanjakan *ramp*) | Panjang `18–24 m`, lebar `3,0–3,5 m`, kapasitas `80–120 t` (berat `150 t`), palang & lampu otomatis |
 | `WL` | **Wheel Loader Curah** | Loader artikulasi ±40° + *Z-bar* + *grain bucket* | Kelas 19 t (**CAT 950 / Komatsu WA380-8**), ban `23.5R25`, bucket `3,5–5,0 m³`, tinggi pin `3,75–4,65 m` |
+| `FL` | **Forklift Pelabuhan** | *Counterbalance* diesel 3 / 5 / 7 t + mast 2-tingkat | **Hyster H5.0FT / Toyota 8FD50**, angkat `4,0–5,0 m`, garpu geser `0,36–1,15 m`, palet karung `50 kg` / FIBC `1 t` |
+| `FT` | **Truk Flatbed & Palet Karung** | Rigid 6×4 / 4×2 & Semi-Trailer 40 ft + *drop-side* lipat | **Hino 500 6×4** (`9,5 m`, 12 palet), **Semi-Trailer 40 ft** (`16,5 m`, 20–22 palet), **Rigid 4×2** (`7,5 m`, 8 palet) |
 | `CB` | **Gedung Kontrol 2 Lantai** | Ruang kontrol & SCADA maritim panoramik | `12×8×8,2 m` (varian Kompak/Besar), kaca observasi 2 arah (`+Z` dermaga & `-Z` silo), tangga baja luar, panel & AC atap |
+| `VT` | **Menara Radar VTS** | Menara kontrol alur pelayaran & radar X-band | Standar **IALA V-128 / ICAO**: tinggi struktur `22 / 27 / 32 m` (puncak `26–37 m`), ruang kontrol kaca 360° miring `14°`, balkon keliling, radar X-band `3,6–4,4 m` |
 
 ### F. Kategori `properti` — Utilitas & Pengamanan Terminal (`M`, `R`, `GH`)
 
@@ -97,3 +108,4 @@
 | `M` | **Tiang Lampu Sorot** | *High-mast* poligonal 12-sisi *slip-joint* | Tinggi `20 / 25 / 30 m`, `6–8` lampu LED sorot `360° / 180°` |
 | `R` | **Bumper Ujung Rel** | *Rail buffer stop* dermaga | Penahan akhir crane berat (`G`/`U`) & shiploader (`L`) |
 | `GH` | **Gerbang, Pos & Pagar** | Gerbang 2 lajur ISPS + pos sekuriti + pagar modular | Kanopi `12,4 × 5,6 m` (*clearance* `5,2 m`), palang otomatis ganda, pagar BRC `2,4 m` + kawat duri Y |
+| `NB` | **Pelampung Alur Navigasi** | Pelampung baja IALA Region A/B + menara kisi + solar LED | Lateral Kanan (Hijau Kerucut), Lateral Kiri (Merah Kaleng), Perairan Aman (Merah-Putih Bola), Ø `2,6–3,0 m`, rantai `4–18 m` |

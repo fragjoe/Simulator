@@ -2078,6 +2078,36 @@ Seluruh 7 aset pelengkap terminal dibangun modular (`<= 450` baris/file) mengiku
    - `FC` (`kapal/floating-crane`, `REF-032`): Liebherr CBG 300/350 ponton baja `42–66 m` + `showSea` cutout (`R-WATER-01`) + boom `28–36 m` + *clamshell grab* `14 m³` + 2 spud + hopper/conveyor buang (`39,8k–48,4k` tris, `66–73` mesh, 6 joint, 9 socket, `0` Major/`3` Minor tali kawat, Box3 `0,000 m`, 4/4 konfigurasi termasuk `showSea: false`).
 3. **Verifikasi lintas proyek:** `cek-dokumen.mjs` lulus `0` error / `0` perhatian untuk seluruh 27 aset. Menunggu QC visual user di Viewer.
 
+### §104. 6 Aset Pelengkap Operasi Pelabuhan: Paket 1 (`FL, FT, NB`) & Paket 2 (`PB, HT, VT`) (`REF-033..038`, 11 Desember 2026)
+
+Seluruh 6 aset pelengkap operasi pelabuhan & navigasi dibangun modular (`<= 450` baris/file) mengikuti spek & kartu referensi `REF-033..038`, terdaftar di `REGISTRY` Viewer (total **33 aset**), dan lulus 100% audit otomatis:
+1. **Paket 1 (3 aset):**
+   - `FL` (`kendaraan/forklift`, `REF-033`): forklift counterbalance diesel `3 / 5 / 7 t` (Hyster H5.0FT / Toyota 8FD50, mast 2-tingkat, palet karung `50 kg` & FIBC `1 t`; `44,7k–52,6k` tris, `56–70` mesh, `0` Major/`2` Minor, Box3 `0,000 m`, 3/3 preset).
+   - `FT` (`kendaraan/flatbed-truck`, `REF-034`): truk flatbed & palet karung (Rigid 6×4 `9,5 m`, Semi-Trailer `40 ft`, Rigid 4×2 `7,5 m`, *drop-side* lipat; `65,8k–121,3k` tris, `63–95` mesh, `0` Major/`2` Minor, Box3 `0,000 m`, 3/3 preset).
+   - `NB` (`tambat/nav-buoy`, `REF-035`): pelampung alur navigasi IALA Region A/B (Lateral Kanan/Kiri & Perairan Aman, Ø `2,6–3,0 m`, solar LED; `32,6k–36,5k` tris, `51–54` mesh, `0` Major/`1` Minor, Box3 `0,000 m`, 6/6 konfigurasi).
+2. **Paket 2 (3 aset):**
+   - `PB` (`kapal/pilot-boat`, `REF-036`): kapal pandu cepat deep-V `13 / 15 / 17 m` (Damen Stan Pilot 1505 / 1705 & Safehaven Interceptor 48, fender D-karet keliling, dek boarding depan, lampu COLREG Rule 29, `showSea` cutout `R-WATER-01`; `22,5k–22,6k` tris, `58` mesh, 6 joint + `tide`, 5 socket, `0` Major/`3` Minor, Box3 `0,000 m`, 4/4 konfigurasi termasuk `showSea: false`).
+   - `HT` (`kapal/harbor-tug`, `REF-037`): kapal tunda pelabuhan ASD `2411 / 2810 / 2813` (`50 / 60 / 80 t BP`, haluan dorong berfender silinder + W-fender, winch depan, anjungan 360°, 2 meriam air FiFi, 2 azimuth thruster buritan, `showSea` cutout; `63,2k–63,3k` tris, `68` mesh, 6 joint + `tide`, 4 socket, `0` Major/`0` Minor pasca perbaikan `smoothCreased` pada `hullTopsides`/`kortNozzle`, Box3 `0,000 m`, 4/4 konfigurasi termasuk `showSea: false`).
+   - `VT` (`infrastruktur/vts-tower`, `REF-038`): menara radar VTS standar IALA V-128 / ICAO `22 / 27 / 32 m` (puncak `26–37 m`, podium dasar, poros inti, balkon keliling, ruang kontrol kaca 360° miring `14°`, radar X-band berputar, lampu halangan merah; `25,7k–26,2k` tris, `79` mesh, 6 joint, 4 socket, `0` Major/`1` Minor, Box3 `0,000 m`, 3/3 preset).
+3. **Verifikasi lintas proyek:** `cek-dokumen.mjs` lulus `0` error / `0` perhatian untuk seluruh 33 aset. Menunggu QC visual user di Viewer.
+
+### §105. Revisi QC Visual 6 Aset Pelengkap (`VT, PB, FT, FL, HT, NB`) & Promosi Aturan `R-MESH-02` / `R-SURF-02` (11 Desember 2026)
+
+Berdasarkan laporan QC visual user dan audit menyeluruh terhadap 6 aset Paket 1–2 (`VT, PB, FT, FL, HT, NB`), seluruh cacat visual & bug tersembunyi diperbaiki dan lulus 100% QC Playwright, `cek-faceting` (`0` Major), serta `cek-box3` (`0,000 m`):
+1. **`VT` (`vts-tower`) & `NB` (`nav-buoy`):**
+   - `VT`: hilangkan *z-fighting* koplanar pada `podiumRoofSlab`, `galleryDeckSlab`, `roofSoffit`/`roofMainSlab`/`roofFasciaBand`, kisi `louver*`, `vtsSignBacking`, dan `radarTip` dengan offset/langkah `1,5–4 cm`; naikkan segmen `gpsSatcomDome` (`24×16 → 32×18`) sehingga `VT` mencapai `Major 0, Minor 0` (`26,1k–26,6k` tris, `79` mesh, 3/3 preset).
+   - `NB`: ganti `fin.scale.y = -1` pada 4 sirip `submergedSkirt` menjadi `fin.rotation.x = Math.PI` (menghapus `144` segitiga ber-normal terbalik → `0` *inverted normal*, `0` koplanar; `32,6k–36,5k` tris, 6/6 konfigurasi).
+2. **`PB` (`pilot-boat`) & `HT` (`harbor-tug`):**
+   - `PB` putaran 1–2: balik *winding* `hullTopsides`/`hullBottom`/`hullBootTop`/`pilotSignPort`/`Stbd` (`signedVolume > 0`, `0` *inverted normal*), rapatkan `pilotWaterCutout`, hilangkan koplanar sudut `wheelhouse`, perbaiki UV tulisan `PILOT` kiri → kanan & tegak di 2 sisi (`dP/du · (up × N) > 0`, `dP/dv · up > 0`), ganti `boardingPlate` menjadi strip anti-selip lengkung konformal, tutup celah atas `wheelhouseFrontGlass` (`wheelhouseFrontHeader`) & bentuk ulang `wheelhouseSideGlass` menjadi trapesium 22° rapat pilar A + gasket karet (`0` celah), serta perdetail maritim (3 wiper, interior konsol + 3 kursi suspensi, fender dorong diagonal, cleat/fairlead, knalpot transom, liferaft, klakson tiang; `32,2k–33,0k` tris, `60` mesh, 4/4 konfigurasi).
+   - `HT`: balik urutan profil `lathe` `kortNozzle` (sebelumnya *inside-out* `vol -0,478` → `+2,882` per pod) dan rapikan sudut koplanar `bulwark` buritan (`63,2k–63,3k` tris, `68` mesh, `Major 0, Minor 0`, 4/4 konfigurasi).
+3. **`FT` (`flatbed-truck`) & `FL` (`forklift`):**
+   - `FT`: naikkan pagar *drop-side* ke `0,68–0,74 m` berusuk/engsel/pengunci + tambah `rearTailgate` lipat `0..170°` bebas benturan bumper/lampu; perbaiki spakbor belakang tembus dek, mudflap/toolbox/ratchet mengambang, dan strobo tertimpa deflektor (`74,5k–133,4k` tris, `66–98` mesh, 3/3 preset).
+   - `FL`: bentuk ulang `engineHood` berprofil & bangun submodul baru `cockpit.js` (`operatorSeat` ergonomis bersuspensi/bolster/sabuk + `cockpitControls`); hilangkan tabrakan `chassisUnderbody`/`operatorFloor`/`engineHood`/`cwTail` terhadap ban depan & sapuan ban belakang `±75°`, tambatkan pilar depan OHG & `grabHandle`, serta amankan rantai angkat saat lift maks (`52,4k–60,3k` tris, `69–83` mesh, 3/3 preset).
+4. **Promosi aturan baru (`catatan/temuan.md`, `aturan-anti-slop.md`, `daftar-cek-qc.md`, `bangun-aset/SKILL.md`, `qc-anti-slop/SKILL.md`):**
+   - **`R-MESH-02`:** larangan skala negatif pada mesh gabungan, cek matematis *signed volume > 0* / *outward normal* pada *loft*/*lathe*/*extrude*, serta cek matematis vektor UV pelat teks/logo 2 sisi (`dP/du · (up × N) > 0`, `dP/dv · up > 0`).
+   - **`R-SURF-02`:** anti-kedip koplanar (*z-fighting*) dengan offset/langkah `1,5–4 cm` + cek koplanar otomatis di skrip QC.
+   - **Perluasan `R-DETAIL-01` & `R-COLL-03`:** kaca samping trapesium rapat pilar A + balok *header*/gasket (`0` celah) bila kaca depan miring; kursi & kendali proporsional pada kokpit berkaca; serta sasis/spakbor/kap bebas benturan ban pada sudut belok ekstrem (`±35°`/`±75°`).
+
 ---
 
 > Glosarium istilah dipindahkan ke `catatan/glosarium.md`; peta file terkini berada di `KONTEKS.md` §5.

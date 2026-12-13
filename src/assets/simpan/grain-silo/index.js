@@ -32,6 +32,7 @@ import { createRng } from '../../../core/rng.js';
 import { buildFlatSilo } from './flat-silo.js';
 import { buildHopperSilo } from './hopper-silo.js';
 import { buildGrainWarehouse } from './warehouse.js';
+import enclosedConveyor from '../../angkut/enclosed-conveyor/index.js';
 
 const GRAIN_COLORS = {
   Gandum: '#d4a84f', // 📐 curah-kering.md
@@ -163,6 +164,16 @@ export default {
     cargoType: { label: 'Jenis biji curah', value: 'Gandum', options: Object.keys(GRAIN_COLORS) },
     showCargo: { label: 'Tampilkan muatan biji', value: true },
     cutaway: { label: 'Potong dinding intip isi', value: false },
+    sampleConveyor: {
+      label: 'Sampel conveyor (konteks)',
+      value: 'none',
+      options: {
+        'Tidak tampil': 'none',
+        'Datar — menjauh (-X)': 'apronOut',
+        'Datar — melintang (-Z)': 'apronCross',
+        'Miring 15° — menjauh (-X)': 'inclinedOut',
+      },
+    },
   },
   labels: {
     siloFoundation: 'Pondasi cincin beton',
@@ -199,22 +210,31 @@ export default {
     aerationFanPad: 'Pondasi kipas aerasi',
     aerationPlenumDuct: 'Saluran plenum aerasi',
     aerationFanVolute: 'Rumah keong kipas aerasi',
+    aerationFanInlet: 'Cincin hisap kipas aerasi',
     aerationFanMotor: 'Motor kipas aerasi',
     aerationFanMount: 'Dudukan kipas aerasi',
     reclaimTunnelPad: 'Pondasi terowongan buang',
+    reclaimBasePlate: 'Pelat dasar kaki reclaim',
+    reclaimWallBracket: 'Braket dinding reclaim',
     reclaimTunnelBody: 'Saluran reclaim bawah silo',
     reclaimTunnelFlange: 'Flens dinding reclaim',
     reclaimHeadBox: 'Kepala buang reclaim',
+    reclaimGearbox: 'Gearbox penggerak reclaim',
     reclaimDriveMotor: 'Motor penggerak reclaim',
     reclaimSupportCap: 'Balok kepala kaki reclaim',
     reclaimDischargeChute: 'Corong buang terowongan',
     reclaimDischargeFlange: 'Flens corong buang',
     reclaimDischargeSkirt: 'Karet corong buang',
-    reclaimGateFrame: 'Rangka gerbang buang',
+    reclaimGateFrame: 'Rel rangka gerbang buang',
+    reclaimGateActuator: 'Aktuator gerbang buang',
     reclaimSupportLeg: 'Kaki penopang terowongan',
+    reclaimSupportArm: 'Lengan kantilever reclaim',
+    reclaimSupportBrace: 'Batang tarik penopang reclaim',
+    sampleConveyorContext: 'Sampel conveyor tertutup (konteks)',
     serviceDoorFrame: 'Kusen pintu servis',
     serviceDoorLeaf: 'Daun pintu servis',
     roofHatchLid: 'Tutup palka puncak',
+    roofHatchHinge: 'Engsel palka puncak',
     dischargeGateBlade: 'Gerbang katup buang',
     dischargeGateFrame: 'Rangka gerbang buang',
     dischargeGrainPour: 'Curahan aliran biji',
@@ -226,10 +246,12 @@ export default {
     loadoutTowerColumn: 'Tiang H-beam menara truk',
     loadoutTowerGusset: 'Pelat siku menara',
     loadoutRingBeam: 'Balok ring menara',
+    loadoutCornerBeam: 'Balok sudut diagonal menara',
     loadoutSideTie: 'Palang samping menara',
     loadoutSideBrace: 'Pengaku silang menara',
     hopperSupportRing: 'Cincin dudukan corong',
     hopperCone: 'Corong kerucut bawah 45°',
+    hopperConeCutEdge: 'Tepi potongan corong',
     hopperDischargeCollar: 'Leher buang corong',
     hopperDischargeSkirt: 'Belalai karet muat truk',
     warehouseFloor: 'Lantai beton gudang',
@@ -254,8 +276,10 @@ export default {
     warehouseWallFanHood: 'Tudung hujan kipas dinding',
     bayDoorFrame: 'Kusen gerbang truk',
     bayDoorDrumBox: 'Kotak gulung pintu roll-up',
+    bayBollardBasePlate: 'Pelat dasar bollard gerbang',
     baySafetyBollard: 'Bollard pengaman gerbang',
     bayRainCanopy: 'Kanopi hujan gerbang',
+    bayCanopyBracket: 'Braket dinding kanopi',
     bayCanopyTie: 'Batang tarik kanopi',
     bayDoorLeaf: 'Pintu gerbang roll-up truk',
   },
@@ -330,6 +354,36 @@ export default {
     a.addSocket('bottomOutlet', R, outP.x, outP.y, outP.z, { type: 'grain_drop' });
     a.addSocket('truckLoadBay', R, bayP.x, bayP.y, bayP.z, { type: 'truck_lane' });
 
+    // --- Sampel V Conveyor Tertutup opsional (konteks revisi posisi reclaimHeadBox, default 'none') ---
+    let sampleConv = null;
+    if (siloType === 'flatBottom' && p.sampleConveyor && p.sampleConveyor !== 'none') {
+      const cfg = p.sampleConveyor === 'inclinedOut' ? 'inclined' : 'apron';
+      const rotY = p.sampleConveyor === 'apronCross' ? Math.PI / 2 : Math.PI;
+      sampleConv = enclosedConveyor.create({
+        conveyorType: 'belt',
+        configuration: cfg,
+        spanLength: 14,
+        walkway: true,
+        cargoType: p.cargoType || 'Gandum',
+        showCargo: Boolean(p.showCargo),
+        color: 'Abu Baja',
+      });
+      sampleConv.root.updateMatrixWorld(true);
+      const feedLocal = new THREE.Vector3();
+      sampleConv.sockets.feedIn.getWorldPosition(feedLocal);
+      const feedRot = feedLocal.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
+      const sampleG = new THREE.Group();
+      sampleG.name = 'sampleConveyorContext';
+      sampleConv.root.rotation.y = rotY;
+      sampleConv.root.position.set(
+        outP.x - feedRot.x,
+        outP.y - feedRot.y,
+        outP.z - feedRot.z,
+      );
+      sampleG.add(sampleConv.root);
+      R.add(sampleG);
+    }
+
     // --- Sudut kamera close-up QC ---
     if (siloType === 'flatBottom') {
       const r = spec.R;
@@ -362,6 +416,10 @@ export default {
         a.set('dischargeGate', sampleKeyframes(t, [[0, 0], [0.48, 0], [0.56, 1], [0.82, 1], [0.90, 0], [1, 0]]));
         a.set('serviceDoor', sampleKeyframes(t, [[0, 0], [0.20, 0.85], [0.75, 0.85], [0.92, 0], [1, 0]]));
         a.set('sweepAuger', (t * 360) % 360);
+        if (sampleConv) {
+          sampleConv.set('beltRun', t);
+          sampleConv.set('cargoFlow', sampleKeyframes(t, [[0, 0], [0.48, 0], [0.56, 1], [0.82, 1], [0.90, 0], [1, 0]]));
+        }
       } else if (siloType === 'hopperBottom') {
         a.set('roofHatch', sampleKeyframes(t, [[0, 0], [0.15, 80], [0.35, 80], [0.48, 0], [1, 0]]));
         a.set('dischargeGate', sampleKeyframes(t, [[0, 0], [0.42, 0], [0.52, 1], [0.80, 1], [0.90, 0], [1, 0]]));

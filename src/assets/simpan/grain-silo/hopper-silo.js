@@ -7,7 +7,7 @@ import {
   BEVEL_PRESET, at, nm, pivot, mergeStaticByMaterial,
 } from '../../../core/helpers.js';
 import { createAnchorBolt } from '../../../komponen/fasteners.js';
-import { buildConicalRoofAndAccess } from './flat-silo.js';
+import { buildConicalRoofAndAccess, addThickCylinderWall } from './flat-silo.js';
 
 const DEG = Math.PI / 180;
 
@@ -26,8 +26,9 @@ export function buildHopperSilo(spec, mats, root) {
   const peakR = Math.min(1.15, R * 0.22);
   const roofRise = (R - peakR) * Math.tan(30 * DEG);
 
-  const colZ = Math.max(2.55, R * 0.78); // ruang bersih antar kolom >= 4,84 m di sumbu Z!
-  const colX = Math.max(2.45, R * 0.76);
+  // Tapak menara tangen tepat di luar silinder R (sesuai spek 7,6×7,6 m untuk Ø 7,3 m: 0 balok memotong corong!)
+  const colZ = R + 0.04;
+  const colX = R + 0.04;
   const colSize = 0.26;
   const padH = 0.26;
   const bpH = 0.03;
@@ -52,12 +53,12 @@ export function buildHopperSilo(spec, mats, root) {
         ibeam(colSize, colSize, colH, M.darkSteel, { axis: 'y', bevel: BEVEL_PRESET.structural.bevel }),
         px, padH + bpH + colH / 2, pz
       )));
-      // Gusset siku atas di sisi ±Z
-      const gs = 0.34;
+      // Gusset siku sudut dalam antara tiang & balok ring (rotasi murni R-MESH-02, rapat sudut dalam)
+      const gs = 0.36;
       const gp = gussetPlate(gs, gs, 0.024, M.darkSteel);
-      gp.rotation.x = Math.PI;
-      gp.rotation.y = sx > 0 ? Math.PI : 0;
-      gp.position.set(px - sx * (colSize * 0.45), beamY - 0.14, pz);
+      if (sx < 0) gp.rotation.x = Math.PI; // +X masuk dalam, -Y turun sepanjang tiang
+      else gp.rotation.z = Math.PI;        // -X masuk dalam, -Y turun sepanjang tiang
+      gp.position.set(px - sx * (colSize * 0.48), beamY - 0.145, pz);
       staticG.add(nm('loadoutTowerGusset', gp));
     }
   }
@@ -85,13 +86,36 @@ export function buildHopperSilo(spec, mats, root) {
   for (const sx of [-1, 1]) {
     staticG.add(nm('loadoutRingBeam', at(ibeam(0.24, 0.30, spanZ, M.darkSteel, { axis: 'z', bevel: BEVEL_PRESET.structural.bevel }), sx * colX, beamY, 0)));
   }
-  // Cincin baja penopang dasar silinder di atas balok ring
-  staticG.add(nm('hopperSupportRing', at(cyl(R + 0.14, R + 0.14, 0.22, M.darkSteel, arcSeg(R, 40)), 0, ringY - 0.06, 0)));
+  // 4 balok diagonal sudut 45° tangen ke lingkaran R menopang cincin bundar hopperSupportRing (8 titik tumpu, 0 potong corong!)
+  const chordOff = Math.SQRT2 * (R + 0.01) - colX;
+  const diagLen = Math.hypot(colX - chordOff, colZ - chordOff);
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const mx = sx * (colX + chordOff) / 2;
+      const mz = sz * (colZ + chordOff) / 2;
+      const cb = ibeam(0.20, 0.26, diagLen, M.darkSteel, { axis: 'x', bevel: BEVEL_PRESET.structural.bevel });
+      cb.position.set(mx, beamY, mz);
+      cb.rotation.y = (sx * sz > 0 ? 1 : -1) * Math.PI / 4;
+      staticG.add(nm('loadoutCornerBeam', cb));
+    }
+  }
 
-  // --- 2. Corong kerucut bawah 45° (lathe R-SMOOTH-01) + rusuk pengaku ---
+  // Cincin baja BERONGGA penopang dasar silinder di atas balok ring (ikut terpotong saat cutaway!)
   const thetaStart = cutaway ? Math.PI * 0.5 : 0;
   const thetaLen = cutaway ? Math.PI * 1.5 : Math.PI * 2;
   const seg = arcSeg(R, 44);
+  const supProf = [
+    [R - 0.09, ringY - 0.16],
+    [R + 0.16, ringY - 0.16],
+    [R + 0.16, ringY + 0.06],
+    [R - 0.09, ringY + 0.06],
+    [R - 0.09, ringY - 0.16],
+  ];
+  const gSupRing = new THREE.LatheGeometry(supProf.map(([r, y]) => new THREE.Vector2(r, y)), seg, thetaStart, thetaLen);
+  gSupRing.computeVertexNormals();
+  staticG.add(nm('hopperSupportRing', new THREE.Mesh(gSupRing, M.darkSteel)));
+
+  // --- 2. Corong kerucut bawah 45° (lathe R-SMOOTH-01) + penutup tepi potongan cutaway ---
   const coneBotY = truckClearY + 0.36;
   const coneProf = [
     [neckR, coneBotY],
@@ -102,27 +126,42 @@ export function buildHopperSilo(spec, mats, root) {
   const gCone = new THREE.LatheGeometry(coneProf.map(([r, y]) => new THREE.Vector2(r, y)), seg, thetaStart, thetaLen);
   gCone.computeVertexNormals();
   staticG.add(nm('hopperCone', new THREE.Mesh(gCone, mats.galvanized)));
+  if (cutaway) {
+    const cMidR = (neckR + R) / 2 - 0.035;
+    const cMidY = (coneBotY + ringY) / 2;
+    const cSlopeLen = Math.hypot(R - neckR, ringY - coneBotY);
+    for (const ang of [thetaStart, thetaStart + thetaLen]) {
+      const strip = rbox(0.08, cSlopeLen, 0.04, M.steel, { bevel: 0 });
+      strip.position.set(Math.sin(ang) * cMidR, cMidY, Math.cos(ang) * cMidR);
+      strip.rotation.order = 'YXZ';
+      strip.rotation.y = ang + Math.PI / 2;
+      strip.rotation.z = Math.PI / 4; // +45° memiringkan +Y ke luar (+R) mengikuti lereng corong 45°
+      staticG.add(nm('hopperConeCutEdge', strip));
+    }
+  }
 
   // Kerah buang bawah & rok karet tepat di y = 4,50 m
   staticG.add(nm('hopperDischargeCollar', at(cyl(neckR + 0.06, neckR + 0.06, 0.22, M.darkSteel), 0, truckClearY + 0.25, 0)));
   staticG.add(nm('hopperDischargeSkirt', at(cyl(neckR + 0.04, neckR + 0.08, 0.14, M.rubber), 0, truckClearY + 0.07, 0)));
 
-  // --- 3. Dinding silinder bergelombang atas + tulang pengaku + atap kerucut 30° ---
+  // --- 3. Dinding silinder bergelombang atas + cincin sambungan + tulang pengaku + atap kerucut 30° ---
   const wallT = 0.09;
-  const gOut = new THREE.CylinderGeometry(R, R, cylH, seg, 1, true, thetaStart, thetaLen);
-  const mOut = new THREE.Mesh(gOut, mats.galvanized);
-  mOut.position.y = ringY + cylH / 2;
-  staticG.add(nm('siloWall', mOut));
-
-  const gIn = new THREE.CylinderGeometry(R - wallT, R - wallT, cylH, seg, 1, true, thetaStart, thetaLen);
-  const idx = gIn.index;
-  for (let i = 0; i < idx.count; i += 3) {
-    const t = idx.getX(i + 1); idx.setX(i + 1, idx.getX(i + 2)); idx.setX(i + 2, t);
+  addThickCylinderWall(staticG, {
+    rOut: R, wallT, yBot: ringY, h: cylH, thetaStart, thetaLen,
+    mat: mats.galvanized, innerMat: mats.interiorDark, name: 'siloWall',
+  });
+  const seamTubeSeg = arcSeg(0.014);
+  for (let ry = ringY + 1.12; ry < eaveTopY - 0.3; ry += 1.12) {
+    const seam = new THREE.Mesh(
+      new THREE.TorusGeometry(R + 0.015, 0.014, seamTubeSeg, seg, thetaLen),
+      M.steel
+    );
+    seam.rotation.order = 'YXZ';
+    seam.rotation.x = Math.PI / 2;
+    seam.rotation.y = cutaway ? -Math.PI / 2 : 0;
+    seam.position.y = ry;
+    staticG.add(nm('siloWallRingSeam', seam));
   }
-  gIn.computeVertexNormals();
-  const mIn = new THREE.Mesh(gIn, mats.interiorDark);
-  mIn.position.y = ringY + cylH / 2;
-  staticG.add(nm('siloWallInner', mIn));
 
   const stiffAngles = [];
   for (let i = 0; i < nStiff; i++) {
@@ -163,12 +202,20 @@ export function buildHopperSilo(spec, mats, root) {
     }
   }
 
-  // --- 4. Gerbang geser buang bawah, palka puncak, tumpukan biji & aliran tuang ---
-  const gateBlade = nm('dischargeGateBlade', at(rbox(0.96, 0.032, 0.96, M.steel, BEVEL_PRESET.plate), 0, truckClearY + 0.18, 0));
-  staticG.add(nm('dischargeGateFrame', at(rbox(1.75, 0.06, 1.04, M.darkSteel, BEVEL_PRESET.plate), 0.38, truckClearY + 0.18, 0)));
+  // --- 4. Gerbang geser buang bawah BERONGGA (2 rel samping + palang ujung + aktuator, 0 tumpang tindih R-SURF-02) ---
+  const gateBlade = nm('dischargeGateBlade', at(rbox(0.92, 0.028, 0.92, M.steel, BEVEL_PRESET.plate), 0, truckClearY + 0.18, 0));
+  for (const sz of [-0.50, 0.50]) {
+    staticG.add(nm('dischargeGateFrame', at(rbox(1.80, 0.07, 0.07, M.darkSteel, BEVEL_PRESET.plate), 0.42, truckClearY + 0.18, sz)));
+  }
+  staticG.add(nm('dischargeGateFrame', at(rbox(0.08, 0.07, 1.07, M.darkSteel, BEVEL_PRESET.plate), 1.30, truckClearY + 0.18, 0)));
+  const hAct = cyl(0.042, 0.042, 0.46, M.steel);
+  hAct.rotation.z = Math.PI / 2;
+  staticG.add(nm('reclaimGateActuator', at(hAct, 1.55, truckClearY + 0.18, 0)));
 
-  const hatchPivot = pivot('roofHatchPivot', -0.46, peakY + 0.55, 0);
-  hatchPivot.add(nm('roofHatchLid', at(cyl(0.50, 0.50, 0.06, M.steel), 0.46, 0.03, 0)));
+  const hatchPivot = pivot('roofHatchPivot', -0.49, peakY + 0.585, 0);
+  hatchPivot.add(nm('roofHatchLid', at(cyl(0.50, 0.50, 0.05, M.steel), 0.49, 0.01, 0)));
+  hatchPivot.add(nm('roofHatchHinge', at(rbox(0.18, 0.03, 0.12, M.darkSteel, BEVEL_PRESET.plate), 0.07, 0.015, 0)));
+  hatchPivot.add(nm('roofHatchHandle', at(rbox(0.14, 0.04, 0.05, M.darkSteel, BEVEL_PRESET.plate), 0.85, 0.055, 0)));
 
   const pourDrop = 1.35;
   const pourMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.32, pourDrop, arcSeg(0.32, 36)), mats.grain);

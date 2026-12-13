@@ -8,7 +8,7 @@
  * ============================================================================ */
 import * as THREE from 'three';
 import { M } from '../../../core/materials.js';
-import { rbox, cyl, extrude, mergeStaticByMaterial } from '../../../core/helpers.js';
+import { rbox, cyl, lathe, tube, facets, at, mergeStaticByMaterial } from '../../../core/helpers.js';
 
 const DEG = Math.PI / 180;
 
@@ -318,89 +318,57 @@ export function buildElevatorMechanisms(spec, mats, opts = {}) {
   let valveHandlePivot = null;
   const pourMeshes = [];
 
-  if (diverterMode === 'twoWay') {
-    // Kotak Y-diverter 2 arah (cabang A ke +Z, cabang B ke -Z, sama-sama maju ke +X)
-    const divBox = rbox(0.56, 0.56, 0.62, M.darkSteel, 0.012);
-    divBox.position.set(boxX, boxY, 0);
-    chuteGroup.add(divBox);
-
-    // 2 cabang corong miring ke headOut (+Z) dan headOutAlt (-Z)
-    const outTargets = [spec.headOutPos, spec.headOutAltPos];
-    for (let ci = 0; ci < outTargets.length; ci++) {
-      const target = outTargets[ci];
-      const dx = target.x - boxX;
-      const dy = target.y - boxY;
-      const dz = target.z - 0;
-      const len = Math.hypot(dx, dy, dz);
-
-      const branch = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.19, 0.21, len, 36),
-        M.darkSteel
-      );
-      const dir = new THREE.Vector3(dx, dy, dz).normalize();
-      branch.position.set(boxX + dx / 2, boxY + dy / 2, dz / 2);
-      branch.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
-      chuteGroup.add(branch);
-
-      // Flens sambung bawah di titik socket headOut / headOutAlt
-      const fl = cyl(0.26, 0.26, 0.045, M.steel, 36);
-      fl.position.copy(target);
-      chuteGroup.add(fl);
-
-      // Aliran tuang biji (parkir scale 0.01 saat off R-SCALE-01)
-      const pour = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.14, 0.11, 0.90, 36),
-        grainMat
-      );
-      pour.position.set(target.x, target.y - 0.45, target.z);
-      pour.name = ci === 0 ? 'dischargePourA' : 'dischargePourB';
-      pour.scale.set(0.01, 0.01, 0.01);
-      root.add(pour);
-      pourMeshes.push(pour);
+  // Helper cabang corong melengkung mulus (CatmullRomCurve3 + tube) turun bebas balok platform & masuk tegak 90° ke flens bundar berlubang berbaut
+  const throatMat = new THREE.MeshStandardMaterial({ color: 0x0f1216, roughness: 0.95, metalness: 0.05 });
+  const addCurvedBranch = (zStart, target, idx) => {
+    const rPipe = 0.195;
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(boxX, boxY - 0.14, zStart),
+      new THREE.Vector3(boxX + 0.08, boxY - 0.44, zStart * 1.35),
+      new THREE.Vector3(target.x - 0.14, target.y + 0.26, target.z * 0.86),
+      new THREE.Vector3(target.x, target.y + 0.12, target.z),
+      new THREE.Vector3(target.x, target.y + 0.02, target.z),
+    ]);
+    chuteGroup.add(tube(curve, rPipe, M.darkSteel, 12));
+    // Cincin flens bundar berlubang fisik (lathe outward-normal, hemat segitiga & mulus!) + 8 baut keliling + rongga gelap
+    const flRing = lathe([
+      [0.172, 0], [0.27, 0], [0.27, 0.042], [0.172, 0.042], [0.172, 0],
+    ], M.steel, 24);
+    chuteGroup.add(at(flRing, target.x, target.y, target.z));
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      chuteGroup.add(at(cyl(0.011, 0.011, 0.062, M.steel, facets(6)), target.x + Math.cos(a) * 0.225, target.y + 0.022, target.z + Math.sin(a) * 0.225));
     }
-
-    // Tuas aktuator pengalih katup di atas/depan kotak Y-diverter (berputar saat diverterValve digeser)
-    valveHandlePivot = new THREE.Group();
-    valveHandlePivot.name = 'diverterValveLever';
-    valveHandlePivot.position.set(boxX, boxY + 0.30, 0);
-
-    const actuator = cyl(0.06, 0.06, 0.16, M.steel, 12);
-    valveHandlePivot.add(actuator);
-    const arm = rbox(0.04, 0.04, 0.42, M.safetyYel, 0.006);
-    arm.position.set(0, 0.06, 0.18);
-    valveHandlePivot.add(arm);
-    const knob = cyl(0.032, 0.032, 0.08, M.safetyYel, 10);
-    knob.position.set(0, 0.09, 0.36);
-    valveHandlePivot.add(knob);
-    root.add(valveHandlePivot);
-  } else {
-    // Mode single: 1 corong miring langsung ke headOut
-    const target = spec.headOutPos;
-    const dx = target.x - boxX;
-    const dy = target.y - boxY;
-    const len = Math.hypot(dx, dy);
-    const branch = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.20, 0.22, len + 0.12, 36),
-      M.darkSteel
-    );
-    const dir = new THREE.Vector3(dx, dy, 0).normalize();
-    branch.position.set(boxX + dx / 2, boxY + dy / 2, 0);
-    branch.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
-    chuteGroup.add(branch);
-
-    const fl = cyl(0.28, 0.28, 0.045, M.steel, 36);
-    fl.position.copy(target);
-    chuteGroup.add(fl);
-
-    const pour = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.15, 0.11, 0.90, 36),
-      grainMat
-    );
-    pour.position.set(target.x, target.y - 0.45, target.z);
-    pour.name = 'dischargePourA';
+    const throatCap = new THREE.Mesh(new THREE.CircleGeometry(0.172, 24), throatMat);
+    throatCap.rotation.x = Math.PI / 2;
+    chuteGroup.add(at(throatCap, target.x, target.y + 0.06, target.z));
+    // Aliran tuang biji keluar tepat dari lubang tengah flens (parkir scale 0.01 saat off R-SCALE-01)
+    const pour = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.90, 36), grainMat);
+    pour.position.set(target.x, target.y - 0.43, target.z);
+    pour.name = idx === 0 ? 'dischargePourA' : 'dischargePourB';
     pour.scale.set(0.01, 0.01, 0.01);
     root.add(pour);
     pourMeshes.push(pour);
+  };
+
+  if (diverterMode === 'twoWay') {
+    // Kotak Y-diverter 2 arah + 2 cabang kurva vertikal mulus ke headOut (+Z) & headOutAlt (-Z)
+    chuteGroup.add(at(rbox(0.56, 0.56, 0.62, M.darkSteel, 0.012), boxX, boxY, 0));
+    addCurvedBranch(+0.14, spec.headOutPos, 0);
+    addCurvedBranch(-0.14, spec.headOutAltPos, 1);
+
+    // Tuas aktuator pengalih katup di atas kotak Y-diverter (ringkas, bebas pagar pengaman)
+    valveHandlePivot = new THREE.Group();
+    valveHandlePivot.name = 'diverterValveLever';
+    valveHandlePivot.position.set(boxX, boxY + 0.30, 0);
+    valveHandlePivot.add(cyl(0.055, 0.055, 0.14, M.steel, 12));
+    valveHandlePivot.add(at(rbox(0.036, 0.036, 0.32, M.safetyYel, 0.006), 0, 0.055, 0.14));
+    valveHandlePivot.add(at(cyl(0.028, 0.028, 0.075, M.safetyYel, 10), 0, 0.085, 0.28));
+    root.add(valveHandlePivot);
+  } else {
+    // Mode single: kotak transisi persegi-ke-bundar + 1 cabang kurva mulus tegak 90° ke flens berlubang
+    chuteGroup.add(at(rbox(0.50, 0.46, 0.54, M.darkSteel, 0.012), boxX, boxY, 0));
+    addCurvedBranch(0, spec.headOutPos, 0);
   }
 
   root.add(mergeStaticByMaterial(chuteGroup, 'diverterChute'));
@@ -441,11 +409,5 @@ export function buildElevatorMechanisms(spec, mats, opts = {}) {
   updateHatches(0);
   updateTakeUp(0);
 
-  return {
-    root,
-    updateBuckets,
-    updateDiverter,
-    updateHatches,
-    updateTakeUp,
-  };
+  return { root, updateBuckets, updateDiverter, updateHatches, updateTakeUp };
 }

@@ -281,6 +281,20 @@ export function gussetPlate(w, h, thickness, mat, { bevel = 0.006, tip = 0.04 } 
   return m;
 }
 
+// Kuping engsel/clevis hidrolik berujung bulat (extrude + busur 180°, anti-balok R-FORM-01).
+// Pangkal lurus di x = 0 (melebar flare × earR), ujung bulat berpusat di x = reach dengan jari-jari earR, tebal di sumbu Z.
+export function roundedEar(reach, earR, thickness, mat, { bevel = 0.008, flare = 1.15, name } = {}) {
+  const s = new THREE.Shape();
+  s.moveTo(0, -earR * flare);
+  s.lineTo(reach, -earR);
+  s.absarc(reach, 0, earR, -Math.PI * 0.5, Math.PI * 0.5, false);
+  s.lineTo(0, earR * flare);
+  s.closePath();
+  const m = extrude(s, thickness, mat, { bevel, curveSegments: 10, bevelSegments: 1 });
+  m.geometry.translate(0, 0, -thickness * 0.5);
+  return name ? nm(name, m) : m;
+}
+
 // Hitung UV proyeksi kotak (world/local triplanar) agar tekstur prosedural berskala seragam dalam meter.
 export function applyBoxUV(geo, tileMeters = 1.0) {
   const pos = geo.attributes.position;
@@ -459,8 +473,13 @@ export function shadowAll(obj) {
   return obj;
 }
 
-// Tekstur teks/grafis dari canvas (tanpa file gambar).
+// Tekstur teks/grafis dari canvas (tanpa file gambar). Di Node tanpa browser mengembalikan tekstur kosong agar QC geometri jalan tanpa Chromium.
 export function canvasTexture(w, h, draw) {
+  if (typeof document === 'undefined') {
+    const t = new THREE.Texture();
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;

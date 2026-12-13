@@ -2,15 +2,7 @@
 // & pagar belakang lipat (tailgate) untuk aset FT Truk Flatbed & Palet Karung (📐 spek/flatbed-truck.md).
 import * as THREE from 'three';
 import { M } from '../../../core/materials.js';
-import {
-  rbox,
-  cyl,
-  BEVEL_PRESET,
-  at,
-  nm,
-  pivot,
-  mergeStaticByMaterial,
-} from '../../../core/helpers.js';
+import { rbox, cyl, gussetPlate, BEVEL_PRESET, at, nm, pivot, mergeStaticByMaterial } from '../../../core/helpers.js';
 
 const PI = Math.PI;
 
@@ -112,7 +104,9 @@ export function buildFlatbedDeck(parent, spec, mats, { showSideRails = true } = 
     deckG.add(nm('headboardSlat', at(rbox(0.045, 0.06, deckW - 0.16, M.darkSteel, BEVEL_PRESET.plate), hbX, sy, 0)));
   }
   for (const sz of [-1, +1]) {
-    deckG.add(nm('headboardGusset', at(rbox(0.24, 0.26, 0.045, M.darkSteel, BEVEL_PRESET.plate), hbX - 0.12, deckHeight + 0.13, sz * (hw - 0.055))));
+    const g = gussetPlate(0.24, 0.28, 0.036, M.darkSteel);
+    g.rotation.y = PI; // rotasi murni ke arah -X belakang dek (R-MESH-02)
+    deckG.add(nm('headboardGusset', at(g, hbX - 0.04, deckHeight, sz * (hw - 0.055))));
     deckG.add(nm('headboardMarker', at(rbox(0.04, 0.14, 0.05, mats.strap, { bevel: 0.005, seg: 1 }), hbX + 0.04, headboardTopY - 0.08, sz * (hw - 0.04))));
   }
 
@@ -134,12 +128,14 @@ export function buildFlatbedDeck(parent, spec, mats, { showSideRails = true } = 
   // Tiang sudut belakang + tiang pemisah antar panel samping + telinga engsel baja pada tepi dek
   if (showSideRails) {
     for (const sz of [-1, +1]) {
-      // Tiang pengunci sudut belakang (menampung kunci side rail & rear tailgate)
+      // Tiang pengunci sudut belakang + selongsong pangkal (stake pocket) di tepi dek
       deckG.add(nm('rearCornerPost', at(rbox(0.08, sideRailH + 0.04, 0.075, M.darkSteel, BEVEL_PRESET.plate), lx0 + 0.045, deckHeight + (sideRailH + 0.04) * 0.5, sz * (hw - 0.04))));
-      // Tiang vertikal tengah antar panel pagar samping
+      deckG.add(nm('stakePocket', at(rbox(0.11, 0.11, 0.10, M.darkSteel, BEVEL_PRESET.plate), lx0 + 0.045, deckHeight + 0.03, sz * (hw - 0.04))));
+      // Tiang vertikal tengah antar panel pagar samping + stake pocket pangkal
       for (let i = 1; i < sideRailPanels; i++) {
         const postX = usableX0 + i * (segLen + segGap) - segGap * 0.5;
         deckG.add(nm('sideRailPost', at(rbox(0.055, sideRailH + 0.02, 0.06, M.darkSteel, BEVEL_PRESET.plate), postX, deckHeight + (sideRailH + 0.02) * 0.5, sz * (hw - 0.032))));
+        deckG.add(nm('stakePocket', at(rbox(0.085, 0.10, 0.085, M.darkSteel, BEVEL_PRESET.plate), postX, deckHeight + 0.025, sz * (hw - 0.032))));
       }
       // Dudukan engsel tetap di tepi samping dek
       for (let i = 0; i < sideRailPanels; i++) {

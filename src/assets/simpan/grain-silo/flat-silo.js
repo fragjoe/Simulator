@@ -14,7 +14,7 @@ import { createAnchorBolt } from '../../../komponen/fasteners.js';
 const DEG = Math.PI / 180;
 
 // Helper buat dinding silinder berketebalan nyata (outer + inner + cut-edge caps saat cutaway, R-MESH-01)
-function addThickCylinderWall(group, { rOut, wallT, yBot, h, thetaStart, thetaLen, mat, innerMat, name }) {
+export function addThickCylinderWall(group, { rOut, wallT, yBot, h, thetaStart, thetaLen, mat, innerMat, name }) {
   const seg = arcSeg(rOut, 48);
   const gOut = new THREE.CylinderGeometry(rOut, rOut, h, seg, 1, true, thetaStart, thetaLen);
   const mOut = new THREE.Mesh(gOut, mat);
@@ -51,6 +51,7 @@ export function buildConicalRoofAndAccess(staticGroup, instGroup, opts) {
   const {
     R, eaveTopY, peakR, roofRise, nRibs, cutaway,
     ladderAngle, ladderStartY, matRoof, wallStartY = 0.5, roofAccessOnly = false,
+    hasRingFoundation = false,
   } = opts;
   const thetaStart = cutaway ? Math.PI * 0.5 : 0;
   const thetaLen = cutaway ? Math.PI * 1.5 : Math.PI * 2;
@@ -130,20 +131,25 @@ export function buildConicalRoofAndAccess(staticGroup, instGroup, opts) {
   const collarHole = new THREE.Path();
   collarHole.absarc(0, 0, 0.40, 0, Math.PI * 2, true);
   collarS.holes.push(collarHole);
-  const collarRing = extrude(collarS, 0.34, M.darkSteel, { bevel: 0.008 });
+  const collarRing = extrude(collarS, 0.30, M.darkSteel, { bevel: 0.008 });
   collarRing.rotation.x = -Math.PI / 2;
-  collarRing.position.y = peakY + 0.21;
+  collarRing.position.y = peakY + 0.22;
   staticGroup.add(nm('siloInletCollar', collarRing));
-  // Flens bibir atas lubang masuk (tanpa pelat penutup dasar agar tembus pandang ke isi silo!)
+  // Flens bibir atas lubang masuk duduk di atas collarRing (peakY + 0,52..0,56 m, 0 koplanar R-SURF-02)
   const flS = new THREE.Shape();
-  flS.absarc(0, 0, 0.54, 0, Math.PI * 2, false);
+  flS.absarc(0, 0, 0.56, 0, Math.PI * 2, false);
   const flH = new THREE.Path();
   flH.absarc(0, 0, 0.40, 0, Math.PI * 2, true);
   flS.holes.push(flH);
   const flMesh = extrude(flS, 0.04, M.steel, { bevel: 0.006 });
   flMesh.rotation.x = -Math.PI / 2;
-  flMesh.position.y = peakY + 0.51;
+  flMesh.position.y = peakY + 0.52;
   staticGroup.add(nm('siloInletFlange', flMesh));
+  // Dudukan engsel fisik palka puncak di sisi -X flens (R-MATE-01)
+  staticGroup.add(nm('roofHatchHinge', at(rbox(0.10, 0.055, 0.18, M.darkSteel, BEVEL_PRESET.plate), -0.50, peakY + 0.565, 0)));
+  const hPin = cyl(0.016, 0.016, 0.22, M.steel);
+  hPin.rotation.x = Math.PI / 2;
+  staticGroup.add(nm('roofHatchHinge', at(hPin, -0.49, peakY + 0.585, 0)));
 
   // 6 ventilator atap jamur (lathe) mengelilingi lereng tengah atap
   const nVents = R >= 8 ? 8 : 6;
@@ -158,41 +164,59 @@ export function buildConicalRoofAndAccess(staticGroup, instGroup, opts) {
     staticGroup.add(nm('siloRoofVentCap', at(cyl(0.06, 0.30, 0.16, M.steel), vx, ventY + 0.34, vz)));
   }
 
-  // Pagar pengaman tepi atap (1,10 m) dengan bukaan gerbang resmi & tiang penutup di setiap ujung segmen!
+  // Pagar pengaman tepi atap (1,10 m) duduk tepat di permukaan luar atap roofY(railR) (0 tembus siloRoofInner!)
+  // dengan bukaan gerbang presisi ±0,44 m tepat di kiri-kanan tangga atap
   const railR = R - 0.18;
   const railH = 1.10;
-  const nSeg = Math.max(24, Math.round(R * 4));
-  const segStep = thetaLen / nSeg;
-  const gateHalfAng = 0.52 / railR + segStep * 0.55;
-  const segActive = [];
-  for (let i = 0; i < nSeg; i++) {
-    const aMid = thetaStart + ((i + 0.5) / nSeg) * thetaLen;
-    const diff = Math.atan2(Math.sin(aMid - ladderAngle), Math.cos(aMid - ladderAngle));
-    segActive.push(Math.abs(diff) >= gateHalfAng);
+  const yRailBase = roofY(railR);
+  const gateHalf = 0.44 / railR;
+  const tau = Math.PI * 2;
+  const normA = (a) => ((a % tau) + tau) % tau;
+  const ladA = normA(ladderAngle);
+  // Pecah busur [thetaStart, thetaStart + thetaLen] terhadap bukaan gerbang [ladA - gateHalf, ladA + gateHalf]
+  const arcRuns = [];
+  const t0 = thetaStart;
+  const t1 = thetaStart + thetaLen;
+  // Geser ladA ke dalam rentang [t0 - tau, t1 + tau] untuk memotong busur secara eksak
+  const cuts = [];
+  for (let k = -1; k <= 1; k++) {
+    const g0 = ladA + k * tau - gateHalf;
+    const g1 = ladA + k * tau + gateHalf;
+    if (g1 > t0 + 1e-4 && g0 < t1 - 1e-4) cuts.push([Math.max(t0, g0), Math.min(t1, g1)]);
   }
-  for (let i = 0; i < nSeg; i++) {
-    if (!segActive[i]) continue;
-    const a0 = thetaStart + (i / nSeg) * thetaLen;
-    const a1 = thetaStart + ((i + 1) / nSeg) * thetaLen;
-    const p0x = Math.sin(a0) * railR, p0z = Math.cos(a0) * railR;
-    const p1x = Math.sin(a1) * railR, p1z = Math.cos(a1) * railR;
-    staticGroup.add(nm('roofGuardPost', at(rbox(0.048, railH, 0.048, M.safetyYel, BEVEL_PRESET.plate), p0x, eaveTopY + railH / 2, p0z)));
-    for (const ry of [eaveTopY + railH - 0.02, eaveTopY + railH * 0.52]) {
-      staticGroup.add(nm('roofGuardRail', pipeBetween(
-        new THREE.Vector3(p0x, ry, p0z),
-        new THREE.Vector3(p1x, ry, p1z),
-        0.022, M.safetyYel
+  cuts.sort((a, b) => a[0] - b[0]);
+  let cur = t0;
+  for (const [c0, c1] of cuts) {
+    if (c0 - cur > 0.03) arcRuns.push([cur, c0]);
+    cur = Math.max(cur, c1);
+  }
+  if (t1 - cur > 0.03) arcRuns.push([cur, t1]);
+
+  for (const [aStart, aEnd] of arcRuns) {
+    const runLen = (aEnd - aStart) * railR;
+    const steps = Math.max(2, Math.round(runLen / 1.55));
+    for (let i = 0; i <= steps; i++) {
+      const a = aStart + (i / steps) * (aEnd - aStart);
+      const px = Math.sin(a) * railR, pz = Math.cos(a) * railR;
+      staticGroup.add(nm('roofGuardPost', at(
+        rbox(0.048, railH + 0.02, 0.048, M.safetyYel, BEVEL_PRESET.plate),
+        px, yRailBase - 0.015 + (railH + 0.02) / 2, pz
       )));
-    }
-    // Pasang tiang penutup di p1 bila segmen berikutnya adalah bukaan gerbang atau tepi akhir cutaway!
-    const nextIdx = i + 1;
-    const isEndOfRun = nextIdx >= nSeg ? (thetaLen < Math.PI * 1.99 || !segActive[0]) : !segActive[nextIdx];
-    if (isEndOfRun) {
-      staticGroup.add(nm('roofGuardPost', at(rbox(0.048, railH, 0.048, M.safetyYel, BEVEL_PRESET.plate), p1x, eaveTopY + railH / 2, p1z)));
+      if (i < steps) {
+        const aNext = aStart + ((i + 1) / steps) * (aEnd - aStart);
+        const nx = Math.sin(aNext) * railR, nz = Math.cos(aNext) * railR;
+        for (const ry of [yRailBase + railH - 0.02, yRailBase + railH * 0.52]) {
+          staticGroup.add(nm('roofGuardRail', pipeBetween(
+            new THREE.Vector3(px, ry, pz),
+            new THREE.Vector3(nx, ry, nz),
+            0.022, M.safetyYel
+          )));
+        }
+      }
     }
   }
 
-  // Tangga miring atap 30° dihitung langsung dari roofY(sr) + stairLift = 0,14 m agar 0 anak tangga tenggelam!
+  // Tangga miring atap 30° dihitung langsung dari roofY(sr) + stairLift = 0,15 m agar 0 anak tangga tenggelam!
   const stairR0 = R - 0.10;
   const stairR1 = peakR + 0.06;
   const sxDir = Math.sin(ladderAngle), szDir = Math.cos(ladderAngle);
@@ -214,16 +238,18 @@ export function buildConicalRoofAndAccess(staticGroup, instGroup, opts) {
     const sBot = new THREE.Vector3(sxDir * stairR0 + txDir * side, yStairBot + stairLift - 0.03, szDir * stairR0 + tzDir * side);
     const sTop = new THREE.Vector3(sxDir * stairR1 + txDir * side, yStairTop + stairLift - 0.03, szDir * stairR1 + tzDir * side);
     staticGroup.add(nm('roofStairStringer', pipeBetween(sBot, sTop, 0.028, M.darkSteel)));
-    const pBot = new THREE.Vector3(sxDir * stairR0 + txDir * side, yStairBot + stairLift + 0.95, szDir * stairR0 + tzDir * side);
-    const pTop = new THREE.Vector3(sxDir * stairR1 + txDir * side, yStairTop + stairLift + 0.95, szDir * stairR1 + tzDir * side);
-    staticGroup.add(nm('roofStairHandrail', pipeBetween(pBot, pTop, 0.02, M.safetyYel)));
+    for (const hOff of [0.95, 0.50]) {
+      const pBot = new THREE.Vector3(sxDir * stairR0 + txDir * side, yStairBot + stairLift + hOff, szDir * stairR0 + tzDir * side);
+      const pTop = new THREE.Vector3(sxDir * stairR1 + txDir * side, yStairTop + stairLift + hOff, szDir * stairR1 + tzDir * side);
+      staticGroup.add(nm('roofStairHandrail', pipeBetween(pBot, pTop, 0.018, M.safetyYel)));
+    }
     for (const u of [0, 0.33, 0.66, 1]) {
       const sr = THREE.MathUtils.lerp(stairR0, stairR1, u);
       const syRoof = roofY(sr);
       const px = sxDir * sr + txDir * side;
       const pz = szDir * sr + tzDir * side;
       staticGroup.add(nm('roofStairSupport', pipeBetween(
-        new THREE.Vector3(px, syRoof - 0.02, pz),
+        new THREE.Vector3(px, syRoof - 0.015, pz),
         new THREE.Vector3(px, syRoof + stairLift - 0.02, pz),
         0.022, M.darkSteel
       )));
@@ -242,8 +268,23 @@ export function buildConicalRoofAndAccess(staticGroup, instGroup, opts) {
     const lz = szDir * ladR;
     const ladTopY = eaveTopY + 1.05;
     const ladH = ladTopY - ladderStartY;
-    // Tapak beton di bawah kaki tangga (y = 0)
-    staticGroup.add(nm('ladderFooting', at(rbox(0.66, 0.14, 0.56, M.concrete, BEVEL_PRESET.concrete), lx, 0.07, lz)));
+    if (hasRingFoundation) {
+      // Pada silo berpondasi cincin: pelat dudukan baja di atas bibir pondasi + anak tangga beton di luar cincin (0 tertanam!)
+      const footPlate = rbox(0.62, 0.03, 0.24, M.steel, BEVEL_PRESET.plate);
+      footPlate.position.set(lx, ladderStartY + 0.015, lz);
+      footPlate.rotation.y = ladderAngle;
+      staticGroup.add(nm('ladderFooting', footPlate));
+      const stepPad = rbox(0.84, 0.22, 0.44, M.concrete, BEVEL_PRESET.concrete);
+      stepPad.position.set(sxDir * (R + 0.60), 0.11, szDir * (R + 0.60));
+      stepPad.rotation.y = ladderAngle;
+      staticGroup.add(nm('ladderFooting', stepPad));
+    } else {
+      // Tapak beton mandiri di bawah kaki tangga (y = 0)
+      const footPad = rbox(0.66, 0.14, 0.56, M.concrete, BEVEL_PRESET.concrete);
+      footPad.position.set(lx, 0.07, lz);
+      footPad.rotation.y = ladderAngle;
+      staticGroup.add(nm('ladderFooting', footPad));
+    }
     const lad = createLadder(0.46, ladH, M.safetyYel, 0.30);
     lad.position.set(lx, ladderStartY, lz);
     lad.rotation.y = ladderAngle;
@@ -381,76 +422,138 @@ export function buildFlatSilo(spec, mats, root) {
   // --- 3. Atap kerucut 30° + rusuk Z-Tek + cincin puncak + ventilator + tangga berkurung + tangga atap ---
   const { peakY } = buildConicalRoofAndAccess(staticG, instG, {
     R, eaveTopY, peakR, roofRise, nRibs: nStiff, cutaway,
-    ladderAngle, ladderStartY: 0.14, matRoof: mats.galvanized,
+    ladderAngle, ladderStartY: foundH, matRoof: mats.galvanized, hasRingFoundation: true,
   });
 
   // --- 4. 2 Kipas aerasi sentrifugal + saluran transisi plenum (sisi -Z) ---
   for (const fanAng of [Math.PI * 0.85, Math.PI * 1.15]) {
     const fx = Math.sin(fanAng), fz = Math.cos(fanAng);
-    const padDist = R + 1.15;
+    const padDist = R + 1.16;
     const px = fx * padDist, pz = fz * padDist;
-    const pad = rbox(1.35, 0.22, 1.55, M.concrete, BEVEL_PRESET.concrete);
+    const pad = rbox(1.48, 0.22, 1.56, M.concrete, BEVEL_PRESET.concrete);
     pad.position.set(px, 0.11, pz);
     pad.rotation.y = fanAng;
     staticG.add(nm('aerationFanPad', pad));
 
-    // Saluran transisi baja masuk rapat ke pondasi/dinding bawah silo
-    const duct = rbox(0.74, 0.56, 0.95, M.darkSteel, BEVEL_PRESET.steel);
-    duct.position.set(fx * (R + 0.42), 0.50, fz * (R + 0.42));
+    // Saluran transisi baja masuk rapat ke pondasi/dinding bawah silo + flens sambung ke kipas
+    const duct = rbox(0.56, 0.48, 0.72, M.darkSteel, BEVEL_PRESET.steel);
+    duct.position.set(fx * (R + 0.30), 0.50, fz * (R + 0.30));
     duct.rotation.y = fanAng;
     staticG.add(nm('aerationPlenumDuct', duct));
+    const ductFlange = rbox(0.64, 0.56, 0.06, M.steel, BEVEL_PRESET.plate);
+    ductFlange.position.set(fx * (R + 0.62), 0.50, fz * (R + 0.62));
+    ductFlange.rotation.y = fanAng;
+    staticG.add(nm('aerationPlenumDuct', ductFlange));
 
-    // Rumah keong kipas sentrifugal (extrude smoothCreased) + motor biru
+    // Rumah keong kipas sentrifugal (profil CCW bersih 0 potong-diri R-FORM-01: buang bawah horizontal ke +X = arah silo)
+    const volR = 0.44;
+    const outTop = -0.02;
+    const outXVol = 0.54;
+    const arcStart = Math.asin(outTop / volR);
     const volS = new THREE.Shape();
-    volS.absarc(0, 0, 0.44, 0, Math.PI * 1.5, false);
-    volS.lineTo(-0.44, -0.44);
-    volS.lineTo(-0.44, 0.12);
-    volS.lineTo(-0.14, 0.12);
-    volS.lineTo(-0.14, 0.44);
+    volS.moveTo(0, -volR);
+    volS.lineTo(outXVol, -volR);
+    volS.lineTo(outXVol, outTop);
+    volS.lineTo(Math.cos(arcStart) * volR, outTop);
+    volS.absarc(0, 0, volR, arcStart, Math.PI * 1.5, false);
     volS.closePath();
     const vol = extrude(volS, 0.42, mats.fanBlue, { bevel: 0.012 });
     vol.geometry.translate(0, 0, -0.21);
     const fg = new THREE.Group();
-    fg.position.set(fx * (R + 1.05), 0.68, fz * (R + 1.05));
+    fg.position.set(fx * (R + 1.14), 0.70, fz * (R + 1.14));
     fg.rotation.y = fanAng + Math.PI / 2;
     fg.add(nm('aerationFanVolute', vol));
-    const mot = cyl(0.22, 0.22, 0.54, M.darkSteel);
+    // Cincin hisap udara sisi luar (-Z lokal)
+    const inRing = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.022, arcSeg(0.022), arcSeg(0.24)), M.steel);
+    inRing.position.set(0, 0, -0.22);
+    fg.add(nm('aerationFanInlet', inRing));
+    const inCavity = cyl(0.22, 0.22, 0.03, mats.interiorDark);
+    inCavity.rotation.x = Math.PI / 2;
+    fg.add(nm('aerationFanInlet', at(inCavity, 0, 0, -0.215)));
+    // Motor penggerak bersirip di sisi +Z lokal + dudukan baja rapat ke pad beton (y = 0,22 m → lokal y = -0,48)
+    const motFlange = cyl(0.25, 0.25, 0.05, M.steel);
+    motFlange.rotation.x = Math.PI / 2;
+    fg.add(nm('aerationFanMotor', at(motFlange, 0, 0, 0.23)));
+    const mot = cyl(0.21, 0.21, 0.50, M.darkSteel);
     mot.rotation.x = Math.PI / 2;
-    fg.add(nm('aerationFanMotor', at(mot, 0, 0, 0.46)));
-    fg.add(nm('aerationFanMount', at(rbox(0.55, 0.24, 0.85, M.darkSteel, BEVEL_PRESET.steel), 0, -0.34, 0.24)));
+    fg.add(nm('aerationFanMotor', at(mot, 0, 0, 0.49)));
+    const motCap = cyl(0.18, 0.21, 0.08, mats.fanBlue);
+    motCap.rotation.x = Math.PI / 2;
+    fg.add(nm('aerationFanMotor', at(motCap, 0, 0, 0.77)));
+    // Kaki dudukan bawah keong & motor menapak tepat di atas pad beton (y = 0,22 m)
+    fg.add(nm('aerationFanMount', at(rbox(0.56, 0.08, 0.96, M.darkSteel, BEVEL_PRESET.steel), 0.02, -0.44, 0.22)));
+    fg.add(nm('aerationFanMount', at(rbox(0.32, 0.24, 0.34, M.darkSteel, BEVEL_PRESET.steel), 0, -0.30, 0.49)));
     staticG.add(fg);
   }
 
   // --- 5. Saluran reclaim auger/conveyor keluar dari dasar lantai silo ke sisi -X (bottomOutlet tepat y = 1,20 m → V Conveyor!) ---
-  const outX = -(R + 1.85);
+  const outX = -(R + 2.60);
   const outY = 1.20;
-  staticG.add(nm('reclaimTunnelPad', at(rbox(1.75, 0.18, 1.45, M.concrete, BEVEL_PRESET.concrete), outX, 0.09, 0)));
-  // Kotak keluar di kaki pondasi silo (y = 0,45..0,95 m) → pipa/saluran miring naik ke kepala corong buang (y = 1,68 m)
-  staticG.add(nm('reclaimTunnelFlange', at(rbox(0.45, 0.56, 0.72, M.steel, BEVEL_PRESET.plate), -(R + 0.06), 0.72, 0)));
+  // Pondasi & portal kaki penopang berdiri di koridor bersih antara pondasi silo (R+0,38) & ekor V Conveyor (R+1,03+)
+  const legX = -(R + 0.70);
+  const legTopY = 1.46;
+  const capTopY = 1.54;
+  const armTopY = 1.62;
+  staticG.add(nm('reclaimTunnelPad', at(rbox(0.64, 0.18, 1.40, M.concrete, BEVEL_PRESET.concrete), legX, 0.09, 0)));
+  // Kotak keluar di dinding bawah silo (y = 0,58..1,14 m) → pipa/saluran miring naik melampaui ekor V Conveyor ke kepala buang (y = 1,90 m)
+  staticG.add(nm('reclaimTunnelFlange', at(rbox(0.45, 0.56, 0.72, M.steel, BEVEL_PRESET.plate), -(R + 0.06), 0.86, 0)));
   staticG.add(nm('reclaimTunnelBody', pipeBetween(
-    new THREE.Vector3(-(R - 0.20), 0.68, 0),
-    new THREE.Vector3(outX - 0.12, 1.78, 0),
-    0.24, M.darkSteel
+    new THREE.Vector3(-(R - 0.15), 0.85, 0),
+    new THREE.Vector3(outX + 0.06, 1.90, 0),
+    0.22, M.darkSteel
   )));
-  // Kepala kotak buang + motor penggerak reclaim di ujung luar (-X)
-  staticG.add(nm('reclaimHeadBox', at(rbox(0.76, 0.52, 0.76, M.darkSteel, BEVEL_PRESET.steel), outX, 1.76, 0)));
-  const recMot = cyl(0.16, 0.16, 0.42, mats.fanBlue);
+  // Kepala kotak buang + gearbox + motor penggerak reclaim berflens di ujung luar (-X)
+  staticG.add(nm('reclaimHeadBox', at(rbox(0.76, 0.52, 0.76, M.darkSteel, BEVEL_PRESET.steel), outX, 1.88, 0)));
+  staticG.add(nm('reclaimGearbox', at(rbox(0.18, 0.36, 0.36, M.steel, BEVEL_PRESET.steel), outX - 0.46, 1.92, 0)));
+  const recMot = cyl(0.155, 0.155, 0.38, mats.fanBlue);
   recMot.rotation.z = Math.PI / 2;
-  staticG.add(nm('reclaimDriveMotor', at(recMot, outX - 0.54, 1.82, 0)));
-  // Portal kaki baja + balok kepala menopang pas di bawah reclaimHeadBox
-  const legTopY = 1.50;
+  staticG.add(nm('reclaimDriveMotor', at(recMot, outX - 0.73, 1.92, 0)));
+  const recCap = cyl(0.13, 0.155, 0.08, M.darkSteel);
+  recCap.rotation.z = Math.PI / 2;
+  staticG.add(nm('reclaimDriveMotor', at(recCap, outX - 0.95, 1.92, 0)));
+  // Portal kaki baja berpelat dasar + baut angkur → balok melintang → lengan kantilever berbraket dinding menopang reclaimHeadBox
   for (const sz of [-0.46, 0.46]) {
-    staticG.add(nm('reclaimSupportLeg', at(rbox(0.14, legTopY - 0.18, 0.14, M.darkSteel, BEVEL_PRESET.steel), outX - 0.36, 0.18 + (legTopY - 0.18) / 2, sz)));
-    const ab = createAnchorBolt(0.016, 0.04, M.steel, { name: 'reclaimAnchorBolt' });
-    ab.position.set(outX - 0.36, 0.18, sz);
-    staticG.add(ab);
+    staticG.add(nm('reclaimBasePlate', at(rbox(0.28, 0.025, 0.28, M.steel, BEVEL_PRESET.plate), legX, 0.1925, sz)));
+    staticG.add(nm('reclaimSupportLeg', at(rbox(0.14, legTopY - 0.205, 0.14, M.darkSteel, BEVEL_PRESET.steel), legX, 0.205 + (legTopY - 0.205) / 2, sz)));
+    for (const bx of [-0.09, 0.09]) {
+      for (const bz of [-0.09, 0.09]) {
+        const ab = createAnchorBolt(0.014, 0.036, M.steel, { name: 'reclaimAnchorBolt' });
+        ab.position.set(legX + bx, 0.205, sz + bz);
+        staticG.add(ab);
+      }
+    }
   }
-  staticG.add(nm('reclaimSupportCap', at(rbox(0.18, 0.12, 1.08, M.darkSteel, BEVEL_PRESET.steel), outX - 0.36, legTopY - 0.06, 0)));
-  // Corong buang persegi berflens tepat di bawah reclaimHeadBox (y = 1,20 .. 1,52 m)
-  staticG.add(nm('reclaimDischargeChute', at(rbox(0.62, 0.30, 0.62, M.darkSteel, BEVEL_PRESET.plate), outX, outY + 0.22, 0)));
+  staticG.add(nm('reclaimSupportCap', at(rbox(0.18, capTopY - legTopY, 1.08, M.darkSteel, BEVEL_PRESET.steel), legX, (legTopY + capTopY) / 2, 0)));
+  const armWallX = -Math.sqrt(R * R - 0.34 * 0.34);
+  const armEndX = outX - 0.34;
+  const armLen = armWallX - armEndX;
+  for (const sz of [-0.34, 0.34]) {
+    // Pelat braket dinding untuk lengan bawah & batang tarik atas (R-MATE-01)
+    staticG.add(nm('reclaimWallBracket', at(rbox(0.06, 0.24, 0.22, M.steel, BEVEL_PRESET.plate), armWallX - 0.01, (capTopY + armTopY) / 2, sz)));
+    staticG.add(nm('reclaimWallBracket', at(rbox(0.06, 0.26, 0.22, M.steel, BEVEL_PRESET.plate), armWallX - 0.01, 3.05, sz)));
+    staticG.add(nm('reclaimWallBracket', at(rbox(0.14, 0.09, 0.08, M.steel, BEVEL_PRESET.plate), outX + 0.18, 2.16, sz)));
+    staticG.add(nm('reclaimSupportArm', at(
+      rbox(armLen, armTopY - capTopY, 0.10, M.darkSteel, BEVEL_PRESET.steel),
+      (armWallX + armEndX) / 2, (capTopY + armTopY) / 2, sz
+    )));
+    staticG.add(nm('reclaimSupportBrace', pipeBetween(
+      new THREE.Vector3(armWallX - 0.02, 3.05, sz),
+      new THREE.Vector3(outX + 0.18, 2.16, sz),
+      0.030, M.steel
+    )));
+  }
+  // Corong buang persegi berflens tepat di bawah reclaimHeadBox (y = 1,20 .. 1,62 m)
+  staticG.add(nm('reclaimDischargeChute', at(rbox(0.62, 0.40, 0.62, M.darkSteel, BEVEL_PRESET.plate), outX, outY + 0.28, 0)));
   staticG.add(nm('reclaimDischargeFlange', at(rbox(0.74, 0.05, 0.74, M.steel, BEVEL_PRESET.plate), outX, outY + 0.14, 0)));
   staticG.add(nm('reclaimDischargeSkirt', at(rbox(0.66, 0.14, 0.66, M.rubber, BEVEL_PRESET.rubber), outX, outY + 0.07, 0)));
-  staticG.add(nm('reclaimGateFrame', at(rbox(1.36, 0.06, 0.76, M.darkSteel, BEVEL_PRESET.plate), outX - 0.26, outY + 0.16, 0)));
+  // Rangka gerbang geser BERONGGA (2 rel samping + palang ujung + aktuator, 0 tumpang tindih dengan dischargeGateBlade R-SURF-02!)
+  for (const sz of [-0.38, 0.38]) {
+    staticG.add(nm('reclaimGateFrame', at(rbox(1.42, 0.07, 0.07, M.darkSteel, BEVEL_PRESET.plate), outX - 0.30, outY + 0.16, sz)));
+  }
+  staticG.add(nm('reclaimGateFrame', at(rbox(0.08, 0.07, 0.83, M.darkSteel, BEVEL_PRESET.plate), outX - 0.99, outY + 0.16, 0)));
+  const actCyl = cyl(0.042, 0.042, 0.46, M.steel);
+  actCyl.rotation.z = Math.PI / 2;
+  staticG.add(nm('reclaimGateActuator', at(actCyl, outX - 1.24, outY + 0.16, 0)));
 
   // --- 6. Pintu akses servis bawah berengsel (joint serviceDoor, sisi depan-kiri) ---
   const doorW = 0.96, doorH = 1.92;
@@ -476,11 +579,12 @@ export function buildFlatSilo(spec, mats, root) {
   doorAnchor.add(doorPivot);
 
   // --- 7. Tutup palka puncak (joint roofHatch) & gerbang buang (joint dischargeGate) + aliran tuang ---
-  const hatchPivot = pivot('roofHatchPivot', -0.46, peakY + 0.55, 0);
-  hatchPivot.add(nm('roofHatchLid', at(cyl(0.50, 0.50, 0.06, M.steel), 0.46, 0.03, 0)));
-  hatchPivot.add(nm('roofHatchHandle', at(rbox(0.14, 0.04, 0.05, M.darkSteel, BEVEL_PRESET.plate), 0.82, 0.08, 0)));
+  const hatchPivot = pivot('roofHatchPivot', -0.49, peakY + 0.585, 0);
+  hatchPivot.add(nm('roofHatchLid', at(cyl(0.50, 0.50, 0.05, M.steel), 0.49, 0.01, 0)));
+  hatchPivot.add(nm('roofHatchHinge', at(rbox(0.18, 0.03, 0.12, M.darkSteel, BEVEL_PRESET.plate), 0.07, 0.015, 0)));
+  hatchPivot.add(nm('roofHatchHandle', at(rbox(0.14, 0.04, 0.05, M.darkSteel, BEVEL_PRESET.plate), 0.85, 0.055, 0)));
 
-  const gateBlade = nm('dischargeGateBlade', at(rbox(0.72, 0.03, 0.72, M.steel, BEVEL_PRESET.plate), outX, outY + 0.16, 0));
+  const gateBlade = nm('dischargeGateBlade', at(rbox(0.68, 0.028, 0.68, M.steel, BEVEL_PRESET.plate), outX, outY + 0.16, 0));
   const pourDrop = 0.85;
   const pourMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, pourDrop, arcSeg(0.24, 36)), mats.grain);
   pourMesh.name = 'dischargeGrainPour';

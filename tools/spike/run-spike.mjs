@@ -201,6 +201,7 @@ async function captureAndVerifyPng(cdp, filename) {
 }
 
 const ASSETS = ['container', 'bollard', 'fender', 'quay', 'breakwater', 'Galeri'];
+const BENCH_FRAMES = 120;
 
 async function runWebGLTest(flags) {
   const session = await launchChrome(flags);
@@ -221,6 +222,7 @@ async function runWebGLTest(flags) {
       const res = await session.cdp.eval(`(async () => {
         const v = window.__viewer;
         v.state.play = false;
+        v.state.ao = false; // nonaktifkan GTAO agar setara dengan spike WebGPU (tanpa post-processing)
         const tBuild = performance.now();
         if ('${id}' === 'Galeri') {
           const btns = [...document.querySelectorAll('#list button')];
@@ -229,19 +231,30 @@ async function runWebGLTest(flags) {
           v.show('${id}');
         }
         const buildMs = performance.now() - tBuild;
-        const tWarm = performance.now();
-        for (let i = 0; i < 3; i++) {
-          v.pose(0.25);
-        }
-        const warmupMs = performance.now() - tWarm;
-        const times = [];
         const gl = v.renderer.getContext();
-        for (let i = 0; i < 20; i++) {
-          const t = performance.now();
-          v.pose(i / 20);
-          gl.finish();
-          times.push(performance.now() - t);
+
+        // Warmup 10 frame
+        const tWarm = performance.now();
+        for (let i = 0; i < 10; i++) v.pose(0.25);
+        gl.finish();
+        const warmupMs = performance.now() - tWarm;
+
+        // Hitung draw call untuk tepat 1 frame (reset dulu agar tidak kumulatif)
+        v.renderer.info.reset();
+        v.pose(0.25);
+        const callsPerFrame = v.renderer.info.render.calls;
+        gl.finish();
+
+        // Ukur batch N frame tanpa jeda gl.finish() di tengah, lalu 1x gl.finish() di akhir
+        const frames = ${BENCH_FRAMES};
+        const tStart = performance.now();
+        for (let i = 0; i < frames; i++) {
+          v.pose(i / frames);
         }
+        const submitTotalMs = performance.now() - tStart;
+        gl.finish();
+        const batchTotalMs = performance.now() - tStart;
+
         let tris = 0, meshes = 0, instances = 0;
         for (const { asset } of v.actives) {
           asset.root.traverse((o) => {
@@ -254,16 +267,19 @@ async function runWebGLTest(flags) {
             tris += per * n;
           });
         }
-        const avgMs = times.reduce((a, b) => a + b, 0) / times.length;
+        const submitAvgMs = submitTotalMs / frames;
+        const batchAvgMs = batchTotalMs / frames;
+        const fps = batchAvgMs > 0 ? 1000 / batchAvgMs : 0;
         return {
           id: '${id}',
+          frames,
           meshes, instances, tris: Math.round(tris),
           buildMs: Number(buildMs.toFixed(1)),
           warmupMs: Number(warmupMs.toFixed(1)),
-          avgMs: Number(avgMs.toFixed(2)),
-          minMs: Number(Math.min(...times).toFixed(2)),
-          maxMs: Number(Math.max(...times).toFixed(2)),
-          calls: v.renderer.info.render.calls,
+          submitAvgMs: Number(submitAvgMs.toFixed(3)),
+          batchAvgMs: Number(batchAvgMs.toFixed(3)),
+          fps: Number(fps.toFixed(1)),
+          calls: callsPerFrame,
         };
       })()`);
       results.push(res);
@@ -288,7 +304,7 @@ async function runWebGPUTest(flags, query = '') {
     const targets = query.includes('forceWebGL=1') ? ['breakwater'] : [...ASSETS, 'TSL'];
     const results = [];
     for (const id of targets) {
-      const res = await session.cdp.eval(`window.__spike.benchmarkAsset('${id}', 20)`);
+      const res = await session.cdp.eval(`window.__spike.benchmarkAsset('${id}', ${BENCH_FRAMES})`);
       results.push(res);
     }
 
@@ -357,18 +373,18 @@ async function main() {
   console.log('WebGL   :', webgl.glInfo.renderer);
   console.log('WebGPU (flags GPU):', webgpu.info.backend, '| adapter:', JSON.stringify(webgpu.info.adapterInfo), `| init=${webgpu.info.initMs}ms | pmrem=${webgpu.info.pmremMs}ms`);
   console.log('WebGPU (default)  :', webgpuDefault.info.backend, '| adapter:', JSON.stringify(webgpuDefault.info.adapterInfo));
-  console.log('WebGPU (fallback) :', webgpuFallback.info.backend, `| breakwater avg=${webgpuFallback.results[0]?.avgMs}ms`);
+  console.log('WebGPU (fallback) :', webgpuFallback.info.backend, `| breakwater batch=${webgpuFallback.results[0]?.batchAvgMs}ms (submit=${webgpuFallback.results[0]?.submitAvgMs}ms, calls=${webgpuFallback.results[0]?.calls})`);
 
-  console.log('\n--- Perbandingan Rata-rata Render per Frame (ms, GPU-synced, makin kecil makin cepat) ---');
+  console.log(`\n--- Perbandingan Rata-rata Render per Frame (${BENCH_FRAMES} frame batch, 1x sync akhir; submit=tanpa jeda GPU) ---`);
   for (const id of ASSETS) {
     const a = webgl.results.find((r) => r.id === id);
     const b = webgpu.results.find((r) => r.id === id);
     console.log(
-      `${id.padEnd(12)} | tris=${String(b.tris).padStart(7)} | WebGL(0.160)=${String(a.avgMs).padStart(6)}ms | WebGPU(0.187)=${String(b.avgMs).padStart(6)}ms`
+      `${id.padEnd(12)} | tris GL=${String(a.tris).padStart(7)} GPU=${String(b.tris).padStart(7)} | calls GL=${String(a.calls).padStart(4)} GPU=${String(b.calls).padStart(4)} | WebGL(0.160) batch=${String(a.batchAvgMs).padStart(6)}ms (sub=${String(a.submitAvgMs).padStart(6)}ms) | WebGPU(0.187) batch=${String(b.batchAvgMs).padStart(6)}ms (sub=${String(b.submitAvgMs).padStart(6)}ms)`
     );
   }
   const tsl = webgpu.results.find((r) => r.id === 'TSL');
-  console.log(`${'TSL 10k'.padEnd(12)} | tris=${String(tsl.tris).padStart(7)} | WebGPU+Compute=${String(tsl.avgMs).padStart(6)}ms`);
+  console.log(`${'TSL 10k'.padEnd(12)} | tris=${String(tsl.tris).padStart(7)} | calls=${String(tsl.calls).padStart(4)} | WebGPU+Compute batch=${String(tsl.batchAvgMs).padStart(6)}ms (sub=${String(tsl.submitAvgMs).padStart(6)}ms, ${tsl.fps} fps)`);
 
   console.log('\n--- Cek Frame Headless PNG & toDataURL ---');
   console.log('WebGL breakwater PNG :', webgl.framePng);

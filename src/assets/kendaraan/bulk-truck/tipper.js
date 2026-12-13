@@ -140,7 +140,7 @@ export function buildTipperBody(parent, cfg, mats, { showCargo = true } = {}) {
   const gateG = new THREE.Group();
   gateG.add(nm('tailgatePanel', at(rbox(0.09, gateH, bedW - 0.12, mats.bed, BEVEL_PRESET.steel), -0.02, -gateH * 0.5, 0)));
   for (const gz of [-0.72, 0, +0.72]) {
-    gateG.add(nm('tailgateRib', at(rbox(0.06, gateH - 0.16, 0.09, M.darkSteel, BEVEL_PRESET.plate), -0.08, -gateH * 0.5, gz)));
+    gateG.add(nm('tailgateRib', at(rbox(0.06, gateH - 0.16, 0.09, mats.bed, BEVEL_PRESET.plate), -0.08, -gateH * 0.5, gz)));
   }
   // 2 kupingan engsel & 2 pin pendek terpisah di sudut kiri & kanan atas (tidak melintang melintasi bak!)
   for (const sz of [-1, +1]) {
@@ -186,9 +186,40 @@ export function buildTipperBody(parent, cfg, mats, { showCargo = true } = {}) {
   bulkCargo.mesh.position.set(lxMid, floorT + 0.08, 0);
   bedPivot.add(bulkCargo.mesh);
 
-  // Aliran tuang biji dari bibir belakang bak saat jungkit > 16° (selalu berhenti tepat di y = 0!)
-  const pourGeo = new THREE.CylinderGeometry(0.42, 0.92, 1.0, 10, 1, true);
-  pourGeo.translate(0, -0.5, 0);
+  // Aliran tuang biji melengkung parabolik dari bibir lantai bak ke tanah (bebas palang lampu belakang & tailgate, berhenti tepat di y = 0!)
+  const pourSegY = 12;
+  const pourSegRing = 14;
+  const pourPos = [];
+  const pourUv = [];
+  const pourIdx = [];
+  for (let iy = 0; iy <= pourSegY; iy++) {
+    const v = iy / pourSegY; // 0 = bibir bak, 1 = permukaan tanah (y = -1)
+    const cx = -0.10 - 0.62 * Math.pow(v, 0.78);
+    const cy = -v;
+    const rx = THREE.MathUtils.lerp(0.11, 0.28, v);
+    const rz = THREE.MathUtils.lerp(0.76, 0.96, v);
+    for (let ir = 0; ir <= pourSegRing; ir++) {
+      const u = ir / pourSegRing;
+      const a = u * PI * 2;
+      pourPos.push(cx + Math.cos(a) * rx, cy, Math.sin(a) * rz);
+      pourUv.push(u * 2.2, v * 1.6);
+    }
+  }
+  const stride = pourSegRing + 1;
+  for (let iy = 0; iy < pourSegY; iy++) {
+    for (let ir = 0; ir < pourSegRing; ir++) {
+      const a = iy * stride + ir;
+      const b = a + 1;
+      const c = (iy + 1) * stride + ir;
+      const d = c + 1;
+      pourIdx.push(a, b, c, b, d, c);
+    }
+  }
+  const pourGeo = new THREE.BufferGeometry();
+  pourGeo.setAttribute('position', new THREE.Float32BufferAttribute(pourPos, 3));
+  pourGeo.setAttribute('uv', new THREE.Float32BufferAttribute(pourUv, 2));
+  pourGeo.setIndex(pourIdx);
+  pourGeo.computeVertexNormals();
   const pourMesh = nm('tipperCargoPour', new THREE.Mesh(pourGeo, mats.grain));
   pourMesh.position.set(hingeX, hingeY, 0);
   pourMesh.scale.set(0.01, 0.01, 0.01);
@@ -262,16 +293,16 @@ export function buildTipperBody(parent, cfg, mats, { showCargo = true } = {}) {
     // Muatan biji di dalam bak
     bulkCargo.setLevel(cargoEnabled ? cargoLvl : 0);
 
-    // Aliran tuang biji dari bibir belakang bak saat jungkit > 16°
+    // Aliran tuang biji melengkung dari bibir lantai belakang bak saat jungkit > 16°
     const pouring = cargoEnabled && tipDeg > 16 && cargoLvl > 0.04;
     pourMesh.visible = pouring;
     if (pouring) {
-      const lx = hingeX + lxMin * Math.cos(rad) - (floorT + 0.08) * Math.sin(rad);
-      const ly = hingeY + lxMin * Math.sin(rad) + (floorT + 0.08) * Math.cos(rad);
-      _lipWorld.set(lx - 0.18, Math.max(0.25, ly), 0);
+      const lx = hingeX + (lxMin + 0.08) * Math.cos(rad) - (floorT + 0.12) * Math.sin(rad);
+      const ly = hingeY + (lxMin + 0.08) * Math.sin(rad) + (floorT + 0.12) * Math.cos(rad);
+      _lipWorld.set(lx, Math.max(0.25, ly), 0);
       pourMesh.position.copy(_lipWorld);
-      const flowScale = THREE.MathUtils.clamp((tipDeg - 16) / 28, 0.25, 1.0) * Math.sqrt(cargoLvl);
-      pourMesh.scale.set(flowScale * 0.75, Math.max(0.2, _lipWorld.y - 0.02), flowScale * 1.15);
+      const flowScale = THREE.MathUtils.clamp((tipDeg - 16) / 28, 0.35, 1.0) * Math.sqrt(cargoLvl);
+      pourMesh.scale.set(0.95, Math.max(0.2, _lipWorld.y - 0.01), flowScale);
     } else {
       pourMesh.position.set(hingeX, hingeY, 0);
       pourMesh.scale.set(0.01, 0.01, 0.01);

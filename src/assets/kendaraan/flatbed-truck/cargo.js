@@ -88,18 +88,18 @@ function addJumboBag1t(group, cx, yPalTop, cz, lenX, widZ, mats, rng) {
       const p1 = new THREE.Vector3(x + sx * ox, yTop + 0.15, z + sz * oz);
       const p2 = new THREE.Vector3(x + sx * ox, yTop, z + sz * (oz - 0.07));
       const loopCurve = new THREE.CatmullRomCurve3([p0, p1, p2]);
-      group.add(nm('jumboBagLoop', tube(loopCurve, 0.016, mats.strap, 6)));
+      group.add(nm('jumboBagLoop', tube(loopCurve, 0.016, mats.strap, 12)));
     }
   }
   return yPalTop + bh;
 }
 
-// Bangun sabuk pengikat melintang (ratchet tie-down strap) memeluk sisi luar baris muatan tanpa tembus karung.
+// Bangun sabuk pengikat melintang (ratchet tie-down strap) mengait ke D-ring tepi dek atas tanpa tembus baja/pagar.
 function addTieDownStrap(group, rowX, deckY, deckW, cargoOuterZ, cargoTopY, mats) {
   const hw = deckW * 0.5;
-  const winchZ = hw - 0.06;
-  const winchY = deckY - 0.14;
-  const sideZ = cargoOuterZ + 0.026; // +2,6 cm bersih di luar permukaan karung (0 tembus!)
+  const anchorZ = hw - 0.065; // di atas bibir dalam deckSideChannel, 100% di dalam pagar samping & 0 tembus dek!
+  const anchorY = deckY + 0.028;
+  const sideZ = cargoOuterZ + 0.024; // +2,4 cm bersih di luar permukaan karung (0 tembus!)
   const topY = cargoTopY + 0.024;    // +2,4 cm bersih di atas puncak karung!
   const strapW = 0.055;
   const strapT = 0.012;
@@ -107,17 +107,18 @@ function addTieDownStrap(group, rowX, deckY, deckW, cargoOuterZ, cargoTopY, mats
   // 1. Bagian atas melintang penuh dari -sideZ ke +sideZ
   group.add(nm('tieDownStrapTop', at(rbox(strapW, strapT, sideZ * 2 + 0.01, mats.strap, { bevel: 0.002, seg: 1 }), rowX, topY, 0)));
 
-  // 2. Pelindung sudut (edge protector) hitam di kedua bahu atas muatan
+  // 2. Pelindung sudut (edge protector) hitam di kedua bahu atas muatan + D-ring kait di tepi dek
   for (const sz of [-1, +1]) {
     group.add(nm('strapCornerGuard', at(rbox(0.085, 0.075, 0.075, M.darkSteel, BEVEL_PRESET.plate), rowX, topY - 0.02, sz * (sideZ - 0.015))));
+    group.add(nm('tieDownAnchor', at(rbox(0.075, 0.036, 0.052, M.darkSteel, BEVEL_PRESET.plate), rowX, deckY + 0.016, sz * anchorZ)));
   }
 
-  // 3. Kaki sabuk kiri (-Z) & kanan (+Z) miring halus dari bahu muatan menuju winch di tepi dek
+  // 3. Kaki sabuk kiri (-Z) & kanan (+Z) turun halus dari bahu muatan ke D-ring tepi dek (di atas deckY, 0 tembus!)
   for (const sz of [-1, +1]) {
     const zA = sz * sideZ;
     const yA = topY;
-    const zB = sz * winchZ;
-    const yB = winchY;
+    const zB = sz * anchorZ;
+    const yB = anchorY;
     const dz = zB - zA;
     const dy = yB - yA;
     const len = Math.hypot(dz, dy);
@@ -127,12 +128,12 @@ function addTieDownStrap(group, rowX, deckY, deckW, cargoOuterZ, cargoTopY, mats
     group.add(nm('tieDownStrapSide', seg));
   }
 
-  // 4. Mekanisme ratchet baja pengencang menempel tepat pada garis sabuk sisi kanan (+Z)
-  const ratchetY = deckY + 0.16;
-  const ratchetU = (topY - ratchetY) / (topY - winchY);
-  const ratchetZ = THREE.MathUtils.lerp(sideZ, winchZ, ratchetU) + 0.012;
+  // 4. Mekanisme ratchet baja pengencang menempel tepat pada garis sabuk sisi kanan (+Z) di atas dek
+  const ratchetY = deckY + 0.28;
+  const ratchetU = (topY - ratchetY) / (topY - anchorY);
+  const ratchetZ = THREE.MathUtils.lerp(sideZ, anchorZ, ratchetU) + 0.012;
   const ratchetMesh = rbox(0.07, 0.14, 0.048, M.darkSteel, BEVEL_PRESET.plate);
-  ratchetMesh.rotation.x = Math.atan2(winchZ - sideZ, topY - winchY);
+  ratchetMesh.rotation.x = Math.atan2(anchorZ - sideZ, topY - anchorY);
   group.add(nm('tieDownRatchet', at(ratchetMesh, rowX, ratchetY, ratchetZ)));
 }
 

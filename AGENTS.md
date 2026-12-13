@@ -9,7 +9,7 @@ Balas user dalam **bahasa Indonesia sederhana**. User awam 3D dan **tidak mengub
 ## 1. Aturan kerja (wajib)
 - **Jangan bertindak tanpa instruksi.** Jangan langsung mengerjakan revisi atau langkah berikutnya. Usulkan dulu, lalu tunggu "ya / lanjut / kerjakan" dari user.
 - **Kerjakan hanya yang diminta.** Kode QC seperti `P:crestRoad` atau `C:rightDoor › lockRod` berarti hanya bagian itu.
-- **Verifikasi lewat teks**, bukan screenshot: hitung, raycast, dan cek lewat JS di tab browser terpisah atau Node. Ambil screenshot hanya jika user meminta. Jangan mengganggu tab viewer milik user.
+- **Verifikasi lewat teks di browser Orca** (tanpa Chromium/Playwright terpisah): jalankan seluruh QC (rutin + 4 sensor geometri, mendalam `aset/`, Viewer, Dunia WebGPU/WebGL2) via **`node tools/qc/qc.mjs`** + `cek-dokumen.mjs`. Mode **QC visual multi-sudut & *zoom*** (`qc.mjs visual <kode>`) hanya sebagai **penawaran opsional** bila user meminta. Jangan ganggu tab viewer user.
 - **Tandai sumber** setiap bentuk, ukuran, atau fakta: 📷 gambar referensi, 📐 standar/datasheet, 👤 pengalaman user, ❓ asumsi. Asumsi juga ditandai di komentar kode (`// ❓ asumsi: …`).
 - **Pertanyaan berulang:** jika user bertanya hal yang mekanismenya sudah pernah dibahas, sebutkan dulu bagian HISTORI-nya dan benang merahnya.
 - **Jujur soal hasil:** laporkan yang gagal atau belum dicek. Jangan menulis "sudah jalan" tanpa bukti.
@@ -40,6 +40,7 @@ Buka `http://localhost:5173`. Server tanpa cache dan **live reload**: halaman me
 - Aset didaftarkan di `REGISTRY` dalam `src/viewer/viewer.js`. Daftar lengkap kode aset satu huruf ada di `skills/inti/_bersama/konvensi-penamaan.md`.
 - Nama bagian (`mesh.name`) menjadi kode QC, jadi beri nama yang bermakna.
 - Pakai seed (mulberry32) untuk variasi acak. Jangan pakai `Math.random()` atau `Date.now()` di geometri/animasi, agar render tetap deterministik.
+- **Anti-mirror 2D ↔ 3D (`R-COORD-01`):** Three.js adalah sistem tangan kanan (`+Y` atas). Saat menghadap `+Z` (Laut di atas layar), **`+X` = KIRI layar** dan **`-X` = KANAN layar**. Peta 2D dengan `+Z` di atas wajib memakai `sx = -x`, dan kamera/QC wajib cek arah kiri-kanan agar tidak terbalik cermin.
 - Seluruh ID di kode wajib bahasa Inggris (`camelCase`) dan label tampilan bahasa Indonesia (`skills/inti/_bersama/konvensi-penamaan.md`).
 
 ## 4. Yang tidak boleh di-commit

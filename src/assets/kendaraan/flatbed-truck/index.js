@@ -42,7 +42,7 @@ const SPECS = {
     cabW: 2.46,
     cabX0: 2.58,
     cabX1: 4.66,      // bumper mencapai +4,75 m
-    cabTopY: 2.95,
+    cabTopY: 2.68,
     wheelR: 0.525,    // 📐 ban 11R22.5 Ø 1,05 m
     tireW: 0.27,
     frontAxleX: 3.55,
@@ -59,7 +59,7 @@ const SPECS = {
     deckX1: 2.45,     // dek 7,20 × 2,48 m
     deckW: 2.48,
     deckHeight: 1.28,
-    headboardTopY: 2.55,
+    headboardTopY: 2.46,
     sideRailPanels: 4,
     sideRailH: 0.74,  // 📐 pagar drop-side industri tinggi jelas (~74 cm)
     palletRows: 6,    // 12 palet (6×2)
@@ -72,7 +72,7 @@ const SPECS = {
     cabW: 2.46,
     cabX0: 6.00,
     cabX1: 8.15,      // bumper mencapai +8,25 m; celah aman > 13 cm saat articulateYaw = ±45°!
-    cabTopY: 3.15,
+    cabTopY: 2.86,
     wheelR: 0.525,    // 📐 ban 11R22.5 Ø 1,05 m
     tireW: 0.27,
     frontAxleX: 7.02,
@@ -90,7 +90,7 @@ const SPECS = {
     deckX1: 5.35,     // dek 13,60 × 2,48 m (40 ft standar ISO)
     deckW: 2.48,
     deckHeight: 1.35,
-    headboardTopY: 2.75,
+    headboardTopY: 2.62,
     sideRailPanels: 6,
     sideRailH: 0.74,  // 📐 pagar drop-side industri tinggi jelas (~74 cm)
     palletRows: 11,   // 22 palet (11×2)
@@ -103,7 +103,7 @@ const SPECS = {
     cabW: 2.26,
     cabX0: 1.78,
     cabX1: 3.66,      // bumper mencapai +3,75 m
-    cabTopY: 2.65,
+    cabTopY: 2.38,
     wheelR: 0.49,     // 📐 ban 9.00R20 Ø 0,98 m
     tireW: 0.25,
     frontAxleX: 2.64,
@@ -120,7 +120,7 @@ const SPECS = {
     deckX1: 1.65,     // dek 5,40 × 2,28 m
     deckW: 2.28,
     deckHeight: 1.18, // 📐 bebas spakbor ban 9.00R20 (Ø 0,98 m) & ruang lipat pagar
-    headboardTopY: 2.38,
+    headboardTopY: 2.20,
     sideRailPanels: 4,
     sideRailH: 0.68,  // 📐 pagar drop-side CDD industri (~68 cm)
     palletRows: 4,    // 8 palet (4×2)
@@ -245,11 +245,11 @@ export default {
       sackAlt: new THREE.MeshStandardMaterial({ color: 0xe2dccb, roughness: 0.91, metalness: 0.0 }),
       strap: new THREE.MeshStandardMaterial({ color: 0xf29f05, roughness: 0.50, metalness: 0.08 }),
       glass: new THREE.MeshStandardMaterial({
-        color: 0x8fb3c9,
-        roughness: 0.12,
-        metalness: 0.30,
+        color: 0x9ec0d6,
+        roughness: 0.10,
+        metalness: 0.25,
         transparent: true,
-        opacity: 0.42,
+        opacity: 0.34,
       }),
       headlamp: new THREE.MeshStandardMaterial({ color: 0xfff8e2, emissive: 0xffecc0, emissiveIntensity: 1.5, roughness: 0.25 }),
       taillamp: new THREE.MeshStandardMaterial({ color: 0xcc2820, emissive: 0xd9251b, emissiveIntensity: 1.3, roughness: 0.30 }),

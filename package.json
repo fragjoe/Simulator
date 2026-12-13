@@ -13,12 +13,13 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs",
+  "type": "module",
   "bugs": {
     "url": "https://github.com/fragjoe/Simulator/issues"
   },
   "homepage": "https://github.com/fragjoe/Simulator#readme",
   "devDependencies": {
-    "playwright": "^1.65.2"
+    "playwright": "^1.65.2",
+    "three": "^0.187.0"
   }
 }

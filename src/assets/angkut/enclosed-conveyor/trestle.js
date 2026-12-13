@@ -30,15 +30,23 @@ function addFooting(group, x, z, isTall, customPadH = null) {
 
 export function computeSupportXs(spec) {
   const { spanLength, configuration, tailX, headX } = spec;
+  if (configuration === 'roof') return []; // ditopang pelana atap silo, tanpa kaki menembus silo
   const firstX = tailX + 1.15;
   const lastX = headX - 1.15;
   if (configuration === 'gallery') {
     // Ruang bebas tengah ≥ 6,0 m agar truk curah T (lebar 2,5 m) leluasa lewat di kolong
     if (spanLength <= 18) return [firstX, lastX];
     if (spanLength === 24) return [firstX, -4.2, 4.2, lastX];
-    return [firstX, -5.2, 5.2, lastX];
+    if (spanLength <= 30) return [firstX, -5.2, 5.2, lastX];
+    // Bentang galeri panjang (32..260 m): bagi otomatis per ~15,5 m (kolong lebar 14–16 m bebas jalan truk!)
+    const span = lastX - firstX;
+    const count = Math.max(2, Math.round(span / 15.5));
+    const xs = [firstX];
+    for (let i = 1; i < count; i++) xs.push(firstX + (span * i) / count);
+    xs.push(lastX);
+    return xs;
   }
-  const step = configuration === 'apron' ? 4.5 : 5.8;
+  const step = configuration === 'apron' ? (spanLength > 36 ? 7.5 : 4.5) : 5.8;
   const xs = [firstX];
   const span = lastX - firstX;
   const count = Math.max(1, Math.round(span / step));
@@ -59,7 +67,7 @@ export function buildTrestleAndTruss(spec, worldRoot, runRoot) {
 
   const cos = Math.cos(slopeRad);
   const sin = Math.sin(slopeRad);
-  const useUnderTruss = configuration === 'gallery' || (configuration === 'inclined' && runLen > trussStartS + 1.5);
+  const useUnderTruss = configuration === 'gallery' || configuration === 'roof' || (configuration === 'inclined' && runLen > trussStartS + 1.5);
   const bedBeamTopY = troughBotY;
   const bedBeamH = 0.14;
   const bedBeamBotY = bedBeamTopY - bedBeamH;
@@ -111,8 +119,8 @@ export function buildTrestleAndTruss(spec, worldRoot, runRoot) {
     }
 
     const capLen = colHalfZ * 2 + colSize + 0.08;
-    const cap = ibeam(colSize * 0.9, capH, capLen, M.darkSteel, { axis: 'z', bevel: BEVEL_PRESET.structural.bevel });
-    staticWorld.add(nm('trestleCapBeam', at(cap, bx, yCapCenter, 0)));
+    staticWorld.add(nm('trestleCapBeam', at(rbox(colSize + 0.06, capH, capLen, M.darkSteel, BEVEL_PRESET.structural), bx, yCapCenter, 0)));
+    staticWorld.add(nm('trestleCapBeam', at(rbox(colSize + 0.12, 0.032, capLen + 0.04, M.darkSteel, BEVEL_PRESET.plate), bx, yCapTop - 0.016, 0)));
 
     if (isTall) {
       const tiers = yCapTop > 4.2 ? 2 : 1;
@@ -147,7 +155,7 @@ export function buildTrestleAndTruss(spec, worldRoot, runRoot) {
   }
 
   // --- 3. Gelagar duduk & rangka galeri under-slung Warren Truss (runRoot) ---
-  const modStep = 2.0;
+  const modStep = runLen > 120 ? 5.0 : runLen > 40 ? 3.5 : 2.0;
   const nMod = Math.max(4, Math.round(runLen / modStep));
   const actualStep = runLen / nMod;
 
@@ -175,9 +183,10 @@ export function buildTrestleAndTruss(spec, worldRoot, runRoot) {
 
   // Rangka under-slung Warren Truss di bawah conveyorBedBeam (hanya di zona elevasi cukup tinggi)
   if (useUnderTruss) {
-    const tStart = configuration === 'gallery' ? 0 : trussStartS;
+    const tStart = (configuration === 'gallery' || configuration === 'roof') ? 0 : trussStartS;
     const tLen = runLen - tStart;
-    const nTruss = Math.max(2, Math.round(tLen / 2.0));
+    const trussBay = tLen > 120 ? 5.0 : tLen > 40 ? 3.5 : 2.0;
+    const nTruss = Math.max(2, Math.round(tLen / trussBay));
     const tStep = tLen / nTruss;
 
     for (const sz of [-1, 1]) {
@@ -241,13 +250,15 @@ export function buildTrestleAndTruss(spec, worldRoot, runRoot) {
       )));
     }
     // Titik bukaan gerbang resmi di pagar & papan tepi catwalk untuk pintu masuk tangga (0 halangan, kompensasi miring 15°!)
+    const hasGroundLadder = configuration !== 'roof';
     const headCatS = runLen - 1.0;
     const gateCenterS = (configuration === 'inclined' || configuration === 'gallery') ? headCatS : 2.2;
     const slopeShift = configuration === 'inclined' ? 0.34 : 0;
-    const gateS0 = Math.max(0.25, gateCenterS - 0.40);
-    const gateS1 = Math.min(runLen - 0.25, gateCenterS + 0.40 + slopeShift);
+    const gateS0 = hasGroundLadder ? Math.max(0.25, gateCenterS - 0.40) : -1;
+    const gateS1 = hasGroundLadder ? Math.min(runLen - 0.25, gateCenterS + 0.40 + slopeShift) : -1;
+    const railSpans = hasGroundLadder ? [[0, gateS0], [gateS1, runLen]] : [[0, runLen]];
 
-    for (const [seg0, seg1] of [[0, gateS0], [gateS1, runLen]]) {
+    for (const [seg0, seg1] of railSpans) {
       const segL = seg1 - seg0;
       if (segL < 0.08) continue;
       staticRun.add(nm('catwalkToeBoard', at(
@@ -264,7 +275,7 @@ export function buildTrestleAndTruss(spec, worldRoot, runRoot) {
         rbox(0.07, 0.08, armLen + 0.08, M.darkSteel, BEVEL_PRESET.steel),
         sx, bedBeamBotY + 0.04, -trussHalfW - armLen / 2
       )));
-      if (useUnderTruss && sx >= (configuration === 'gallery' ? 0 : trussStartS)) {
+      if (useUnderTruss && sx >= ((configuration === 'gallery' || configuration === 'roof') ? 0 : trussStartS)) {
         staticRun.add(nm('catwalkBrace', pipeBetween(
           new THREE.Vector3(sx, bedBeamBotY + 0.02, outerEdgeZ + 0.10),
           new THREE.Vector3(sx, bedBeamBotY - 0.36, -trussHalfW),
@@ -272,22 +283,24 @@ export function buildTrestleAndTruss(spec, worldRoot, runRoot) {
         )));
       }
       // Lewati tiang pagar yang jatuh di tengah bukaan pintu masuk tangga
-      if (sx > gateS0 + 0.06 && sx < gateS1 - 0.06) continue;
+      if (hasGroundLadder && sx > gateS0 + 0.06 && sx < gateS1 - 0.06) continue;
       staticRun.add(nm('catwalkPost', at(
         rbox(0.048, railH, 0.048, M.safetyYel, BEVEL_PRESET.plate),
         sx, deckY + railH / 2, outerEdgeZ
       )));
     }
-    // 2 tiang kusen gerbang di tepi bukaan tangga
-    for (const gx of [gateS0, gateS1]) {
-      staticRun.add(nm('catwalkPost', at(
-        rbox(0.048, railH, 0.048, M.safetyYel, BEVEL_PRESET.plate),
-        gx, deckY + railH / 2, outerEdgeZ
-      )));
+    // 2 tiang kusen gerbang di tepi bukaan tangga + 2 tiang ujung dalam di kedua ujung catwalk (0 rel ujung melayang!)
+    if (hasGroundLadder) {
+      for (const gx of [gateS0, gateS1]) {
+        staticRun.add(nm('catwalkPost', at(rbox(0.048, railH, 0.048, M.safetyYel, BEVEL_PRESET.plate), gx, deckY + railH / 2, outerEdgeZ)));
+      }
+    }
+    for (const endX of [0, runLen]) {
+      staticRun.add(nm('catwalkEndPost', at(rbox(0.048, railH, 0.048, M.safetyYel, BEVEL_PRESET.plate), endX, deckY + railH / 2, innerEdgeZ)));
     }
 
     for (const ry of [deckY + railH - 0.02, deckY + railH * 0.52]) {
-      for (const [seg0, seg1] of [[0, gateS0], [gateS1, runLen]]) {
+      for (const [seg0, seg1] of railSpans) {
         if (seg1 - seg0 < 0.08) continue;
         staticRun.add(nm('catwalkHandrail', pipeBetween(
           new THREE.Vector3(seg0, ry, outerEdgeZ),
@@ -311,7 +324,9 @@ export function buildTrestleAndTruss(spec, worldRoot, runRoot) {
     const headCatPt = runToWorld(headCatS, deckY, 0);
     const headCatX = headCatPt.x;
     const headCatY = headCatPt.y;
-    if (configuration === 'inclined' || configuration === 'gallery') {
+    if (!hasGroundLadder) {
+      // Mode atap silo: akses lewat tangga atap silo & menara Bucket Elevator, tanpa tangga turun ke tanah
+    } else if (configuration === 'inclined' || configuration === 'gallery') {
       const ladZ = outerEdgeZ - 0.22;
       const footPadY = addFooting(staticWorld, headCatX, ladZ, false);
       const ladTopY = headCatY + 1.05;

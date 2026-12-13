@@ -54,15 +54,15 @@ function addHopperWalls(parent, spec, mats) {
     const q2 = p2.clone().add(off);
     const q3 = p3.clone().add(off);
     const verts = [
-      // Muka dalam
-      p0, p1, p2, p0, p2, p3,
-      // Muka luar
-      q0, q2, q1, q0, q3, q2,
-      // Sisi-sisi tepi
-      p0, q0, q1, p0, q1, p1,
-      p1, q1, q2, p1, q2, p2,
-      p2, q2, q3, p2, q3, p3,
-      p3, q3, q0, p3, q0, p0,
+      // Muka dalam (menghadap -n, ke dalam ruang bunker -> outward winding!)
+      p0, p2, p1, p0, p3, p2,
+      // Muka luar (menghadap +n, ke luar dinding beton -> outward winding!)
+      q0, q1, q2, q0, q2, q3,
+      // Sisi-sisi tepi (outward winding, signedVolume > 0 sesuai R-MESH-02)
+      p0, q1, q0, p0, p1, q1,
+      p1, q2, q1, p1, p2, q2,
+      p2, q3, q2, p2, p3, q3,
+      p3, q0, q3, p3, p0, q0,
     ];
     const pos = new Float32Array(verts.length * 3);
     for (let i = 0; i < verts.length; i++) {
@@ -134,19 +134,22 @@ export function buildPit(root, spec, mats) {
   const halfGL = grateLength / 2;
   const halfGW = grateWidth / 2;
 
-  // 1. Pelat apron beton berlubang fisik (4 segmen mengelilingi lubang kisi, puncak rata y = 0)
+  // 1. Pelat apron beton berlubang fisik menyisakan ruang tepat untuk grateFrame (0 koplanar R-SURF-02)
+  const frameT = 0.075;
   const apron = nm('apronSlab', new THREE.Group());
   staticGroup.add(apron);
   const slabY = -apronT / 2;
-  const endL = halfAL - halfGL;
-  const sideW = halfAW - halfGW;
+  const outerGL = halfGL + frameT;
+  const outerGW = halfGW + frameT;
+  const endL = halfAL - outerGL;
+  const sideW = halfAW - outerGW;
 
   // Segmen -X dan +X (penuh lebar apron)
-  apron.add(nm('apronSlab', at(rbox(endL, apronT, apronWidth, mats.concrete, BEVEL_PRESET.concrete), -(halfGL + endL / 2), slabY, 0)));
-  apron.add(nm('apronSlab', at(rbox(endL, apronT, apronWidth, mats.concrete, BEVEL_PRESET.concrete), halfGL + endL / 2, slabY, 0)));
-  // Segmen samping +Z dan -Z di kiri-kanan bukaan kisi
-  apron.add(nm('apronSlab', at(rbox(grateLength, apronT, sideW, mats.concrete, BEVEL_PRESET.concrete), 0, slabY, halfGW + sideW / 2)));
-  apron.add(nm('apronSlab', at(rbox(grateLength, apronT, sideW, mats.concrete, BEVEL_PRESET.concrete), 0, slabY, -(halfGW + sideW / 2))));
+  apron.add(nm('apronSlab', at(rbox(endL, apronT, apronWidth, mats.concrete, BEVEL_PRESET.concrete), -(outerGL + endL / 2), slabY, 0)));
+  apron.add(nm('apronSlab', at(rbox(endL, apronT, apronWidth, mats.concrete, BEVEL_PRESET.concrete), outerGL + endL / 2, slabY, 0)));
+  // Segmen samping +Z dan -Z di kiri-kanan bukaan kisi + bingkai
+  apron.add(nm('apronSlab', at(rbox(outerGL * 2, apronT, sideW, mats.concrete, BEVEL_PRESET.concrete), 0, slabY, outerGW + sideW / 2)));
+  apron.add(nm('apronSlab', at(rbox(outerGL * 2, apronT, sideW, mats.concrete, BEVEL_PRESET.concrete), 0, slabY, -(outerGW + sideW / 2))));
 
   // Parit keliling anti-limpasan hujan di ujung masuk & keluar apron (strip kisi drainase rata y = 0)
   const drainW = 0.22;
@@ -169,10 +172,9 @@ export function buildPit(root, spec, mats) {
   // 3. Corong bunker bawah tanah 48° & lantai dasar di -pitDepth
   addHopperWalls(staticGroup, spec, mats);
 
-  // 4. Bingkai siku baja kisi (grateFrame) rata di y = 0
-  const frameT = 0.075;
-  const frameH = 0.10;
-  const frameY = -frameH / 2;
+  // 4. Bingkai siku baja kisi (grateFrame) duduk tepat di celah bukaan apronSlab (0 koplanar, bibir atas +4 mm)
+  const frameH = 0.104;
+  const frameY = -frameH / 2 + 0.004;
   const frameGrp = nm('grateFrame', new THREE.Group());
   staticGroup.add(frameGrp);
   frameGrp.add(nm('grateFrame', at(rbox(grateLength + frameT * 2, frameH, frameT, mats.grateSteel, BEVEL_PRESET.steel), 0, frameY, halfGW + frameT / 2)));

@@ -81,14 +81,15 @@ export function buildGrainWarehouse(spec, mats, root) {
     staticG.add(nm('warehouseStemWall', at(rbox(wallT, stemH, widZ, M.concrete, BEVEL_PRESET.concrete), sx * (halfX - wallT / 2), floorH + stemH / 2, 0)));
   }
 
-  // Dinding depan (+Z) dibagi untuk 2 bukaan fisik gerbang truk besar (4,4 m × 4,6 m) tanpa dinding menghalangi!
+  // Dinding depan (+Z) dibagi untuk 2 bukaan fisik gerbang truk (cutout dilebarkan +3 cm per sisi agar 0 koplanar dengan bayDoorFrame R-SURF-02!)
   const doorW = 4.40;
   const doorH = 4.60;
+  const doorHalfCut = doorW / 2 + 0.03;
   const doorCenters = [-lenX * 0.22, lenX * 0.22];
   const segments = [
-    [-halfX, doorCenters[0] - doorW / 2],
-    [doorCenters[0] + doorW / 2, doorCenters[1] - doorW / 2],
-    [doorCenters[1] + doorW / 2, halfX],
+    [-halfX, doorCenters[0] - doorHalfCut],
+    [doorCenters[0] + doorHalfCut, doorCenters[1] - doorHalfCut],
+    [doorCenters[1] + doorHalfCut, halfX],
   ];
   for (const [x0, x1] of segments) {
     const sw = x1 - x0;
@@ -99,25 +100,27 @@ export function buildGrainWarehouse(spec, mats, root) {
       (x0 + x1) / 2, floorH + stemH + (wallH - stemH) / 2, halfZ - 0.14
     )));
   }
-  // Pelat dinding atas di atas kusen kedua gerbang truk (y = floorH + doorH .. floorH + wallH)
-  const headerH = Math.max(0.4, wallH - doorH);
+  // Pelat dinding atas di atas kusen kedua gerbang truk (mulai +4 cm di atas kusen agar 0 koplanar)
+  const headerBot = floorH + doorH + 0.04;
+  const headerH = Math.max(0.36, floorH + wallH - headerBot);
   for (const dcx of doorCenters) {
     staticG.add(nm('warehouseUpperWall', at(
-      rbox(doorW + 0.1, headerH, 0.16, mats.warehouseWall, BEVEL_PRESET.plate),
-      dcx, floorH + doorH + headerH / 2, halfZ - 0.14
+      rbox(doorW + 0.06, headerH, 0.16, mats.warehouseWall, BEVEL_PRESET.plate),
+      dcx, headerBot + headerH / 2, halfZ - 0.14
     )));
   }
 
-  // Buttress beton miring trapesium rapi (masuk bersih di dalam sudut) & sejajar teluk kipas ventilasi!
+  // Buttress beton miring trapesium menapak utuh sampai tanah y = 0 (0 menggantung di luar pelat lantai R-MATE-02!)
   const nBaysZ = 4; // 4 teluk antar-buttress di dinding belakang -Z → 4 kipas duduk tepat di pusat tiap teluk!
   const butSpanX = lenX - 1.2;
+  const butH = floorH + stemH;
   const butXs = [];
   for (let i = 0; i <= nBaysZ; i++) {
     const bx = -butSpanX / 2 + (butSpanX * i) / nBaysZ;
     butXs.push(bx);
-    const bt = makeButtress(0.42, stemH, 0.58, 0.26, M.concrete);
+    const bt = makeButtress(0.42, butH, 0.58, 0.26, M.concrete);
     bt.rotation.y = Math.PI / 2; // +X extrude → -Z keluar dinding belakang
-    bt.position.set(bx, floorH, -halfZ + 0.02);
+    bt.position.set(bx, 0, -halfZ + 0.02);
     staticG.add(nm('concreteButtress', bt));
   }
   for (const sx of [-1, 1]) {
@@ -125,9 +128,9 @@ export function buildGrainWarehouse(spec, mats, root) {
     const nSide = 3;
     for (let i = 0; i <= nSide; i++) {
       const bz = -sideSpanZ / 2 + (sideSpanZ * i) / nSide;
-      const bt = makeButtress(0.42, stemH, 0.58, 0.26, M.concrete);
+      const bt = makeButtress(0.42, butH, 0.58, 0.26, M.concrete);
       bt.rotation.y = sx > 0 ? 0 : Math.PI;
-      bt.position.set(sx * (halfX - 0.02), floorH, bz);
+      bt.position.set(sx * (halfX - 0.02), 0, bz);
       staticG.add(nm('concreteButtress', bt));
     }
   }
@@ -171,15 +174,34 @@ export function buildGrainWarehouse(spec, mats, root) {
   for (const sz of [-1, 1]) {
     staticG.add(nm('warehouseInletCollar', at(rbox(colW - colT * 2, colH, colT, M.darkSteel, BEVEL_PRESET.plate), 0, colY + colH / 2, sz * (colW / 2 - colT / 2))));
   }
-  staticG.add(nm('warehouseInletFlange', at(rbox(colW + 0.22, 0.05, colW + 0.22, M.steel, BEVEL_PRESET.plate), 0, colY + colH + 0.01, 0)));
+  // Flens atas BERLUBANG TEMBUS NYATA (R-MESH-01: rongga warehouseInletWell terlihat jelas di bawah tudung hujan!)
+  const flOut = (colW + 0.24) / 2;
+  const flIn = (colW - colT * 2) / 2;
+  const flShape = new THREE.Shape();
+  flShape.moveTo(-flOut, -flOut);
+  flShape.lineTo(flOut, -flOut);
+  flShape.lineTo(flOut, flOut);
+  flShape.lineTo(-flOut, flOut);
+  flShape.closePath();
+  const flHole = new THREE.Path();
+  flHole.moveTo(-flIn, -flIn);
+  flHole.lineTo(-flIn, flIn);
+  flHole.lineTo(flIn, flIn);
+  flHole.lineTo(flIn, -flIn);
+  flHole.closePath();
+  flShape.holes.push(flHole);
+  const whFlange = extrude(flShape, 0.05, M.steel, { bevel: 0.005 });
+  whFlange.rotation.x = -Math.PI / 2;
+  whFlange.position.y = colY + colH;
+  staticG.add(nm('warehouseInletFlange', whFlange));
   staticG.add(nm('warehouseInletWell', at(rbox(colW - colT * 2, 0.04, colW - colT * 2, mats.interiorDark, { bevel: 0 }), 0, colY + 0.06, 0)));
   // 4 tiang pendek + tudung hujan miring di atas corong masuk
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      staticG.add(nm('warehouseInletHoodPost', at(rbox(0.05, 0.34, 0.05, M.steel, BEVEL_PRESET.plate), sx * 0.48, colY + colH + 0.19, sz * 0.48)));
+      staticG.add(nm('warehouseInletHoodPost', at(rbox(0.05, 0.34, 0.05, M.steel, BEVEL_PRESET.plate), sx * 0.56, colY + colH + 0.21, sz * 0.56)));
     }
   }
-  staticG.add(nm('warehouseInletHood', at(rbox(colW + 0.46, 0.06, colW + 0.46, mats.galvanized, BEVEL_PRESET.plate), 0, colY + colH + 0.38, 0)));
+  staticG.add(nm('warehouseInletHood', at(rbox(colW + 0.52, 0.06, colW + 0.52, mats.galvanized, BEVEL_PRESET.plate), 0, colY + colH + 0.40, 0)));
 
   // 4 kipas ventilasi dinding belakang berdetail (bingkai, kisi louver 5 bilah, hub kipas & tudung hujan) sejajar pusat teluk buttress!
   const fanY = floorH + wallH - 1.35;
@@ -217,25 +239,31 @@ export function buildGrainWarehouse(spec, mats, root) {
   }
 
   // --- 4. Kusen gerbang truk + kanopi hujan + bollard pelindung kuning + 2 daun gerbang roll-up (joint serviceDoor) ---
+  const apronTopY = floorH * 0.7;
   const doorLeaves = [];
   for (const dcx of doorCenters) {
-    // Kusen baja gelap berlapis & kotak gulungan drum roll-up di atas pintu
-    staticG.add(nm('bayDoorFrame', at(rbox(doorW + 0.28, 0.18, 0.42, M.darkSteel, BEVEL_PRESET.steel), dcx, floorH + doorH + 0.09, halfZ - 0.08)));
-    staticG.add(nm('bayDoorDrumBox', at(rbox(doorW + 0.24, 0.44, 0.42, M.darkSteel, BEVEL_PRESET.steel), dcx, floorH + doorH + 0.36, halfZ + 0.12)));
+    // Kusen baja gelap membungkus penuh tebal dinding (z = halfZ-0,38..halfZ+0,10, 0 koplanar R-SURF-02) & kotak gulungan drum
+    staticG.add(nm('bayDoorFrame', at(rbox(doorW + 0.36, 0.18, 0.48, M.darkSteel, BEVEL_PRESET.steel), dcx, floorH + doorH + 0.09, halfZ - 0.14)));
+    staticG.add(nm('bayDoorDrumBox', at(rbox(doorW + 0.28, 0.44, 0.42, M.darkSteel, BEVEL_PRESET.steel), dcx, floorH + doorH + 0.36, halfZ + 0.14)));
     for (const sx of [-1, 1]) {
-      staticG.add(nm('bayDoorFrame', at(rbox(0.16, doorH, 0.42, M.darkSteel, BEVEL_PRESET.steel), dcx + sx * (doorW / 2 + 0.08), floorH + doorH / 2, halfZ - 0.08)));
-      // Bollard keselamatan kuning pelindung kusen gerbang
-      staticG.add(nm('baySafetyBollard', at(cyl(0.085, 0.085, 1.15, M.safetyYel), dcx + sx * (doorW / 2 + 0.30), floorH + 0.575, halfZ + 0.36)));
+      staticG.add(nm('bayDoorFrame', at(rbox(0.16, doorH, 0.48, M.darkSteel, BEVEL_PRESET.steel), dcx + sx * (doorW / 2 + 0.08), floorH + doorH / 2, halfZ - 0.14)));
+      // Bollard keselamatan kuning berpelat dasar menapak tepat di atas apron truk (y = apronTopY = 0,14 m, 0 melayang R-MATE-02!)
+      const bx = dcx + sx * (doorW / 2 + 0.32);
+      const bz = halfZ + 0.44;
+      staticG.add(nm('bayBollardBasePlate', at(cyl(0.145, 0.145, 0.026, M.darkSteel), bx, apronTopY + 0.013, bz)));
+      staticG.add(nm('baySafetyBollard', at(cyl(0.085, 0.085, 1.15, M.safetyYel), bx, apronTopY + 0.026 + 0.575, bz)));
     }
-    // Kanopi hujan miring + 2 batang tarik di atas gerbang
+    // Kanopi hujan miring + 2 batang tarik berbraket dinding di atas gerbang
     const can = rbox(doorW + 0.9, 0.08, 1.45, M.darkSteel, BEVEL_PRESET.plate);
     can.position.set(dcx, floorH + doorH + 0.62, halfZ + 0.72);
     can.rotation.x = 12 * DEG;
     staticG.add(nm('bayRainCanopy', can));
     for (const sx of [-1, 1]) {
+      const tx = dcx + sx * (doorW / 2 + 0.25);
+      staticG.add(nm('bayCanopyBracket', at(rbox(0.14, 0.18, 0.08, M.darkSteel, BEVEL_PRESET.plate), tx, floorH + doorH + 1.35, halfZ - 0.04)));
       staticG.add(nm('bayCanopyTie', pipeBetween(
-        new THREE.Vector3(dcx + sx * (doorW / 2 + 0.25), floorH + doorH + 0.50, halfZ + 1.25),
-        new THREE.Vector3(dcx + sx * (doorW / 2 + 0.25), floorH + doorH + 1.35, halfZ),
+        new THREE.Vector3(tx, floorH + doorH + 0.50, halfZ + 1.25),
+        new THREE.Vector3(tx, floorH + doorH + 1.35, halfZ - 0.02),
         0.022, M.steel
       )));
     }
@@ -245,24 +273,25 @@ export function buildGrainWarehouse(spec, mats, root) {
     doorLeaves.push(leaf);
   }
 
-  // --- 5. Gundukan biji curah besar di dalam gudang (createBulkCargoVolume, R-BULK-01, 27°) ---
+  // --- 5. Gundukan biji curah besar di dalam gudang (createBulkCargoVolume, R-BULK-01, sisi depan melandai 27° ke pintu!) ---
   const cargoW = lenX - wallT * 2 - 0.5;
-  const cargoD = widZ - wallT * 2 - 2.6; // disisakan koridor aman 2,2 m di depan gerbang +Z!
+  const cargoD = widZ - wallT * 2 - 1.6;
   const cargoMaxH = stemH + 2.4;
+  const tan27 = Math.tan(27 * DEG);
   const cargoVol = createBulkCargoVolume({
     cavity: {
       height: cargoMaxH,
       xHalf: () => cargoW / 2,
       zHalf: () => cargoD / 2,
-      yCeiling: () => wallH - 0.4,
+      yCeiling: (_x, z) => Math.min(wallH - 0.4, Math.max(0.05, (cargoD / 2 - z) * tan27 + 0.05)),
     },
     material: mats.grain,
     name: 'grainCargoPile',
     angleOfReposeDeg: 27,
     nx: 14,
-    nz: 10,
+    nz: 12,
   });
-  cargoVol.mesh.position.set(0, floorH + 0.02, -0.95);
+  cargoVol.mesh.position.set(0, floorH + 0.02, -0.45);
   root.add(cargoVol.mesh);
 
   mergeStaticByMaterial(staticG, 'warehouseStructure', { recursive: true });

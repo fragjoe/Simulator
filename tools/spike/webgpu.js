@@ -186,12 +186,10 @@ function createTslBulkTest(count = 10000) {
   const mesh = new THREE.InstancedMesh(geo, mat, count);
   mesh.name = 'butirCurahTSL';
   mesh.frustumCulled = false;
-  // Set bounding box dummy untuk framing
-  const dummy = new THREE.Object3D();
+  // Set matriks identitas tanpa updateMatrix berulang (cepat untuk 100k-500k partikel)
+  const idMat = new THREE.Matrix4();
   for (let i = 0; i < count; i++) {
-    dummy.position.set(0, 0, 0);
-    dummy.updateMatrix();
-    mesh.setMatrixAt(i, dummy.matrix);
+    mesh.setMatrixAt(i, idMat);
   }
   mesh.instanceMatrix.needsUpdate = true;
   group.add(mesh);
@@ -288,11 +286,12 @@ function fitShadow() {
   ground.position.y = Math.min(0, box.min.y) - 0.002;
 }
 
-function build({ reframe = true } = {}) {
+function build({ reframe = true, particleCount = 10000 } = {}) {
   clearScene();
   if (state.mode === 'TSL') {
-    tslDemo = createTslBulkTest(10000);
+    tslDemo = createTslBulkTest(particleCount);
     scene.add(tslDemo.group);
+    ground.visible = true;
   } else if (state.mode === 'Galeri') {
     let x = 0;
     const defs = REGISTRY.filter((d) => !['quay', 'breakwater'].includes(d.id));
@@ -336,7 +335,10 @@ function buildList() {
     list.appendChild(b);
   }
   list.insertAdjacentHTML('beforeend', '<span class="ui-sep" style="height:1px;width:auto;margin:3px 4px"></span>');
-  for (const [mode, icon, label] of [['Galeri', 'layout-grid', 'Galeri'], ['TSL', 'sparkles', 'TSL 10k']]) {
+  for (const [mode, icon, label] of [
+    ['Galeri', 'layout-grid', 'Galeri'],
+    ['TSL', 'sparkles', 'TSL 10k'],
+  ]) {
     const g = document.createElement('button');
     g.innerHTML = `${ic(icon)}<span>${label}</span>`;
     g.className = `ui-btn${state.mode === mode ? ' on' : ''}`;
@@ -438,7 +440,7 @@ window.__spike = {
     initMs: Number(initMs.toFixed(1)),
     pmremMs: Number(pmremMs.toFixed(1)),
   },
-  async benchmarkAsset(id, frames = 20) {
+  async benchmarkAsset(id, frames = 120) {
     autoLoop = false;
     while (rafBusy) await new Promise((r) => setTimeout(r, 10));
     state.play = false;
@@ -454,36 +456,107 @@ window.__spike = {
     build({ reframe: true });
     const buildMs = performance.now() - tBuild;
 
-    // Warmup 3 frame (kompilasi pipeline/shader)
-    const tWarm = performance.now();
-    for (let i = 0; i < 3; i++) await renderOneFrame(1 / 60);
-    const warmupMs = performance.now() - tWarm;
-
-    // Ukur frame stabil (termasuk tunggu GPU selesai agar perbandingan adil dengan gl.finish())
-    const times = [];
     const gpuDevice = renderer.backend?.device;
     const glCtx = renderer.backend?.gl;
-    for (let i = 0; i < frames; i++) {
-      state.phase = (i / frames);
-      const t = performance.now();
-      await renderOneFrame(1 / 60);
+    const syncGpu = async () => {
       if (gpuDevice?.queue?.onSubmittedWorkDone) await gpuDevice.queue.onSubmittedWorkDone();
       else if (glCtx?.finish) glCtx.finish();
-      times.push(performance.now() - t);
+    };
+
+    // Warmup 10 frame (kompilasi pipeline/shader + stabilisasi boost GPU)
+    const tWarm = performance.now();
+    for (let i = 0; i < 10; i++) await renderOneFrame(1 / 60);
+    await syncGpu();
+    const warmupMs = performance.now() - tWarm;
+
+    // Hitung draw call untuk tepat 1 frame (tidak kumulatif)
+    const readCalls = () => renderer.info?.render?.drawCalls ?? renderer.info?.render?.calls ?? 0;
+    if (typeof renderer.info?.reset === 'function') renderer.info.reset();
+    const callsBefore = readCalls();
+    await renderOneFrame(1 / 60);
+    const callsAfter = readCalls();
+    const callsPerFrame = callsAfter >= callsBefore ? (callsAfter - callsBefore) : callsAfter;
+    await syncGpu();
+
+    // Ukur batch N frame tanpa jeda sync di tengah (menghindari stall pipeline yang tak sebanding)
+    const tStart = performance.now();
+    for (let i = 0; i < frames; i++) {
+      state.phase = (i / frames);
+      await renderOneFrame(1 / 60);
     }
-    const avgMs = times.reduce((a, b) => a + b, 0) / times.length;
-    const minMs = Math.min(...times);
-    const maxMs = Math.max(...times);
+    const submitTotalMs = performance.now() - tStart;
+    await syncGpu();
+    const batchTotalMs = performance.now() - tStart;
+
+    const submitAvgMs = submitTotalMs / frames;
+    const batchAvgMs = batchTotalMs / frames;
+    const fps = batchAvgMs > 0 ? 1000 / batchAvgMs : 0;
     const stats = countStats();
     return {
       id,
+      frames,
       ...stats,
       buildMs: Number(buildMs.toFixed(1)),
       warmupMs: Number(warmupMs.toFixed(1)),
-      avgMs: Number(avgMs.toFixed(2)),
-      minMs: Number(minMs.toFixed(2)),
-      maxMs: Number(maxMs.toFixed(2)),
-      calls: renderer.info?.render?.calls ?? null,
+      submitAvgMs: Number(submitAvgMs.toFixed(3)),
+      batchAvgMs: Number(batchAvgMs.toFixed(3)),
+      fps: Number(fps.toFixed(1)),
+      calls: callsPerFrame,
+    };
+  },
+  async benchmarkParticles(count = 100000, frames = 120) {
+    autoLoop = false;
+    while (rafBusy) await new Promise((r) => setTimeout(r, 10));
+    state.play = false;
+    state.mode = 'TSL';
+    buildList();
+    const tBuild = performance.now();
+    build({ reframe: true, particleCount: count });
+    const buildMs = performance.now() - tBuild;
+
+    const gpuDevice = renderer.backend?.device;
+    const glCtx = renderer.backend?.gl;
+    const syncGpu = async () => {
+      if (gpuDevice?.queue?.onSubmittedWorkDone) await gpuDevice.queue.onSubmittedWorkDone();
+      else if (glCtx?.finish) glCtx.finish();
+    };
+
+    const tWarm = performance.now();
+    for (let i = 0; i < 10; i++) await renderOneFrame(1 / 60);
+    await syncGpu();
+    const warmupMs = performance.now() - tWarm;
+
+    const readCalls = () => renderer.info?.render?.drawCalls ?? renderer.info?.render?.calls ?? 0;
+    if (typeof renderer.info?.reset === 'function') renderer.info.reset();
+    const callsBefore = readCalls();
+    await renderOneFrame(1 / 60);
+    const callsAfter = readCalls();
+    const callsPerFrame = callsAfter >= callsBefore ? (callsAfter - callsBefore) : callsAfter;
+    await syncGpu();
+
+    const tStart = performance.now();
+    for (let i = 0; i < frames; i++) {
+      await renderOneFrame(1 / 60);
+    }
+    const submitTotalMs = performance.now() - tStart;
+    await syncGpu();
+    const batchTotalMs = performance.now() - tStart;
+
+    const submitAvgMs = submitTotalMs / frames;
+    const batchAvgMs = batchTotalMs / frames;
+    const fps = batchAvgMs > 0 ? 1000 / batchAvgMs : 0;
+    const stats = countStats();
+    return {
+      id: `TSL:${count}`,
+      count,
+      frames,
+      ...stats,
+      buildMs: Number(buildMs.toFixed(1)),
+      warmupMs: Number(warmupMs.toFixed(1)),
+      submitAvgMs: Number(submitAvgMs.toFixed(3)),
+      batchAvgMs: Number(batchAvgMs.toFixed(3)),
+      fps: Number(fps.toFixed(1)),
+      calls: callsPerFrame,
     };
   },
   async testDataUrl() {

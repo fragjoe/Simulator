@@ -889,7 +889,7 @@ export function buildPrompt() {
   });
   out.push('');
   out.push('Catatan: "lokal" = sumbu bagian itu sendiri; "aset" = sumbu aset (+Y atas). Bila bagian lain harus ikut menyesuaikan agar tidak melayang/tembus, sesuaikan juga dan sebutkan.');
-  out.push('Setelah selesai, jalankan QC otomatis aset ini (Playwright + cek-faceting) dan laporkan hasilnya.');
+  out.push('Setelah selesai, jalankan QC otomatis aset ini lewat browser Orca (`node tools/qc/qc.mjs <kode>` dan `node tools/qc/qc.mjs aset <slug>`) dan laporkan hasilnya.');
   return out.join('\n');
 }
 
@@ -959,7 +959,12 @@ function buildModeSwitch() {
     b.dataset.mode = mode;
     b.innerHTML = `${ic(icon)}<span class="txt">${label}</span>`;
     tipOn(b, tip);
-    b.onclick = () => (mode === 'edit' ? enterEdit() : exitEdit());
+    b.onclick = () => {
+      const wantEdit = mode === 'edit';
+      if (ctx.onToggleEdit?.(wantEdit) === true) return;
+      if (wantEdit) enterEdit();
+      else exitEdit();
+    };
     modeSwitch.appendChild(b);
   };
   mk('view', 'eye', 'View', 'mode View');
@@ -967,8 +972,10 @@ function buildModeSwitch() {
   document.body.appendChild(modeSwitch);
   syncModeSwitch();
 }
-function syncModeSwitch() {
-  for (const b of modeSwitch.querySelectorAll('button')) b.classList.toggle('on', (b.dataset.mode === 'edit') === ed.on);
+export function syncModeSwitch(forceEdit) {
+  if (!modeSwitch) return;
+  const activeEdit = typeof forceEdit === 'boolean' ? forceEdit : ed.on;
+  for (const b of modeSwitch.querySelectorAll('button')) b.classList.toggle('on', (b.dataset.mode === 'edit') === activeEdit);
 }
 
 function sec(title, icon, cls = '', { open = true } = {}) {
@@ -1451,9 +1458,10 @@ export function setupEditor(c) {
   buildModeSwitch();
   buildPanel();
   ed.tc = new TransformControls(ctx.camera, ctx.renderer.domElement);
-  ed.tc.name = 'penanda:gizmo';
+  const tcHelper = typeof ed.tc.getHelper === 'function' ? ed.tc.getHelper() : ed.tc;
+  tcHelper.name = 'penanda:gizmo';
   ed.tc.setSpace(ed.space);
-  ctx.scene.add(ed.tc);
+  ctx.scene.add(tcHelper);
   ed.proxy = new THREE.Object3D();
   ed.proxy.name = 'penanda:gizmoProxy';
   ctx.scene.add(ed.proxy);

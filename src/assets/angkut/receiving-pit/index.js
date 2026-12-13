@@ -39,7 +39,7 @@ function makeSpec(p) {
     : Math.max(12.0, +(grateLength + 9.6).toFixed(2));
   const laneWidth = 4.40;  // 📐 truk 2,50 m + 0,95 m/sisi
   const grateWidth = 3.00; // 📐 lebar bukaan kisi standar
-  const apronWidth = 6.80; // 📐 memuat jalur 4,40 m + curb + pondasi tiang kanopi ±3,24 m
+  const apronWidth = 7.20; // 📐 memuat jalur 4,40 m + curb + pondasi tiang kanopi ±3,24 m (+margin 13 cm/sisi)
   const apronT = 0.30;     // 📐 tebal pelat beton apron
 
   // Jarak Z ujung keluar konveyor: 8,50 m (pitDepth 2,8 m) dan 7,60 m (pitDepth 2,2 m)

@@ -107,6 +107,7 @@ export default {
     machineClass: { label: 'Kelas mesin', value: 'Panamax 1.400 TPH', options: Object.keys(CLASSES) },
     livery: { label: 'Skema warna', value: 'Putih–Biru', options: Object.keys(LIVERIES) },
     showFeed: { label: 'Tampilkan tripper & conveyor penghubung', value: true },
+    showStub: { label: 'Tampilkan sabuk conveyor dermaga (konteks)', value: true },
     cargoType: { label: 'Jenis biji', value: 'Gandum', options: GRAIN_TYPES },
     startPose: { label: 'Posisi awal', value: 'Kerja', options: Object.keys(POSES) },
   },
@@ -170,6 +171,7 @@ export default {
     };
     const grainMat = grainMaterial(p.cargoType ?? 'Gandum');
     const showFeed = p.showFeed !== false;
+    const showStub = p.showStub !== false;
 
     // mesin berjalan (semua kecuali potongan conveyor dermaga)
     const machine = new THREE.Group();
@@ -199,7 +201,7 @@ export default {
       feed = buildFeed(S, mats, grainMat);
       machine.add(feed.feed);
       grainLayers.push(...feed.grain);
-      a.root.add(buildQuayStub(S, mats));
+      if (showStub) a.root.add(buildQuayStub(S, mats));
     }
 
     // gabung bagian statis per material (R-PERF-01), klik QC tetap per bagian (mergedParts)

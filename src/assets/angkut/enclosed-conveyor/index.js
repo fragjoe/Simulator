@@ -10,8 +10,8 @@
  *                darat, +Z motor & pintu inspeksi), keselarasan feedIn y = 1,20 m dengan
  *                H Eco-Hopper, dan kaca intip di beberapa titik selubung & tudung kepala
  *             ❓ Warna default Abu Baja Galvanis, jarak modul flens 2,0 m & vent 6,0 m
- * Parameter : conveyorType (belt / chain), configuration (inclined / apron / gallery),
- *             spanLength (12..30 m), walkway (boolean), cargoType (Gandum / Jagung),
+ * Parameter : conveyorType (belt / chain), configuration (inclined / apron / gallery / roof),
+ *             spanLength (8..260 m), walkway (boolean), cargoType (Gandum / Jagung),
  *             showCargo (boolean), color (Abu Baja / Biru / Kuning)
  * Joint     : beltRun (0..1), inspectionHatch (0..95°), dischargeGate (0..1),
  *             cargoFlow (0..1), takeUpTension (0..0,24 m), statusBeacon (0..1)
@@ -118,16 +118,20 @@ function computeSpec(p) {
   const tailX = -spanLength / 2 + 0.65;
   const headX = spanLength / 2 - 0.65;
   const runLen = (headX - tailX) / cos;
-  const inletS = 1.30;
+  const inletS = configuration === 'inclined' ? 0.66 : configuration === 'apron' ? 0.68 : 1.30;
 
   let tailY;
   let inletTopY;
   if (configuration === 'apron') {
     tailY = 0.66;
-    inletTopY = 1.20; // 👤 selaras tepat dengan dischargeChute H Eco-Hopper (y = 1,20 m)
+    inletTopY = 1.20; // 👤 selaras tepat dengan dischargeChute H Eco-Hopper & S Silo (y = 1,20 m)
   } else if (configuration === 'inclined') {
-    tailY = 0.58;
-    inletTopY = 1.20; // 👤 bibir masuk ekor tepat di y = 1,20 m
+    tailY = p.conveyorType === 'chain' ? 0.50 : 0.54;
+    inletTopY = 1.20; // 👤 bibir masuk ekor tepat di y = 1,20 m, bebas benturan tudung atap miring 15°
+  } else if (configuration === 'roof') {
+    // 'roof': jembatan conveyor di atas puncak atap silo (tanpa kaki ke tanah; ditopang dudukan atap silo)
+    tailY = 1.18;
+    inletTopY = tailY + ts.sideTopY + 0.38;
   } else {
     // 'gallery': ruang bebas di bawah balok rangka ≥ 5,0 m (lega untuk T Truk Curah 3,45 m)
     tailY = 6.45;
@@ -151,28 +155,9 @@ function computeSpec(p) {
   const trussStartS = configuration === 'inclined' ? 3.2 : 0;
 
   return {
-    ...ts,
-    conveyorType: p.conveyorType,
-    configuration,
-    walkway: Boolean(p.walkway),
-    showCargo: Boolean(p.showCargo),
-    spanLength,
-    slopeDeg,
-    slopeRad,
-    halfW,
-    innerW,
-    tailX,
-    headX,
-    tailY,
-    runLen,
-    inletS,
-    inletTopY,
-    dischargeOutY,
-    walkwayW,
-    trussHalfW,
-    catwalkZ,
-    trussStartS,
-    runToWorld,
+    ...ts, conveyorType: p.conveyorType, configuration, walkway: Boolean(p.walkway), showCargo: Boolean(p.showCargo),
+    spanLength, slopeDeg, slopeRad, halfW, innerW, tailX, headX, tailY, runLen, inletS, inletTopY,
+    dischargeOutY, walkwayW, trussHalfW, catwalkZ, trussStartS, runToWorld,
   };
 }
 
@@ -195,51 +180,12 @@ export default {
   label: 'Conveyor tertutup',
   icon: 'conveyor-belt',
   presets: {
-    'Sabuk Tertutup — Tanjakan 15° (Hi Roller / Bruks · Gandum)': {
-      conveyorType: 'belt',
-      configuration: 'inclined',
-      spanLength: 18,
-      walkway: true,
-      cargoType: 'Gandum',
-      showCargo: true,
-      color: 'Abu Baja',
-    },
-    'Sabuk Tertutup — Datar Dermaga 1,20 m (Cocok Eco-Hopper)': {
-      conveyorType: 'belt',
-      configuration: 'apron',
-      spanLength: 18,
-      walkway: true,
-      cargoType: 'Gandum',
-      showCargo: true,
-      color: 'Abu Baja',
-    },
-    'Sabuk Tertutup — Galeri Tinggi 6,4 m (Lintas Truk)': {
-      conveyorType: 'belt',
-      configuration: 'gallery',
-      spanLength: 24,
-      walkway: true,
-      cargoType: 'Jagung',
-      showCargo: true,
-      color: 'Biru',
-    },
-    'Rantai Tertutup — Datar Dermaga (Bühler RFKG / Tramco)': {
-      conveyorType: 'chain',
-      configuration: 'apron',
-      spanLength: 18,
-      walkway: true,
-      cargoType: 'Jagung',
-      showCargo: true,
-      color: 'Abu Baja',
-    },
-    'Rantai Tertutup — Tanjakan 15° (Tanpa Catwalk · Kuning)': {
-      conveyorType: 'chain',
-      configuration: 'inclined',
-      spanLength: 18,
-      walkway: false,
-      cargoType: 'Gandum',
-      showCargo: true,
-      color: 'Kuning',
-    },
+    'Ringkas 10 m — Inspeksi Detail (Tanjakan 15°)': { conveyorType: 'belt', configuration: 'inclined', spanLength: 10, walkway: true, cargoType: 'Gandum', showCargo: true, color: 'Abu Baja' },
+    'Sabuk Tertutup — Tanjakan 15° (Hi Roller / Bruks · Gandum)': { conveyorType: 'belt', configuration: 'inclined', spanLength: 18, walkway: true, cargoType: 'Gandum', showCargo: true, color: 'Abu Baja' },
+    'Sabuk Tertutup — Datar Dermaga 1,20 m (Cocok Eco-Hopper)': { conveyorType: 'belt', configuration: 'apron', spanLength: 18, walkway: true, cargoType: 'Gandum', showCargo: true, color: 'Abu Baja' },
+    'Sabuk Tertutup — Galeri Tinggi 6,4 m (Lintas Truk)': { conveyorType: 'belt', configuration: 'gallery', spanLength: 24, walkway: true, cargoType: 'Jagung', showCargo: true, color: 'Biru' },
+    'Rantai Tertutup — Datar Dermaga (Bühler RFKG / Tramco)': { conveyorType: 'chain', configuration: 'apron', spanLength: 18, walkway: true, cargoType: 'Jagung', showCargo: true, color: 'Abu Baja' },
+    'Rantai Tertutup — Tanjakan 15° (Tanpa Catwalk · Kuning)': { conveyorType: 'chain', configuration: 'inclined', spanLength: 18, walkway: false, cargoType: 'Gandum', showCargo: true, color: 'Kuning' },
   },
   params: {
     conveyorType: {
@@ -254,9 +200,10 @@ export default {
         'Tanjakan Galeri 15°': 'inclined',
         'Datar Dermaga (1,20 m)': 'apron',
         'Galeri Tinggi (6,4 m)': 'gallery',
+        'Atap Silo (Tanpa Kaki)': 'roof',
       },
     },
-    spanLength: { label: 'Panjang bentang (m)', value: 18, min: 12, max: 30, step: 6 },
+    spanLength: { label: 'Panjang bentang (m)', value: 18, min: 8, max: 260, step: 2 },
     walkway: { label: 'Jalur inspeksi (Catwalk)', value: true },
     cargoType: { label: 'Jenis biji curah', value: 'Gandum', options: Object.keys(GRAIN_COLORS) },
     showCargo: { label: 'Tampilkan aliran biji', value: true },
@@ -283,6 +230,7 @@ export default {
     catwalkBracket: 'Konsol penopang catwalk',
     catwalkBrace: 'Siku penopang catwalk',
     catwalkPost: 'Tiang pagar catwalk',
+    catwalkEndPost: 'Tiang ujung catwalk',
     catwalkHandrail: 'Pagar pegangan catwalk',
     catwalkEndRail: 'Pagar ujung catwalk',
     ladder: 'Tangga akses',
@@ -391,36 +339,12 @@ export default {
     shadowAll(R);
 
     // --- Joint (R-KIN-01 & R-KIN-02) ---
-    a.addJoint('beltRun', {
-      label: 'Gerak sabuk / rantai',
-      type: 'fn', min: 0, max: 1, value: 0, unit: '',
-      apply: mech.applyBeltRun,
-    });
-    a.addJoint('inspectionHatch', {
-      label: 'Buka pintu inspeksi',
-      type: 'fn', min: 0, max: 95, value: 0, unit: '°',
-      apply: mech.applyInspectionHatch,
-    });
-    a.addJoint('dischargeGate', {
-      label: 'Gerbang corong buang',
-      type: 'fn', min: 0, max: 1, value: 1, unit: '',
-      apply: mech.applyDischargeGate,
-    });
-    a.addJoint('cargoFlow', {
-      label: 'Aliran biji curah',
-      type: 'fn', min: 0, max: 1, value: 0.85, unit: '',
-      apply: mech.applyCargoFlow,
-    });
-    a.addJoint('takeUpTension', {
-      label: 'Pengencang ulir ekor',
-      type: 'fn', min: 0, max: housingInfo.takeUpTravel, value: 0.10, unit: 'm',
-      apply: mech.applyTakeUp,
-    });
-    a.addJoint('statusBeacon', {
-      label: 'Lampu status operasi',
-      type: 'fn', min: 0, max: 1, value: 1, unit: '',
-      apply: mech.applyBeacon,
-    });
+    a.addJoint('beltRun', { label: 'Gerak sabuk / rantai', type: 'fn', min: 0, max: 1, value: 0, unit: '', apply: mech.applyBeltRun });
+    a.addJoint('inspectionHatch', { label: 'Buka pintu inspeksi', type: 'fn', min: 0, max: 95, value: 0, unit: '°', apply: mech.applyInspectionHatch });
+    a.addJoint('dischargeGate', { label: 'Gerbang corong buang', type: 'fn', min: 0, max: 1, value: 1, unit: '', apply: mech.applyDischargeGate });
+    a.addJoint('cargoFlow', { label: 'Aliran biji curah', type: 'fn', min: 0, max: 1, value: 0.85, unit: '', apply: mech.applyCargoFlow });
+    a.addJoint('takeUpTension', { label: 'Pengencang ulir ekor', type: 'fn', min: 0, max: housingInfo.takeUpTravel, value: 0.10, unit: 'm', apply: mech.applyTakeUp });
+    a.addJoint('statusBeacon', { label: 'Lampu status operasi', type: 'fn', min: 0, max: 1, value: 1, unit: '', apply: mech.applyBeacon });
 
     // --- Socket bertipe (selaras pengetahuan/model-domain.md) ---
     const inPos = housingInfo.inletWorld;

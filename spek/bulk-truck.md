@@ -1,6 +1,6 @@
 # Spesifikasi Aset: Truk Curah Biji-Bijian (`bulkTruck`)
 
-> **Status:** Disetujui & selesai dibangun — lulus QC Playwright 100%, menunggu QC visual user  
+> **Status:** **LULUS** QC otomatis & QC visual user (revisi §118)  
 > **Instruksi:** Disusun dari `REF-014` (datasheet **Hino 500 FM 260 JD / Volvo FMX 6×4 Tipper** & **Timpte Super Hopper / Wilson Pacesetter 40 ft Grain Hopper Trailer** `📐` + adaptasi mekanik bak/silinder/tailgate `site-shared/machines.js` & inspirasi kabin `RedCabTractor` Portacaba `👤`). Semua angka dan keputusan berlabel (`📷`, `📐`, `👤`, `❓`). **Belum mulai menulis kode sampai user menyetujui.**
 
 ---

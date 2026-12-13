@@ -28,6 +28,11 @@ function drawSeg(c, x, y, w, h, on, t) {
 }
 
 function createDisplayTexture() {
+  if (typeof document === 'undefined') {
+    const tex = new THREE.Texture();
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return { tex, draw: () => {} };
+  }
   const W = 512;
   const H = 160;
   const canvas = document.createElement('canvas');

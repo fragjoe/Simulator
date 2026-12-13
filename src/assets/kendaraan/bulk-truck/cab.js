@@ -85,8 +85,8 @@ function insetConvexCCW(pts, dist) {
   return out;
 }
 
-// Bangun kaca samping pintu berbentuk trapesium miring sejajar pilar A (bingkai utuh + ceruk gelap + kaca reflektif).
-function buildSlopedSideWindow(outerPts, frameT, depth, outerR, { matFrame, matRecess, matGlass }) {
+// Bangun kaca samping pintu berbentuk trapesium miring sejajar pilar A (bingkai utuh + kaca transparan ke interior).
+function buildSlopedSideWindow(outerPts, frameT, depth, outerR, { matFrame, matGlass }) {
   const innerPts = insetConvexCCW(outerPts, frameT);
   const innerR = Math.max(0.015, outerR - frameT * 0.65);
 
@@ -95,15 +95,11 @@ function buildSlopedSideWindow(outerPts, frameT, depth, outerR, { matFrame, matR
   const frameMesh = extrude(frameShape, depth, matFrame, { bevel: 0.008, curveSegments: 8, bevelSegments: 1 });
   frameMesh.geometry.translate(0, 0, -depth * 0.5);
 
-  const recessPts = insetConvexCCW(outerPts, frameT * 0.65);
-  const recessMesh = extrude(roundedPolyPath(recessPts, innerR, false), 0.02, matRecess, { bevel: 0.002, curveSegments: 8, bevelSegments: 1 });
-  recessMesh.geometry.translate(0, 0, -0.01);
-
   const glassPts = insetConvexCCW(outerPts, frameT * 0.88);
   const glassMesh = extrude(roundedPolyPath(glassPts, innerR, false), 0.016, matGlass, { bevel: 0, curveSegments: 8, bevelSegments: 1 });
   glassMesh.geometry.translate(0, 0, -0.008);
 
-  return { frameMesh, recessMesh, glassMesh };
+  return { frameMesh, glassMesh };
 }
 // Helper 2D: buat persegi panjang bersudut membulat sebagai THREE.Shape atau THREE.Path (untuk lubang bingkai kaca utuh!).
 function roundedRectPath(w, h, r, asHole = false) {
@@ -443,44 +439,112 @@ export function buildCabAndChassis(parent, cfg, mats) {
   const cabBotY = 0.68;
   const archR = WHEEL_R + 0.14; // 0.68 m
 
-  // --- 1. Profil Bodi Kabin Cab-Over Aerodinamis Membulat (extrude kurva halus, tanpa sudut kaku!) ---
-  const s = new THREE.Shape();
+  // --- 1. Profil Bodi Kabin Cab-Over Berongga (bawah + atap + dinding belakang + pilar A/B/C -> interior terlihat, R-DETAIL-01) ---
   const ax = frontAxleX;
   const archBotX0 = ax - archR;
-  const archBotX1 = ax + archR;
   const archCy = WHEEL_R;
 
   const aStart = PI - Math.asin(THREE.MathUtils.clamp((cabBotY - archCy) / archR, -0.95, 0.95));
   const aEnd = Math.asin(THREE.MathUtils.clamp((cabBotY - archCy) / archR, -0.95, 0.95));
 
-  s.moveTo(cabX0 + 0.06, cabBotY);
-  if (archBotX0 > cabX0 + 0.08) s.lineTo(archBotX0, cabBotY);
-  s.absarc(ax, archCy, archR, aStart, aEnd, true);
-  s.lineTo(cabX1 - 0.10, cabBotY);
-  // Sudut bawah depan membulat halus -> hidung depan sedikit miring -> kaca depan miring -> dahi & atap membulat mulus!
-  s.quadraticCurveTo(cabX1, cabBotY, cabX1, cabBotY + 0.16);
-  s.lineTo(cabX1, cabBotY + 1.08);
-  s.quadraticCurveTo(cabX1, cabBotY + 1.24, cabX1 - 0.04, cabBotY + 1.32);
-  s.lineTo(cabX1 - 0.24, cabTopY - 0.22);
-  s.quadraticCurveTo(cabX1 - 0.28, cabTopY, cabX1 - 0.50, cabTopY);
-  s.lineTo(cabX0 + 0.16, cabTopY);
-  s.quadraticCurveTo(cabX0, cabTopY, cabX0, cabTopY - 0.16);
-  s.lineTo(cabX0, cabBotY + 0.06);
-  s.quadraticCurveTo(cabX0, cabBotY, cabX0 + 0.06, cabBotY);
-  s.closePath();
+  const slopeTopY = cabTopY - 0.22;
+  const slopeBotY = cabBotY + 1.32;
+  const wsSlopeAng = Math.atan2(0.20, slopeTopY - slopeBotY);
+  const wsY0 = 1.94;
+  const wsY1 = cabTopY - 0.28;
+  const wsH = wsY1 - wsY0;
+  const wsMidY = (wsY0 + wsY1) * 0.5;
+  const wsMidX = cabX1 - 0.04 - (wsMidY - slopeBotY) * Math.tan(wsSlopeAng);
+  const wsW = bodyW - 0.30;
+  const doorX0 = ax - 0.14; // Pilar B tepat di atas lengkung roda depan
 
-  const cabMesh = extrude(s, bodyW, mats.cab, { bevel: 0.075, curveSegments: 10, bevelSegments: 2 });
+  // 1a. Bagian bawah kabin (di bawah garis kaca depan & samping — ditarik mundur sesuai bevel 5,5 cm agar 0 bibir mencuat di bawah kaca!)
+  const lowTopY = wsY0 - 0.02;
+  const lowS = new THREE.Shape();
+  lowS.moveTo(cabX0 + 0.06, cabBotY);
+  if (archBotX0 > cabX0 + 0.08) lowS.lineTo(archBotX0, cabBotY);
+  lowS.absarc(ax, archCy, archR, aStart, aEnd, true);
+  lowS.lineTo(cabX1 - 0.10, cabBotY);
+  lowS.quadraticCurveTo(cabX1, cabBotY, cabX1, cabBotY + 0.16);
+  lowS.lineTo(cabX1, cabBotY + 1.00);
+  lowS.quadraticCurveTo(cabX1, cabBotY + 1.16, cabX1 - 0.085, lowTopY);
+  lowS.lineTo(cabX0, lowTopY);
+  lowS.lineTo(cabX0, cabBotY + 0.06);
+  lowS.quadraticCurveTo(cabX0, cabBotY, cabX0 + 0.06, cabBotY);
+  lowS.closePath();
+
+  const cabMesh = extrude(lowS, bodyW, mats.cab, { bevel: 0.055, curveSegments: 10, bevelSegments: 2 });
   cabMesh.geometry.translate(0, 0, -hw);
   staticG.add(nm('truckCab', cabMesh));
 
-  // Bibir lengkung spakbor karet memeluk lengkung roda depan
+  // 1b. Bagian atap kabin (di atas garis kaca depan & samping)
+  const roofBotY = wsY1 - 0.02;
+  const roofFrontX = cabX1 - 0.04 - (roofBotY - slopeBotY) * Math.tan(wsSlopeAng);
+  const roofS = new THREE.Shape();
+  roofS.moveTo(cabX0, roofBotY);
+  roofS.lineTo(roofFrontX, roofBotY);
+  roofS.lineTo(cabX1 - 0.24, slopeTopY);
+  roofS.quadraticCurveTo(cabX1 - 0.28, cabTopY, cabX1 - 0.50, cabTopY);
+  roofS.lineTo(cabX0 + 0.16, cabTopY);
+  roofS.quadraticCurveTo(cabX0, cabTopY, cabX0, cabTopY - 0.16);
+  roofS.closePath();
+  const cabRoof = extrude(roofS, bodyW, mats.cab, { bevel: 0.055, curveSegments: 10, bevelSegments: 2 });
+  cabRoof.geometry.translate(0, 0, -hw);
+  staticG.add(nm('truckCabRoof', cabRoof));
+
+  // 1c. Dinding belakang kabin + pilar A miring, pilar B, & pilar C (membingkai rapat kaca tanpa celah & bebas koplanar R-SURF-02)
+  staticG.add(nm('cabRearWall', at(rbox(0.14, wsH + 0.14, bodyW - 0.04, mats.cab, BEVEL_PRESET.plate), cabX0 + 0.07, wsMidY, 0)));
+  for (const sz of [-1, +1]) {
+    const pA = rbox(0.16, wsH + 0.14, 0.15, mats.cab, BEVEL_PRESET.plate);
+    pA.position.set(wsMidX - 0.07, wsMidY, sz * (hw - 0.082));
+    pA.rotation.z = wsSlopeAng;
+    staticG.add(nm('cabPillarA', pA));
+    staticG.add(nm('cabPillarB', at(rbox(0.24, wsH + 0.14, 0.12, mats.cab, BEVEL_PRESET.plate), doorX0 - 0.01, wsMidY, sz * (hw - 0.065))));
+    staticG.add(nm('cabPillarC', at(rbox(0.18, wsH + 0.14, 0.12, mats.cab, BEVEL_PRESET.plate), cabX0 + 0.09, wsMidY, sz * (hw - 0.065))));
+  }
+
+  // 1d. Interior kokpit nyata terlihat lewat kaca transparan: lantai, dasbor, panel instrumen, setir kanan (RHD), tuas gigi, & 2 kursi (R-DETAIL-01)
+  const intW = bodyW - 0.28;
+  const seatMat = mats.seat ?? M.rubber;
+  staticG.add(nm('cabInteriorFloor', at(rbox(cabX1 - cabX0 - 0.34, 0.06, intW, mats.cabInterior, { bevel: 0.004, seg: 1 }), (cabX0 + cabX1) * 0.5 - 0.06, wsY0 - 0.02, 0)));
+  staticG.add(nm('cabRoofLiner', at(rbox(cabX1 - cabX0 - 0.42, 0.04, intW, mats.cabInterior, { bevel: 0.004, seg: 1 }), (cabX0 + cabX1) * 0.5 - 0.10, wsY1 + 0.01, 0)));
+  staticG.add(nm('cabDashboard', at(rbox(0.38, 0.22, intW, mats.cabInterior, BEVEL_PRESET.plate), wsMidX - 0.24, wsY0 + 0.06, 0)));
+  const driverZ = hw * 0.45; // 📐 posisi setir kanan truk Hino Indonesia
+  staticG.add(nm('cabGaugeHood', at(rbox(0.24, 0.12, 0.48, M.darkSteel, BEVEL_PRESET.plate), wsMidX - 0.22, wsY0 + 0.20, driverZ)));
+  staticG.add(pipeBetween(new THREE.Vector3(wsMidX - 0.26, wsY0 + 0.04, driverZ), new THREE.Vector3(wsMidX - 0.46, wsY0 + 0.25, driverZ), 0.026, M.darkSteel, 'cabSteeringColumn'));
+  const stWheel = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.020, 10, arcSeg(0.17)), M.rubber);
+  stWheel.position.set(wsMidX - 0.47, wsY0 + 0.24, driverZ);
+  stWheel.rotation.y = PI * 0.5;
+  stWheel.rotation.z = -0.45;
+  staticG.add(nm('cabSteeringWheel', stWheel));
+  staticG.add(pipeBetween(new THREE.Vector3(wsMidX - 0.47, wsY0 + 0.24, driverZ - 0.16), new THREE.Vector3(wsMidX - 0.47, wsY0 + 0.24, driverZ + 0.16), 0.014, M.darkSteel, 'cabSteeringSpoke'));
+  // Tuas persneling di tengah kokpit
+  staticG.add(pipeBetween(new THREE.Vector3(wsMidX - 0.56, wsY0 + 0.01, driverZ - 0.36), new THREE.Vector3(wsMidX - 0.52, wsY0 + 0.26, driverZ - 0.34), 0.012, M.steel, 'cabGearShifter'));
+  staticG.add(nm('cabGearKnob', at(new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8), M.rubber), wsMidX - 0.52, wsY0 + 0.27, driverZ - 0.34)));
+  // 2 kursi pengemudi & penumpang ber-sandaran kepala
+  const seatBackH = Math.min(0.56, wsH * 0.68);
+  for (const sz of [-1, +1]) {
+    const seatZ = sz * (hw * 0.45);
+    const seatX = cabX0 + 0.62;
+    staticG.add(nm('cabSeatBase', at(rbox(0.46, 0.10, 0.48, seatMat, BEVEL_PRESET.plate), seatX + 0.12, wsY0 + 0.05, seatZ)));
+    const back = rbox(0.11, seatBackH, 0.46, seatMat, BEVEL_PRESET.plate);
+    back.position.set(seatX - 0.10, wsY0 + 0.06 + seatBackH * 0.5, seatZ);
+    back.rotation.z = 0.16;
+    staticG.add(nm('cabSeatBack', back));
+    staticG.add(nm('cabSeatHeadrest', at(rbox(0.085, 0.14, 0.26, M.darkSteel, BEVEL_PRESET.plate), seatX - 0.145, wsY0 + 0.06 + seatBackH + 0.075, seatZ)));
+  }
+
+  // Bibir lengkung spakbor karet memeluk lengkung roda depan (dipangkas rapi di kedua ujung agar 0 ujung menggantung di bawah bevel kabin!)
   for (const sz of [-1, +1]) {
     const flarePts = [];
+    const aFlare0 = aStart - 0.12;
+    const aFlare1 = aEnd + 0.12;
     for (let i = 0; i <= 10; i++) {
-      const a = THREE.MathUtils.lerp(aStart, aEnd, i / 10);
-      flarePts.push(new THREE.Vector3(ax + Math.cos(a) * (archR + 0.01), archCy + Math.sin(a) * (archR + 0.01), sz * (hw + 0.01)));
+      const a = THREE.MathUtils.lerp(aFlare0, aFlare1, i / 10);
+      const yPt = Math.max(cabBotY + 0.04, archCy + Math.sin(a) * (archR + 0.008));
+      flarePts.push(new THREE.Vector3(ax + Math.cos(a) * (archR + 0.008), yPt, sz * (hw + 0.004)));
     }
-    staticG.add(nm('cabWheelArchFlare', tube(new THREE.CatmullRomCurve3(flarePts), 0.032, M.rubber, 12, 6)));
+    staticG.add(nm('cabWheelArchFlare', tube(new THREE.CatmullRomCurve3(flarePts), 0.030, M.rubber, 12, 6)));
   }
 
   // Roof air deflector aerodinamis khusus traktor hopper
@@ -524,46 +588,31 @@ export function buildCabAndChassis(parent, cfg, mats) {
   }
   staticG.add(nm('cabEmblemPlate', at(rbox(0.04, 0.12, 0.28, M.steel, BEVEL_PRESET.plate), cabX1 + 0.035, grilY1 - 0.12, 0)));
 
-  // --- 2. Kaca Depan Bingkai Utuh 1-Bagian (0 sudut patah!), Ceruk Interior Gelap, & Wiper 3-Bagian! ---
-  const slopeTopY = cabTopY - 0.22;
-  const slopeBotY = cabBotY + 1.32;
-  const wsSlopeAng = Math.atan2(0.20, slopeTopY - slopeBotY);
-  const wsY0 = 1.94;
-  const wsY1 = cabTopY - 0.28;
-  const wsH = wsY1 - wsY0;
-  const wsMidY = (wsY0 + wsY1) * 0.5;
-  const wsMidX = cabX1 - 0.04 - (wsMidY - slopeBotY) * Math.tan(wsSlopeAng);
-  const wsW = bodyW - 0.30;
-
+  // --- 2. Kaca Depan Bingkai Utuh 1-Bagian (tembus ke interior!) & 2 Wiper Posisi Parkir Rapi ---
   const wsGroup = pivot('cabWindshield', wsMidX, wsMidY, 0);
   wsGroup.rotation.z = wsSlopeAng;
   // Bingkai karet 1-bagian berlubang (extrude continuous rounded perimeter -> 4 sudut 100% mulus & rata!)
   const wsFrame = buildContinuousWindowFrame(wsW + 0.06, wsH + 0.06, 0.065, 0.075, 0.08, M.rubber);
   wsFrame.rotation.y = PI / 2;
   wsGroup.add(nm('cabWindshieldFrame', at(wsFrame, 0.025, 0, 0)));
-  // Lapisan interior gelap + siluet dashboard di balik kaca depan (R-ART-01)
-  wsGroup.add(nm('cabWindshieldRecess', at(rbox(0.024, wsH - 0.04, wsW - 0.04, mats.cabInterior, { bevel: 0.002, seg: 1 }), 0.005, 0, 0)));
 
-  // 2 Wiper 3-bagian realistis: poros bawah (di panel cowl bawah kaca) + lengan miring + bilah karet sejajar kaca!
-  for (const wz of [-0.52, +0.18]) {
-    // 1) Poros & tutup baut wiper duduk di cowl panel di bawah bibir kaca
-    const pShaft = cyl(0.026, 0.030, 0.075, M.darkSteel, 8);
+  // 2 Wiper 3-bagian realistis posisi parkir rendah hampir mendatar di dasar kaca depan!
+  for (const wz of [-wsW * 0.31, +wsW * 0.06]) {
+    const pShaft = cyl(0.022, 0.026, 0.06, M.darkSteel, 8);
     pShaft.rotation.z = PI / 2;
-    wsGroup.add(nm('cabWiperPivot', at(pShaft, 0.042, -wsH * 0.5 - 0.05, wz)));
-    // 2) Lengan wiper menjulur keluar +3 cm di depan kaca lalu membelok ke atas
-    const pPivotTip = new THREE.Vector3(0.076, -wsH * 0.5 - 0.05, wz);
-    const pElbow = new THREE.Vector3(0.072, -wsH * 0.14, wz + 0.34);
-    wsGroup.add(pipeBetween(pPivotTip, pElbow, 0.011, M.darkSteel, 'cabWiperArm', 6));
-    // 3) Bilah wiper karet sejajar kaca (tidak menembus kaca!)
-    const pBladeA = new THREE.Vector3(0.060, -wsH * 0.32, wz + 0.16);
-    const pBladeB = new THREE.Vector3(0.060, +wsH * 0.06, wz + 0.54);
-    wsGroup.add(pipeBetween(pBladeA, pBladeB, 0.014, M.rubber, 'cabWiperBlade', 6));
+    wsGroup.add(nm('cabWiperPivot', at(pShaft, 0.038, -wsH * 0.5 - 0.038, wz)));
+    const pPivotTip = new THREE.Vector3(0.062, -wsH * 0.5 - 0.038, wz);
+    const pElbow = new THREE.Vector3(0.058, -wsH * 0.37, wz + 0.34);
+    wsGroup.add(pipeBetween(pPivotTip, pElbow, 0.010, M.darkSteel, 'cabWiperArm', 6));
+    const pBladeA = new THREE.Vector3(0.050, -wsH * 0.40, wz + 0.12);
+    const pBladeB = new THREE.Vector3(0.050, -wsH * 0.34, wz + 0.56);
+    wsGroup.add(pipeBetween(pBladeA, pBladeB, 0.013, M.rubber, 'cabWiperBlade', 6));
   }
   staticG.add(wsGroup);
 
-  // Kaca reflektif duduk di dalam bingkai karet (2,2 cm di depan ceruk gelap)
-  const wsGlass = nm('cabWindshieldGlass', new THREE.Mesh(new THREE.BoxGeometry(0.018, wsH - 0.06, wsW - 0.06), mats.glass));
-  wsGlass.position.set(wsMidX + 0.036 * Math.cos(wsSlopeAng), wsMidY + 0.036 * Math.sin(wsSlopeAng), 0);
+  // Kaca transparan duduk rapi di dalam bingkai karet
+  const wsGlass = nm('cabWindshieldGlass', new THREE.Mesh(new THREE.BoxGeometry(0.016, wsH - 0.06, wsW - 0.06), mats.glass));
+  wsGlass.position.set(wsMidX + 0.032 * Math.cos(wsSlopeAng), wsMidY + 0.032 * Math.sin(wsSlopeAng), 0);
   wsGlass.rotation.z = wsSlopeAng;
   glassG.add(wsGlass);
 
@@ -598,7 +647,6 @@ export function buildCabAndChassis(parent, cfg, mats) {
   //   - Kaca samping kedua (rear quarter window) di belakang pilar B (sehingga samping kabin tidak polos!)
   //   - 2 anak tangga naik pintu dipindah ke DEPAN lengkung roda (tepat di bawah pintu depan, bebas ban belok ±35°!) ---
   const archFrontAtBot = ax + Math.sqrt(Math.max(0.01, archR * archR - (cabBotY - archCy) * (cabBotY - archCy)));
-  const doorX0 = ax - 0.14;           // Pilar B tepat di atas bagian atas lengkung roda depan
   const doorX1 = cabX1 - 0.145;       // Tepi depan pintu bersih di bidang datar (di belakang bevel sudut depan!)
   const stepX = (archFrontAtBot + 0.07 + doorX1 - 0.02) * 0.5; // tangga naik tepat di dalam bawah pintu depan!
   const stepW = Math.min(0.40, Math.max(0.30, (doorX1 - archFrontAtBot) - 0.10));
@@ -662,21 +710,18 @@ export function buildCabAndChassis(parent, cfg, mats) {
     dOutline.rotation.y = sz > 0 ? 0 : PI;
     parent.add(nm('cabDoorOutline', dOutline));
 
-    // 1) Kaca utama pintu depan berbentuk TRAPEZIUM MIRING sejajar kepala truk (0 kotak kaku!)
+    // 1) Kaca utama pintu depan berbentuk TRAPEZIUM MIRING sejajar kepala truk (tembus ke interior!)
     const doorWin = buildSlopedSideWindow(doorWinOuterPts, 0.055, 0.065, 0.065, {
       matFrame: M.rubber,
-      matRecess: mats.cabInterior,
       matGlass: mats.glass,
     });
-    staticG.add(nm('cabSideWinFrame', at(doorWin.frameMesh, 0, 0, zFace + sz * 0.018)));
-    staticG.add(nm('cabSideWinRecess', at(doorWin.recessMesh, 0, 0, zFace + sz * 0.004)));
-    glassG.add(nm('cabSideWinGlass', at(doorWin.glassMesh, 0, 0, zFace + sz * 0.028)));
+    staticG.add(nm('cabSideWinFrame', at(doorWin.frameMesh, 0, 0, zFace + sz * 0.014)));
+    glassG.add(nm('cabSideWinGlass', at(doorWin.glassMesh, 0, 0, zFace + sz * 0.022)));
 
-    // 2) Kaca samping kedua (rear quarter window) di belakang pilar B!
+    // 2) Kaca samping kedua (rear quarter window) di belakang pilar B (tembus ke interior!)
     const qFrame = buildContinuousWindowFrame(qWinLen + 0.06, wsH + 0.04, 0.055, 0.065, 0.06, M.rubber);
-    staticG.add(nm('cabRearQuarterFrame', at(qFrame, qWinMidX, wsMidY, zFace + sz * 0.018)));
-    staticG.add(nm('cabRearQuarterRecess', at(rbox(qWinLen - 0.04, wsH - 0.06, 0.02, mats.cabInterior, { bevel: 0.002, seg: 1 }), qWinMidX, wsMidY, zFace + sz * 0.004)));
-    glassG.add(nm('cabRearQuarterGlass', at(new THREE.Mesh(new THREE.BoxGeometry(qWinLen - 0.06, wsH - 0.08, 0.016), mats.glass), qWinMidX, wsMidY, zFace + sz * 0.028)));
+    staticG.add(nm('cabRearQuarterFrame', at(qFrame, qWinMidX, wsMidY, zFace + sz * 0.014)));
+    glassG.add(nm('cabRearQuarterGlass', at(new THREE.Mesh(new THREE.BoxGeometry(qWinLen - 0.06, wsH - 0.08, 0.016), mats.glass), qWinMidX, wsMidY, zFace + sz * 0.022)));
 
     // Gagang pintu di bagian belakang-bawah pintu (dekat pilar B) + pegangan naik vertikal pilar B!
     staticG.add(nm('cabDoorHandle', at(rbox(0.18, 0.052, 0.045, M.darkSteel, BEVEL_PRESET.plate), doorX0 + 0.16, wsY0 - 0.26, zFace + sz * 0.022)));
@@ -698,29 +743,67 @@ export function buildCabAndChassis(parent, cfg, mats) {
     staticG.add(nm('cabMirrorHousing', at(rbox(0.08, 0.44, 0.16, M.darkSteel, BEVEL_PRESET.plate), mOuterX + 0.02, wsMidY + 0.08, mZ)));
     staticG.add(nm('cabMirrorWide', at(rbox(0.08, 0.16, 0.15, M.darkSteel, BEVEL_PRESET.plate), mOuterX + 0.02, wsMidY - 0.24, mZ)));
 
-    // 2 anak tangga naik pintu DI DEPAN lengkung roda (tepat di bawah pintu depan!)
-    const stepZ = zFace - sz * 0.05;
-    staticG.add(nm('cabStepRecess', at(rbox(stepW + 0.04, 0.42, 0.18, M.darkSteel, BEVEL_PRESET.plate), stepX, 0.62, stepZ)));
-    for (const sy of [0.46, 0.72]) {
-      staticG.add(nm('cabEntryStep', at(rbox(stepW, 0.038, 0.17, M.grating, { bevel: 0.004, seg: 1 }), stepX, sy, stepZ + sz * 0.045)));
+    // 2 anak tangga naik pintu DI DEPAN lengkung roda — rapi rata bidang samping kabin (tidak menonjol seperti kotak tempelan!)
+    const stepZ = zFace - sz * 0.08;
+    staticG.add(nm('cabStepRecess', at(rbox(stepW + 0.02, 0.36, 0.14, M.darkSteel, BEVEL_PRESET.plate), stepX, 0.56, stepZ)));
+    for (const sy of [0.43, 0.67]) {
+      staticG.add(nm('cabEntryStep', at(rbox(stepW - 0.02, 0.032, 0.11, M.grating, { bevel: 0.004, seg: 1 }), stepX, sy, stepZ + sz * 0.035)));
     }
-    for (const dx of [-stepW * 0.48, +stepW * 0.48]) {
-      staticG.add(nm('cabStepHanger', at(rbox(0.035, 0.34, 0.14, M.darkSteel, BEVEL_PRESET.plate), stepX + dx, 0.60, stepZ)));
+    for (const dx of [-stepW * 0.46, +stepW * 0.46]) {
+      staticG.add(nm('cabStepHanger', at(rbox(0.030, 0.34, 0.12, M.darkSteel, BEVEL_PRESET.plate), stepX + dx, 0.56, stepZ + sz * 0.01)));
     }
   }
 
-  // Knalpot tegak + pelindung panas + 2 klem braket ke dinding belakang kabin + pipa bawah & muffler ke sasis
+  // Knalpot tegak ber-ujung lengkung ke belakang + lubang gelap + siku bawah mulus ke muffler & sasis (0 potongan buntu!)
   const exX = cabX0 - 0.13;
   const exZ = hw - 0.24;
-  staticG.add(nm('exhaustStack', at(cyl(0.062, 0.068, cabTopY - 0.90, M.steel, 10), exX, (cabTopY + 0.95) * 0.5, exZ)));
-  staticG.add(nm('exhaustShield', at(cyl(0.092, 0.092, 1.15, M.darkSteel, 10), exX, 1.85, exZ)));
+  const exTopY = cabTopY + 0.04;
+  const exStackH = exTopY - 0.96;
+  staticG.add(nm('exhaustStack', at(cyl(0.060, 0.064, exStackH, M.steel, 12), exX, 0.96 + exStackH * 0.5, exZ)));
+  // Ujung knalpot melengkung ke belakang 45° + rongga lubang gelap di mulutnya
+  const exTipCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(exX, exTopY - 0.02, exZ),
+    new THREE.Vector3(exX - 0.04, exTopY + 0.11, exZ),
+    new THREE.Vector3(exX - 0.15, exTopY + 0.19, exZ),
+  ]);
+  staticG.add(nm('exhaustTip', tube(exTipCurve, 0.058, M.steel, 10, 10)));
+  const exBore = cyl(0.046, 0.046, 0.015, mats.cabInterior, 10);
+  exBore.position.set(exX - 0.152, exTopY + 0.192, exZ);
+  exBore.rotation.z = 0.85;
+  staticG.add(nm('exhaustBore', exBore));
+  staticG.add(nm('exhaustShield', at(cyl(0.090, 0.090, 1.12, M.darkSteel, 12), exX, 1.85, exZ)));
   for (const by of [1.55, 2.48]) {
     staticG.add(nm('exhaustCabBracket', at(rbox(0.22, 0.07, 0.18, M.darkSteel, BEVEL_PRESET.plate), exX + 0.08, by, exZ)));
   }
-  staticG.add(pipeBetween(new THREE.Vector3(exX, 0.96, exZ), new THREE.Vector3(exX, 0.88, railZ), 0.055, M.steel, 'exhaustLowerPipe', 8));
+  // Siku lengkung mulus dari dasar pipa tegak (y=0.96) masuk ke muffler & sasis (0 ujung menggantung di bawah siku!)
+  const exLowCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(exX, 1.00, exZ),
+    new THREE.Vector3(exX, 0.90, exZ - 0.08),
+    new THREE.Vector3(exX, 0.88, railZ),
+  ]);
+  staticG.add(nm('exhaustLowerPipe', tube(exLowCurve, 0.055, M.steel, 10, 10)));
   const muff = cyl(0.14, 0.14, 0.42, M.darkSteel, 12);
   muff.rotation.x = PI / 2;
-  staticG.add(nm('exhaustMuffler', at(muff, exX, 0.90, (exZ + railZ) * 0.5)));
+  staticG.add(nm('exhaustMuffler', at(muff, exX, 0.89, (exZ + railZ) * 0.5)));
+
+  // Selang udara rem & kabel listrik (suzie lines) khusus traktor Hopper di belakang kabin
+  if (isTractor) {
+    staticG.add(nm('tractorAirRack', at(rbox(0.10, 0.12, 0.54, M.darkSteel, BEVEL_PRESET.plate), cabX0 - 0.05, 2.15, -0.18)));
+    const hoseSpecs = [
+      { z0: -0.32, z1: -0.26, mat: mats.airLineRed ?? M.darkSteel },
+      { z0: -0.18, z1: -0.12, mat: mats.airLineBlue ?? M.darkSteel },
+      { z0: -0.04, z1: +0.02, mat: M.rubber },
+    ];
+    for (const hs of hoseSpecs) {
+      const hCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(cabX0 - 0.08, 2.12, hs.z0),
+        new THREE.Vector3(cabX0 - 0.34, 1.62, (hs.z0 + hs.z1) * 0.5),
+        new THREE.Vector3(cabX0 - 0.24, 1.18, hs.z1),
+        new THREE.Vector3(cabX0 - 0.08, 1.16, hs.z1),
+      ]);
+      staticG.add(nm('tractorAirLine', tube(hCurve, 0.014, hs.mat, 14, 6)));
+    }
+  }
 
   // --- 5. Rangka Sasis I-Beam, Palang, Gardan, Poros Penggerak (Driveshaft), Tangki & Spakbor Lengkung ---
   const chassisLen = chassisX1 - chassisX0;
@@ -763,16 +846,29 @@ export function buildCabAndChassis(parent, cfg, mats) {
   // Poros kopel / driveshaft dari transmisi bawah kabin ke gardan belakang 1 (ujung masuk rumah gardan, aman saat bogie mengayun)
   staticG.add(pipeBetween(new THREE.Vector3(cabX0 + 0.40, 0.66, 0), new THREE.Vector3(rearAxles[0], WHEEL_R, 0), 0.055, M.darkSteel, 'driveShaftMain', 8));
 
-  // Tangki BBM silinder + 2 braket J-bracket + tutup tangki & pijakan
+  // Tangki BBM silinder ber-kubah ujung mulus (lathe R-FORM-01) + 2 braket J-bracket + tutup tangki rapi di tengah!
   const midGapX = (cabX0 + rearAxles[0] + WHEEL_R + 0.28) * 0.5;
   const availGap = cabX0 - (rearAxles[0] + WHEEL_R + 0.32);
   const tankLen = Math.min(1.55, Math.max(0.75, availGap * 0.72));
-  const fuelCyl = cyl(0.29, 0.29, tankLen, M.steel, 14);
-  fuelCyl.rotation.z = PI / 2;
-  staticG.add(nm('fuelTank', at(fuelCyl, midGapX, 0.76, +0.86)));
-  staticG.add(nm('fuelTankCap', at(cyl(0.055, 0.055, 0.05, M.darkSteel, 10), midGapX + tankLen * 0.28, 1.06, +0.86)));
-  for (const dx of [-tankLen * 0.32, +tankLen * 0.32]) {
-    const strap = cyl(0.305, 0.305, 0.06, M.darkSteel, 14);
+  const tHalf = tankLen * 0.5;
+  const tR = 0.29;
+  const tankProf = [
+    [0.01, -tHalf],
+    [tR * 0.62, -tHalf + 0.012],
+    [tR * 0.92, -tHalf + 0.042],
+    [tR, -tHalf + 0.085],
+    [tR, +tHalf - 0.085],
+    [tR * 0.92, +tHalf - 0.042],
+    [tR * 0.62, +tHalf - 0.012],
+    [0.01, +tHalf],
+  ];
+  const fuelTankMesh = lathe(tankProf, M.steel, 18);
+  fuelTankMesh.rotation.z = PI / 2;
+  staticG.add(nm('fuelTank', at(fuelTankMesh, midGapX, 0.76, +0.86)));
+  staticG.add(nm('fuelTankNeck', at(cyl(0.042, 0.046, 0.04, M.steel, 12), midGapX, 1.055, +0.86)));
+  staticG.add(nm('fuelTankCap', at(cyl(0.058, 0.058, 0.032, M.darkSteel, 12), midGapX, 1.085, +0.86)));
+  for (const dx of [-tankLen * 0.30, +tankLen * 0.30]) {
+    const strap = cyl(0.304, 0.304, 0.055, M.darkSteel, 18);
     strap.rotation.z = PI / 2;
     staticG.add(nm('fuelTankStrap', at(strap, midGapX + dx, 0.76, +0.86)));
     staticG.add(nm('fuelTankBracket', at(rbox(0.08, 0.24, 0.48, M.darkSteel, BEVEL_PRESET.plate), midGapX + dx, 0.94, +0.68)));
@@ -801,8 +897,12 @@ export function buildCabAndChassis(parent, cfg, mats) {
     const fender = buildCurvedTandemFender(xRearAx, xFrontAx, WHEEL_R, 0.68, M.darkSteel);
     staticG.add(nm('rearMudguard', at(fender, 0, 0, sz * 0.88)));
     staticG.add(nm('rearMudflap', at(rbox(0.03, 0.56, 0.62, M.rubber, { bevel: 0.005, seg: 1 }), xRearAx - WHEEL_R - 0.11, 0.68, sz * 0.88)));
-    for (const bx of [xRearAx - 0.32, mudMidX, xFrontAx + 0.32]) {
-      staticG.add(pipeBetween(new THREE.Vector3(bx, 0.98, sz * railZ), new THREE.Vector3(bx, 1.18, sz * 1.10), 0.026, M.darkSteel, 'mudguardBracket', 6));
+    for (const [bx, byOut] of [
+      [xRearAx - 0.32, 1.07],
+      [mudMidX, 1.17],
+      [xFrontAx + 0.32, 1.07],
+    ]) {
+      staticG.add(pipeBetween(new THREE.Vector3(bx, 0.96, sz * railZ), new THREE.Vector3(bx, byOut, sz * 1.04), 0.024, M.darkSteel, 'mudguardBracket', 8));
     }
   }
 

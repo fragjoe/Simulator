@@ -200,6 +200,10 @@ export default {
   },
   labels: {
     truckCab: 'Kabin pengemudi cab-over',
+    truckCabRoof: 'Atap kabin pengemudi',
+    cabDashboard: 'Dasbor interior kabin',
+    cabSteeringWheel: 'Setir kemudi pengemudi',
+    cabSeatBack: 'Kursi pengemudi & penumpang',
     cabRoofDeflector: 'Deflektor angin atap kabin',
     cabBumper: 'Bumper depan baja',
     cabGrilleRecess: 'Gril radiator depan',
@@ -254,7 +258,10 @@ export default {
     hopperBowl_2: 'Corong bongkar bawah belakang',
     hopperTrapGate_1: 'Pintu geser corong depan',
     hopperTrapGate_2: 'Pintu geser corong belakang',
+    hopperGateRail: 'Rel pemandu pintu geser corong',
     hopperCrankWheel: 'Roda engkol pintu corong',
+    hopperCrankBracket: 'Braket penyangga poros engkol',
+    tractorAirLine: 'Selang udara rem & listrik trailer',
     hopperCargoPour_1: 'Aliran tuang biji corong depan',
     hopperCargoPour_2: 'Aliran tuang biji corong belakang',
     hopperCargoFront: 'Muatan biji kompartemen depan',
@@ -262,6 +269,7 @@ export default {
     trailerLandingGear: 'Kaki penyangga trailer (landing gear)',
     trailerLadderRail: 'Tangga naik belakang trailer',
     trailerTopPlatform: 'Platform intip atas belakang',
+    trailerPlatformRail: 'Pagar pengaman platform belakang',
     trailerWheelRearTyre: 'Ban ganda tandem trailer',
   },
 
@@ -274,17 +282,20 @@ export default {
 
     const mats = {
       cab: paintedPlate(cabHex, 0.44),
-      cabInterior: new THREE.MeshStandardMaterial({ color: 0x11151b, roughness: 0.94, metalness: 0.05 }),
+      cabInterior: new THREE.MeshStandardMaterial({ color: 0x181d25, roughness: 0.92, metalness: 0.05 }),
+      seat: new THREE.MeshStandardMaterial({ color: 0x333c48, roughness: 0.86, metalness: 0.04 }),
+      airLineRed: new THREE.MeshStandardMaterial({ color: 0xb92b27, roughness: 0.55, metalness: 0.08 }),
+      airLineBlue: new THREE.MeshStandardMaterial({ color: 0x1d4e89, roughness: 0.55, metalness: 0.08 }),
       bed: paintedPlate('#d49e15', 0.48),          // kuning industri bak tipper
       hopperBody: paintedPlate('#d5dbe2', 0.36),   // aluminium bersih hopper trailer
       chrome: new THREE.MeshStandardMaterial({ color: 0xd8dee6, roughness: 0.16, metalness: 0.92 }),
       tarp: new THREE.MeshStandardMaterial({ color: 0x2a3340, roughness: 0.86, metalness: 0.04, side: THREE.DoubleSide }),
       glass: new THREE.MeshStandardMaterial({
-        color: 0x263e52,
-        roughness: 0.10,
-        metalness: 0.38,
+        color: 0x2e4e66,
+        roughness: 0.08,
+        metalness: 0.28,
         transparent: true,
-        opacity: 0.74,
+        opacity: 0.44,
       }),
       headlamp: new THREE.MeshStandardMaterial({ color: 0xfff8e2, emissive: 0xffecc0, emissiveIntensity: 1.6, roughness: 0.25 }),
       taillamp: new THREE.MeshStandardMaterial({ color: 0xcc2820, emissive: 0xd9251b, emissiveIntensity: 1.3, roughness: 0.3 }),

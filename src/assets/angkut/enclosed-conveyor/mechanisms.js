@@ -5,7 +5,7 @@
 //   4. Gerbang geser corong buang kepala (dischargeGate) + aliran biji jatuh (dischargePour) + lampu status
 import * as THREE from 'three';
 import { M } from '../../../core/materials.js';
-import { rbox, cyl, lathe, BEVEL_PRESET, at, nm, pivot, arcSeg } from '../../../core/helpers.js';
+import { rbox, cyl, lathe, pipeBetween, BEVEL_PRESET, at, nm, pivot, arcSeg } from '../../../core/helpers.js';
 
 const DEG = Math.PI / 180;
 
@@ -86,7 +86,9 @@ export function buildConveyorMechanisms(spec, housingInfo, mats, worldRoot, runR
   // --- 2. Stasiun Ekor & Pengencang Ulir (takeUpTension, R-KIN-02) ---
   const tailTakeUpGroup = pivot('tailTakeUpGroup', 0, 0, 0);
   const tailPulleyPivot = pivot('tailPulleyGroup', 0, 0, 0);
-  tailPulleyPivot.add(buildPulleyDrum(pulleyR, innerW * 0.92, M.steel, isBelt));
+  // Radius & lebar puli ekor pas di dalam ruang bawah tudung miring agar tidak menembus atap ekor
+  const tailPulleyR = Math.min(pulleyR, isBelt ? 0.21 : 0.20);
+  tailPulleyPivot.add(buildPulleyDrum(tailPulleyR, innerW * 0.80, M.steel, isBelt));
   const tailShaft = cyl(0.045, 0.045, halfW * 2 + 0.34, M.steel);
   tailShaft.rotation.x = Math.PI / 2;
   tailPulleyPivot.add(nm('tailPulleyShaft', tailShaft));
@@ -96,7 +98,8 @@ export function buildConveyorMechanisms(spec, housingInfo, mats, worldRoot, runR
   const screwRods = [];
   for (const sz of [-1, 1]) {
     const tz = sz * (halfW + 0.08);
-    // Blok geser rumah bantalan ekor di atas rel pemandu
+    // Pelat segel debu menutup celah slot poros ekor + blok geser rumah bantalan ekor
+    tailTakeUpGroup.add(nm('tailSealPlate', at(rbox(0.28, 0.16, 0.016, M.darkSteel, BEVEL_PRESET.plate), 0, 0, sz * (halfW + 0.008))));
     tailTakeUpGroup.add(nm('tailPillowBlock', at(rbox(0.24, 0.16, 0.13, M.castIron, BEVEL_PRESET.castIron), 0, -0.03, tz)));
     // Batang ulir pengencang tetap terhubung eksak ke stop ujung ekor (R-KIN-02)
     const rod = cyl(0.018, 0.018, 1.0, M.steel);
@@ -198,21 +201,31 @@ export function buildConveyorMechanisms(spec, housingInfo, mats, worldRoot, runR
     hatchPivots.push(pv);
   }
 
-  // --- 6. Gerbang Geser Corong Buang Kepala (worldRoot) ---
-  const gateY = housingInfo.chuteOutY + 0.22;
+  // --- 6. Gerbang Geser Corong Buang Kepala dengan rel pemandu berlubang & penyangga (worldRoot, 0 melayang!) ---
+  const gateY = housingInfo.chuteOutY + 0.24;
   const gateBaseX = housingInfo.dischargeWorld.x;
-  const gateW = housingInfo.chuteW + 0.08;
-  const gateBlade = nm('dischargeGateBlade', at(rbox(gateW, 0.028, gateW, M.steel, BEVEL_PRESET.plate), gateBaseX, gateY, 0));
+  const gateW = housingInfo.chuteW + 0.04;
+  const gateBlade = nm('dischargeGateBlade', at(rbox(gateW * 0.92, 0.024, gateW * 0.92, M.steel, BEVEL_PRESET.plate), gateBaseX, gateY, 0));
   worldRoot.add(gateBlade);
-  // Rel pemandu gerbang & silinder aktuator di sisi +X corong buang (R-KIN-02)
-  const gateGuideLen = gateW * 1.9;
-  worldRoot.add(nm('dischargeGateFrame', at(
-    rbox(gateGuideLen, 0.06, gateW + 0.08, M.darkSteel, BEVEL_PRESET.plate),
-    gateBaseX + gateW * 0.45, gateY, 0
-  )));
-  const actCyl = cyl(0.036, 0.036, gateW * 0.72, M.darkSteel);
+  // Bingkai rel pemandu U-channel 2 sisi berlubang di tengah (bukan balok padat menutup corong!) + 2 penyangga miring ke corong
+  const railX0 = gateBaseX - gateW * 0.52;
+  const railX1 = gateBaseX + gateW * 1.24;
+  const railLen = railX1 - railX0;
+  const railMidX = (railX0 + railX1) / 2;
+  const railOffZ = gateW * 0.52;
+  for (const sz of [-1, 1]) {
+    worldRoot.add(nm('dischargeGateFrame', at(rbox(railLen, 0.055, 0.045, M.darkSteel, BEVEL_PRESET.plate), railMidX, gateY, sz * railOffZ)));
+    worldRoot.add(pipeBetween(
+      new THREE.Vector3(railX1 - 0.04, gateY + 0.02, sz * railOffZ),
+      new THREE.Vector3(gateBaseX + housingInfo.chuteW * 0.48, gateY + 0.28, sz * (housingInfo.chuteW * 0.44)),
+      0.016, M.darkSteel, 'dischargeGateSupport'
+    ));
+  }
+  worldRoot.add(nm('dischargeGateFrame', at(rbox(0.045, 0.055, railOffZ * 2 + 0.045, M.darkSteel, BEVEL_PRESET.plate), railX0, gateY, 0)));
+  worldRoot.add(nm('dischargeGateFrame', at(rbox(0.05, 0.06, railOffZ * 2 + 0.045, M.darkSteel, BEVEL_PRESET.plate), railX1, gateY, 0)));
+  const actCyl = cyl(0.030, 0.030, gateW * 0.42, M.darkSteel);
   actCyl.rotation.z = Math.PI / 2;
-  worldRoot.add(nm('dischargeGateActuator', at(actCyl, gateBaseX + gateW * 1.25, gateY, 0)));
+  worldRoot.add(nm('dischargeGateActuator', at(actCyl, railX1 + gateW * 0.20, gateY, 0)));
 
   // --- 7. Lampu Status Menara Kepala (statusBeacon) ---
   const beaconMat = new THREE.MeshStandardMaterial({
@@ -286,7 +299,7 @@ export function buildConveyorMechanisms(spec, housingInfo, mats, worldRoot, runR
 
   function applyDischargeGate(v) {
     state.dischargeGate = v;
-    gateBlade.position.x = gateBaseX + v * (gateW * 0.85);
+    gateBlade.position.x = gateBaseX + v * (gateW * 0.74);
     syncFlowVisuals();
   }
 

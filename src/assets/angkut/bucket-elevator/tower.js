@@ -202,21 +202,23 @@ export function buildElevatorTower(spec, opts = {}) {
           pipeBetween(new THREE.Vector3(-th + 0.10, y0, -th), new THREE.Vector3(th - 0.10, y1, -th), rBrace, M.darkSteel, 'towerBrace', 8),
           pipeBetween(new THREE.Vector3(th - 0.10, y0, -th), new THREE.Vector3(-th + 0.10, y1, -th), rBrace, M.darkSteel, 'towerBrace', 8)
         );
-        // Sisi +Z (depan pengamatan kaca intip): gusset sudut atas agar kaca intip tidak terhalang
+        // Sisi +Z (depan pengamatan kaca intip): gusset sudut bawah rapat ke tiang & balok (rotasi murni R-MESH-02)
+        const yBeam = colBaseY + (i + 1) * bayH;
         for (const sx of [-th, th]) {
           const g = gussetPlate(0.32, 0.32, 0.016, M.darkSteel);
-          g.position.set(sx - Math.sign(sx) * 0.24, y1 - 0.16, th);
-          if (sx > 0) g.rotation.y = Math.PI;
+          g.position.set(sx - Math.sign(sx) * 0.10, yBeam - 0.07, th);
+          if (sx < 0) g.rotation.x = Math.PI; // +X, -Y (det = +1)
+          else g.rotation.z = Math.PI;        // -X, -Y (det = +1)
           towerGroup.add(g);
         }
       }
     }
 
-    // Bordes istirahat tangga pada sisi -Z (belakang)
+    // Bordes istirahat tangga pada sisi -Z (di sebelah kiri tangga x <= +0,08 agar 0 tembus tangga/sangkar!)
     for (const restY of spec.restPlatformYs) {
-      const restW = 1.50;
+      const restW = 1.24;
       const restD = 0.86;
-      const restCx = -0.35;
+      const restCx = -0.54; // x = -1,16 .. +0,08 (bebas sangkar x >= +0,10 & tangga x >= +0,25!)
       const restCz = -(th + restD / 2);
 
       const grating = rbox(restW, 0.045, restD, M.grating, 0.006);
@@ -224,25 +226,20 @@ export function buildElevatorTower(spec, opts = {}) {
       towerGroup.add(grating);
 
       for (const bx of [restCx - restW / 2 + 0.08, restCx + restW / 2 - 0.08]) {
-        towerGroup.add(
-          pipeBetween(
-            new THREE.Vector3(bx, restY - 0.55, -th),
-            new THREE.Vector3(bx, restY - 0.04, -(th + restD - 0.06)),
-            0.032,
-            M.darkSteel,
-            'restBracket',
-            8
-          )
-        );
+        towerGroup.add(pipeBetween(
+          new THREE.Vector3(bx, restY - 0.55, -th),
+          new THREE.Vector3(bx, restY - 0.04, -(th + restD - 0.06)),
+          0.032, M.darkSteel, 'restBracket', 8
+        ));
       }
 
       const xL = restCx - restW / 2 + 0.04;
       const xR = restCx + restW / 2 - 0.04;
       const zOut = -(th + restD - 0.04);
       const zIn = -(th + 0.04);
+      // Pagar di sisi kiri (-X) & luar belakang (-Z); sisi kanan (+X) terbuka sebagai akses keluar dari tangga
       addGuardrailSegment(towerGroup, xL, zIn, xL, zOut, restY, M.safetyYel, M.safetyYel, 'restRail');
       addGuardrailSegment(towerGroup, xL, zOut, xR, zOut, restY, M.safetyYel, M.safetyYel, 'restRail');
-      addGuardrailSegment(towerGroup, xR, zOut, xR, zIn, restY, M.safetyYel, M.safetyYel, 'restRail');
     }
 
     root.add(mergeStaticByMaterial(towerGroup, 'supportTower', { recursive: true }));
@@ -290,9 +287,9 @@ export function buildElevatorTower(spec, opts = {}) {
     }
   }
 
-  // Lantai kisi baja dibagi 4 panel mengelilingi lubang fisik kaki saluran (`±legOuterX`, `±legD/2`)
+  // Lantai kisi baja berlubang fisik mengelilingi kaki saluran (`±holeX, ±holeZ`) & saluran buang Y-diverter (+X)
   const holeX = spec.legOuterX + 0.06;
-  const holeZ = spec.legD / 2 + 0.06;
+  const holeZ = spec.legD / 2 + 0.08;
 
   const frontD = pHalfZ - holeZ;
   if (frontD > 0.05) {
@@ -306,13 +303,15 @@ export function buildElevatorTower(spec, opts = {}) {
   }
   const sideW = pHalfX - holeX;
   if (sideW > 0.05) {
-    const pRight = rbox(sideW, platT, holeZ * 2, M.grating, 0.006);
-    pRight.position.set(holeX + sideW / 2, headPlatY - platT / 2, 0);
-    platGroup.add(pRight);
-
+    // Sisi -X utuh walkable; sisi +X terbuka berbingkai baja untuk jalur turun Y-diverter (0 tembus lantai kisi!)
     const pLeft = rbox(sideW, platT, holeZ * 2, M.grating, 0.006);
     pLeft.position.set(-(holeX + sideW / 2), headPlatY - platT / 2, 0);
     platGroup.add(pLeft);
+    for (const sz of [-holeZ, holeZ]) {
+      const curb = rbox(sideW, 0.08, 0.05, M.darkSteel, 0.006);
+      curb.position.set(holeX + sideW / 2, headPlatY - 0.04, sz);
+      platGroup.add(curb);
+    }
   }
 
   // Pagar pengaman keliling platform kepala (bukaan gerbang resmi di titik tangga sisi -Z)

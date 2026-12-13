@@ -367,6 +367,9 @@ export default {
     a.qcMetrics = {
       spec,
       getHingePinY: () => armRig.getHingePinY(),
+      arm: armRig.kinematicsMetrics,
+      steer: chassisRig.steerMetrics,
+      hoodInfo: chassisRig.hoodInfo,
     };
 
     a.info = {

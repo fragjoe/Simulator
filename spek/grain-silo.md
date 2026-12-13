@@ -1,6 +1,6 @@
 # Spesifikasi Aset: Silo & Gudang Biji-Bijian (`grainSilo`)
 
-> **Status:** Disetujui & selesai dibangun — lulus QC Playwright + forensik 100%, menunggu QC visual user  
+> **Status:** Disetujui, selesai dibangun & revisi QC visual (§118) — **LULUS QC visual user**  
 > **Instruksi:** Disusun dari `REF-016` (**GSI Commercial 40-Series / Z-Tek Flat-Bottom Silo**, **GSI / CESCO Drive-Through Hopper Silo** `📐`, serta **Gudang Curah Datar Tertutup** `❓`), `pengetahuan/model-domain.md`, dan `pengetahuan/taksonomi.md` §2D. Semua angka dan keputusan berlabel (`📷`, `📐`, `👤`, `❓`). **Belum mulai menulis kode sampai user menyetujui.**
 
 ---

@@ -60,6 +60,23 @@ export function buildTakeaway(root, spec, mats) {
   // Flens sambungan persegi di y = 1,20 m (selaras E.bootIn & V.feedIn)
   staticGroup.add(nm('takeawayOutletFlange', at(rbox(0.62, 0.03, 0.62, mats.grateSteel, BEVEL_PRESET.steel), 0, 1.20 + 0.015, endZ)));
 
+  // 2b. Kerah beton keluar terowongan di level y = 0 sekeliling titik munculnya takeawayHousing dari tanah
+  const yCrossHalf = casingH / (2 * Math.cos(inclineRad));
+  const zExitTop = startZ + ((0 - yCrossHalf - startY) / dy) * dz;
+  const zExitBot = startZ + ((0 + yCrossHalf - startY) / dy) * dz;
+  const zColStart = Math.min(-(apronWidth / 2 + 0.05), Math.max(zExitTop + 0.25, zExitBot + 1.55));
+  const zColEnd = Math.max(endZ + 0.90, zExitBot - 0.18);
+  const colLen = Math.max(0.90, zColStart - zColEnd);
+  const colMidZ = (zColStart + zColEnd) * 0.5;
+  const collarW = casingW + 0.52;
+  // Pelat dasar kerah beton rata di tanah (y = -0,08..+0,05 m) + 2 dinding sayap miring + bibir belakang
+  staticGroup.add(nm('takeawayGroundCollar', at(rbox(collarW, 0.13, colLen, mats.concrete, BEVEL_PRESET.concrete), 0, -0.015, colMidZ)));
+  for (const sx of [-1, 1]) {
+    const wallX = sx * (casingW / 2 + 0.14);
+    staticGroup.add(nm('takeawayGroundCollarWall', at(rbox(0.16, 0.24, colLen, mats.concrete, BEVEL_PRESET.concrete), wallX, 0.12, colMidZ)));
+  }
+  staticGroup.add(nm('takeawayGroundCollarLip', at(rbox(collarW, 0.22, 0.16, mats.concrete, BEVEL_PRESET.concrete), 0, 0.11, zColStart - 0.08)));
+
   // 3. Rangka penyangga baja (takeawaySupport) di luar pelat apron, menapak y = 0
   const supportZs = [
     -(apronWidth / 2 + 1.15),
@@ -84,10 +101,10 @@ export function buildTakeaway(root, spec, mats) {
       // Tiang H-beam tegak
       const colH = beamTopY - 0.03;
       staticGroup.add(nm('takeawaySupport', at(ibeam(0.14, 0.14, colH, mats.frame, { axis: 'y', bevel: 0.006 }), lx, 0.03 + colH / 2, sz)));
-      // Pelat siku penguat atas
-      const guss = gussetPlate(0.18, 0.18, 0.014, mats.frame);
-      guss.position.set(lx - sx * 0.07, beamTopY - 0.22, sz);
-      if (sx > 0) guss.rotation.y = Math.PI;
+      // Pelat siku penguat atas (sudut siku DI ATAS menempel bawah balok dudukan, meruncing ke bawah sepanjang tiang!)
+      const guss = gussetPlate(0.18, 0.18, 0.016, mats.frame);
+      guss.position.set(lx - sx * 0.07, beamTopY - 0.12, sz);
+      guss.rotation.z = sx > 0 ? Math.PI : -Math.PI / 2;
       staticGroup.add(nm('takeawaySupportGusset', guss));
     }
     // Balok melintang dudukan saluran
@@ -101,12 +118,27 @@ export function buildTakeaway(root, spec, mats) {
   // 4. Unit motor penggerak, gearbox, dan pelindung rantai kuning di sisi +X kepala konveyor
   const motorX = casingW / 2 + 0.42;
   const motorY = endY + 0.04;
-  // Braket dudukan motor
+  // Braket dudukan motor + 2 pelat siku pengaku ringkas (pas di dalam dinding takeawayHead, 0 mencuat ke bawah!)
   staticGroup.add(nm('takeawayMotorBracket', at(rbox(0.56, 0.05, 0.46, mats.frame, BEVEL_PRESET.steel), casingW / 2 + 0.28, motorY - 0.19, endZ)));
-  // Badan motor listrik (silinder mendatar sumbu X)
-  const motorBody = cyl(0.16, 0.16, 0.42, mats.motor, 24);
+  for (const dz of [-0.15, 0.15]) {
+    const mg = gussetPlate(0.16, 0.24, 0.016, mats.frame);
+    mg.position.set(casingW / 2 + 0.06, motorY - 0.215, endZ + dz);
+    mg.rotation.z = -Math.PI / 2;
+    staticGroup.add(nm('takeawayMotorGusset', mg));
+  }
+  // Badan motor listrik (silinder mendatar + sirip pendingin + tutup kipas belakang + kotak terminal atas)
+  const motorBody = cyl(0.155, 0.155, 0.36, mats.motor, 24);
   motorBody.rotation.z = Math.PI / 2;
-  staticGroup.add(nm('takeawayMotor', at(motorBody, motorX + 0.10, motorY, endZ)));
+  staticGroup.add(nm('takeawayMotor', at(motorBody, motorX + 0.08, motorY, endZ)));
+  for (let i = 0; i < 4; i++) {
+    const fin = cyl(0.172, 0.172, 0.016, mats.motor, 24);
+    fin.rotation.z = Math.PI / 2;
+    staticGroup.add(nm('takeawayMotorFin', at(fin, motorX - 0.04 + i * 0.075, motorY, endZ)));
+  }
+  const cowl = cyl(0.142, 0.158, 0.09, mats.frame, 24);
+  cowl.rotation.z = Math.PI / 2;
+  staticGroup.add(nm('takeawayMotorCowl', at(cowl, motorX + 0.295, motorY, endZ)));
+  staticGroup.add(nm('takeawayMotorTerminal', at(rbox(0.12, 0.08, 0.11, mats.frame, BEVEL_PRESET.plate), motorX + 0.06, motorY + 0.185, endZ)));
   // Gearbox reducer
   staticGroup.add(nm('takeawayGearbox', at(rbox(0.24, 0.26, 0.28, mats.frame, BEVEL_PRESET.castIron), casingW / 2 + 0.18, motorY, endZ)));
   // Pelindung rantai kuning keselamatan

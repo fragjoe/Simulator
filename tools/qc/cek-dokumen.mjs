@@ -91,10 +91,10 @@ const refFiles = [read('referensi/katalog.md'), ...listFiles('referensi/kartu', 
 
 for (const [, varName, cat, slug] of regImports) {
   const spekPath = `spek/${slug}.md`;
-  const qcPath = `tools/qc/qc-${slug}.mjs`;
+  const qcPath = `tools/qc/aset/${slug}.mjs`;
   const hasSpek = exists(spekPath);
   const hasRef = refFiles.includes(`spek/${slug}.md`) || refFiles.includes(`${cat}/${slug}`);
-  const hasQc = exists(qcPath) || (legacyAwal.has(slug) && exists('tools/qc/qc-batch-awal.mjs'));
+  const hasQc = exists(qcPath) || (legacyAwal.has(slug) && exists('tools/qc/aset/batch-awal.mjs'));
 
   if (!legacyAwal.has(slug)) {
     if (!hasSpek) warnings.push(`Aset ${cat}/${slug} (${varName}) belum punya ${spekPath}`);

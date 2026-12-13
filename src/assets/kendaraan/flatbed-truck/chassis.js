@@ -2,19 +2,7 @@
 // untuk aset FT Truk Flatbed & Palet Karung (📐 spek/flatbed-truck.md).
 import * as THREE from 'three';
 import { M } from '../../../core/materials.js';
-import {
-  rbox,
-  cyl,
-  lathe,
-  extrude,
-  ibeam,
-  pipeBetween,
-  BEVEL_PRESET,
-  at,
-  nm,
-  arcSeg,
-  mergeStaticByMaterial,
-} from '../../../core/helpers.js';
+import { rbox, cyl, lathe, extrude, ibeam, pipeBetween, BEVEL_PRESET, at, nm, arcSeg, mergeStaticByMaterial } from '../../../core/helpers.js';
 
 const PI = Math.PI;
 const DUAL_GAP = 0.06;
@@ -195,26 +183,12 @@ export function addRearBumperAndLights(staticG, lightParent, { xBar, bodyW, rail
     // Pelat reflektor keselamatan merah-kuning di palang bawah
     lightParent.add(nm(`${prefix}Reflector`, at(new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.07, 0.28), mats.amberLight), xBar - 0.068, 0.56, lz)));
   }
+  staticG.add(nm(`${prefix}LicensePlate`, at(rbox(0.02, 0.11, 0.42, M.steel, { bevel: 0.003, seg: 1 }), xBar - 0.035, lampY, 0)));
 }
 
 // Bangun sasis tangga utama (rigid atau traktor semi-trailer) + perlengkapan bawah + roda.
 export function buildTractorChassis(parent, spec, mats) {
-  const {
-    cabX0,
-    bodyW,
-    wheelR,
-    tireW,
-    frontAxleX,
-    rearAxles,
-    chassisX0,
-    chassisX1,
-    railYBot,
-    railYTop,
-    railZ,
-    isSemi,
-    fifthX,
-    fifthY,
-  } = spec;
+  const { cabX0, bodyW, wheelR, tireW, frontAxleX, rearAxles, chassisX0, chassisX1, railYBot, railYTop, railZ, isSemi, fifthX, fifthY } = spec;
 
   const staticG = new THREE.Group();
   staticG.name = 'ladderChassis';
@@ -265,8 +239,12 @@ export function buildTractorChassis(parent, spec, mats) {
   const tankLen = Math.min(1.45, Math.max(0.72, availGap * 0.68));
   const ancZ = Math.min(0.82, bodyW * 0.5 - 0.40);
 
-  // Tangki solar aluminium kanan (+Z)
-  const fuelCyl = cyl(0.26, 0.26, tankLen, M.steel);
+  // Tangki solar aluminium kanan (+Z) dengan tutup ujung sedikit cembung (lathe, R-FORM-01)
+  const tankR = 0.26, tankBodyH = tankLen * 0.5 - 0.035;
+  const fuelCyl = lathe([
+    [0.01, -tankLen * 0.5], [tankR * 0.72, -tankLen * 0.5 + 0.01], [tankR * 0.96, -tankBodyH - 0.012], [tankR, -tankBodyH],
+    [tankR, +tankBodyH], [tankR * 0.96, +tankBodyH + 0.012], [tankR * 0.72, +tankLen * 0.5 - 0.01], [0.01, +tankLen * 0.5],
+  ], M.steel);
   fuelCyl.rotation.z = PI / 2;
   staticG.add(nm('fuelTank', at(fuelCyl, midGapX, railYBot - 0.04, +ancZ)));
   staticG.add(nm('fuelTankCap', at(cyl(0.05, 0.05, 0.045, M.darkSteel), midGapX + tankLen * 0.26, railYBot + 0.23, +ancZ)));
@@ -289,16 +267,22 @@ export function buildTractorChassis(parent, spec, mats) {
   }
   staticG.add(nm('airTankBracket', at(rbox(0.06, 0.32, ancZ - railZ + 0.10, M.darkSteel, BEVEL_PRESET.plate), airX, railYBot - 0.02, -(ancZ + railZ) * 0.5)));
 
-  // Kotak perkakas + ban serep gantung + pelindung samping (side underrun) khusus rigid
+  // Kotak perkakas + ban serep gantung + pelindung samping (side underrun) berbraket penuh ke rel sasis (R-MATE-01)
   if (!isSemi) {
-    const sideBarZ = bodyW * 0.5 - 0.14; // <= 1.11 m, jauh di dalam engsel side rail (1.255 m)
-    const barLen = Math.max(0.70, availGap - 0.12);
+    const sideBarZ = bodyW * 0.5 - 0.15; // <= 1.10 m, jauh di dalam engsel side rail (1.255 m)
+    const barLen = Math.max(0.70, availGap - 0.44); // rapi di antara roda belakang & kabin, tidak mencuat saat pagar lipat
+    const postTopY = railYBot + 0.06;
+    const postH = postTopY - 0.43;
+    const armLen = sideBarZ - 0.04 - railZ + 0.08;
     for (const sz of [-1, +1]) {
       for (const by of [0.46, 0.64]) {
         staticG.add(nm('sideUnderrunBar', at(rbox(barLen, 0.065, 0.04, M.steel, BEVEL_PRESET.plate), midGapX, by, sz * sideBarZ)));
       }
-      for (const dx of [-barLen * 0.36, +barLen * 0.36]) {
-        staticG.add(nm('sideUnderrunPost', at(rbox(0.05, 0.38, 0.05, M.darkSteel, BEVEL_PRESET.plate), midGapX + dx, 0.64, sz * (sideBarZ - 0.04))));
+      for (const dx of [-barLen * 0.34, +barLen * 0.34]) {
+        const px = midGapX + dx;
+        staticG.add(nm('sideUnderrunPost', at(rbox(0.055, postH, 0.055, M.darkSteel, BEVEL_PRESET.plate), px, 0.43 + postH * 0.5, sz * (sideBarZ - 0.04))));
+        staticG.add(nm('sideUnderrunBracket', at(rbox(0.06, 0.07, armLen, M.darkSteel, BEVEL_PRESET.plate), px, postTopY - 0.035, sz * (railZ + (sideBarZ - 0.04 - railZ) * 0.5))));
+        staticG.add(pipeBetween(new THREE.Vector3(px, railYBot + 0.02, sz * (railZ + 0.04)), new THREE.Vector3(px, 0.54, sz * (sideBarZ - 0.06)), 0.02, M.darkSteel, 'sideUnderrunBrace'));
       }
     }
     // Kotak perkakas belakang kanan & ban serep gantung di overhang belakang (jika cukup ruang)
@@ -312,18 +296,20 @@ export function buildTractorChassis(parent, spec, mats) {
     }
   }
 
-  // 5. Spakbor lengkung roda belakang + mudflap karet menempel ujung spakbor (dalam |z| <= 1.19 m)
+  // 5. Spakbor lengkung roda belakang + mudflap karet + 3 penopang ke sasis (depan, tengah, belakang, R-MATE-01)
   const fenderW = tireW * 2 + DUAL_GAP + 0.04;
   const fenderMidR = wheelR + 0.055 + 0.016;
   const mudflapX = xRearMin - fenderMidR * Math.cos(THREE.MathUtils.degToRad(28));
   const mudflapTopY = wheelR + fenderMidR * Math.sin(THREE.MathUtils.degToRad(28));
+  const frontLipX = xRearMax + fenderMidR * Math.cos(THREE.MathUtils.degToRad(34));
+  const frontLipY = wheelR + fenderMidR * Math.sin(THREE.MathUtils.degToRad(34));
   for (const sz of [-1, +1]) {
     const fender = buildCurvedRearFender(xRearMin, xRearMax, wheelR, fenderW, M.darkSteel);
     staticG.add(nm('rearMudguard', at(fender, 0, 0, sz * dualCenterZ)));
     staticG.add(nm('rearMudflap', at(rbox(0.028, 0.46, fenderW - 0.04, M.rubber, { bevel: 0.005, seg: 1 }), mudflapX, mudflapTopY - 0.22, sz * dualCenterZ)));
-    for (const bx of [xRearMin - 0.24, xRearMax + 0.24]) {
-      staticG.add(pipeBetween(new THREE.Vector3(bx, railYTop - 0.08, sz * railZ), new THREE.Vector3(bx, wheelR * 2 + 0.05, sz * (dualCenterZ + fenderW * 0.3)), 0.024, M.darkSteel, 'mudguardBracket'));
-    }
+    staticG.add(pipeBetween(new THREE.Vector3(frontLipX - 0.04, railYBot + 0.04, sz * railZ), new THREE.Vector3(frontLipX - 0.03, frontLipY, sz * (dualCenterZ + fenderW * 0.36)), 0.022, M.darkSteel, 'mudguardBracket'));
+    staticG.add(pipeBetween(new THREE.Vector3(mudflapX + 0.04, railYBot + 0.04, sz * railZ), new THREE.Vector3(mudflapX + 0.03, mudflapTopY, sz * (dualCenterZ + fenderW * 0.36)), 0.022, M.darkSteel, 'mudguardBracket'));
+    staticG.add(pipeBetween(new THREE.Vector3(rearMidX, railYTop - 0.06, sz * railZ), new THREE.Vector3(rearMidX, wheelR * 2 + 0.05, sz * (dualCenterZ + fenderW * 0.32)), 0.024, M.darkSteel, 'mudguardBracket'));
   }
 
   // 6. Fifth wheel & catwalk khusus traktor Semi-Trailer, atau bumper belakang khusus rigid (recessed di bawah apron dek agar bebas tailgate lipat)
@@ -406,18 +392,22 @@ export function buildSemiTrailerChassis(trailerPivot, spec, mats) {
     const fender = buildCurvedRearFender(xMin, xMax, wheelR, fenderW, M.darkSteel);
     staticG.add(nm('trailerMudguard', at(fender, 0, 0, sz * dualCenterZ)));
     staticG.add(nm('trailerMudflap', at(rbox(0.028, 0.46, fenderW - 0.04, M.rubber, { bevel: 0.005, seg: 1 }), trMudflapX, trMudflapTopY - 0.22, sz * dualCenterZ)));
-    // Pelindung samping trailer (di antara landing gear dan tridem, dalam |z| <= 1.11 m)
+    // Pelindung samping trailer berbraket penuh ke balok I-beam utama (R-MATE-01)
     const barX0 = xMax + wheelR + 0.35;
     const barX1 = lgX - 0.35;
     const barLen = Math.max(1.0, barX1 - barX0);
     const barMid = (barX0 + barX1) * 0.5;
-    const sideBarZ = bodyW * 0.5 - 0.14;
+    const sideBarZ = bodyW * 0.5 - 0.15;
+    const trPostTop = mainBeamYTop - 0.08;
+    const trPostH = trPostTop - 0.44;
+    const trArmLen = sideBarZ - 0.05 - railZ + 0.08;
     for (const by of [0.48, 0.68]) {
       staticG.add(nm('trailerSideUnderrun', at(rbox(barLen, 0.07, 0.04, M.steel, BEVEL_PRESET.plate), barMid, by, sz * sideBarZ)));
     }
     for (let k = 0; k < 3; k++) {
       const px = THREE.MathUtils.lerp(barX0 + 0.4, barX1 - 0.4, k / 2);
-      staticG.add(nm('trailerSidePost', at(rbox(0.055, 0.52, 0.055, M.darkSteel, BEVEL_PRESET.plate), px, 0.72, sz * (sideBarZ - 0.05))));
+      staticG.add(nm('trailerSidePost', at(rbox(0.055, trPostH, 0.055, M.darkSteel, BEVEL_PRESET.plate), px, 0.44 + trPostH * 0.5, sz * (sideBarZ - 0.05))));
+      staticG.add(nm('trailerSideBracket', at(rbox(0.06, 0.075, trArmLen, M.darkSteel, BEVEL_PRESET.plate), px, trPostTop - 0.04, sz * (railZ + (sideBarZ - 0.05 - railZ) * 0.5))));
     }
   }
 

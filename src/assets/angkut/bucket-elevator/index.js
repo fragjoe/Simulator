@@ -146,31 +146,10 @@ function computeSpec(p) {
   const headOutAltPos = new THREE.Vector3(2.05, headOutY, -0.55);
 
   return {
-    heightClass: p.heightClass || '24 m',
-    headShaftY,
-    foundH,
-    bootBottomY,
-    bootTopY,
-    bootShaftY,
-    headBaseY,
-    headPlatY,
-    headHoodR,
-    headPulleyR,
-    bootPulleyR,
-    legCenterX,
-    legW,
-    legD,
-    wallT,
-    legOuterX,
-    towerHalf: hs.towerHalf,
-    nTowerBays: hs.nTowerBays,
-    ladderX: 0.48, // posisi tangga vertikal di sisi -Z
-    inspectionHatches,
-    sightWindows,
-    restPlatformYs,
-    bootInPos,
-    headOutPos,
-    headOutAltPos,
+    heightClass: p.heightClass || '24 m', headShaftY, foundH, bootBottomY, bootTopY, bootShaftY,
+    headBaseY, headPlatY, headHoodR, headPulleyR, bootPulleyR, legCenterX, legW, legD, wallT,
+    legOuterX, towerHalf: hs.towerHalf, nTowerBays: hs.nTowerBays, ladderX: 0.48,
+    inspectionHatches, sightWindows, restPlatformYs, bootInPos, headOutPos, headOutAltPos,
   };
 }
 

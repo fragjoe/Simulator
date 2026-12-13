@@ -8,13 +8,7 @@
  * ============================================================================ */
 import * as THREE from 'three';
 import { M } from '../../../core/materials.js';
-import {
-  rbox,
-  cyl,
-  extrude,
-  pipeBetween,
-  mergeStaticByMaterial,
-} from '../../../core/helpers.js';
+import { rbox, cyl, extrude, gussetPlate, facets, BEVEL_PRESET, at, nm, mergeStaticByMaterial } from '../../../core/helpers.js';
 
 /**
  * Bangun 1 dinding depan (+Z) berlubang fisik mengelilingi daftar bukaan
@@ -65,61 +59,27 @@ function addPerforatedFrontWall(group, legCx, yStart, yEnd, legW, zFace, wallT, 
  * Bangun bingkai kaca intip + gasket karet + kaca transparan di sisi +Z.
  */
 function addSightWindow(frameGroup, glassGroup, cx, cy, zFace, w, h, matGlass) {
-  const frameT = 0.036;
-  const frameD = 0.032;
-  // Bingkai 4 sisi + gasket karet
-  for (const sy of [-1, 1]) {
-    const bar = rbox(w + frameT * 2, frameT, frameD, M.darkSteel, 0.006);
-    bar.position.set(cx, cy + sy * (h / 2 + frameT / 2), zFace + frameD / 2 - 0.004);
-    frameGroup.add(bar);
-  }
-  for (const sx of [-1, 1]) {
-    const bar = rbox(frameT, h, frameD, M.darkSteel, 0.006);
-    bar.position.set(cx + sx * (w / 2 + frameT / 2), cy, zFace + frameD / 2 - 0.004);
-    frameGroup.add(bar);
-  }
-  // 4 baut sudut bingkai
+  const ft = 0.036, fd = 0.032, zf = zFace + fd / 2 - 0.004;
+  for (const sy of [-1, 1]) frameGroup.add(at(rbox(w + ft * 2, ft, fd, M.darkSteel, 0.006), cx, cy + sy * (h / 2 + ft / 2), zf));
+  for (const sx of [-1, 1]) frameGroup.add(at(rbox(ft, h, fd, M.darkSteel, 0.006), cx + sx * (w / 2 + ft / 2), cy, zf));
   for (const sx of [-1, 1]) {
     for (const sy of [-1, 1]) {
       const bolt = cyl(0.009, 0.009, 0.02, M.steel, 6);
       bolt.rotation.x = Math.PI / 2;
-      bolt.position.set(cx + sx * (w / 2 + frameT * 0.5), cy + sy * (h / 2 + frameT * 0.5), zFace + frameD);
-      frameGroup.add(bolt);
+      frameGroup.add(at(bolt, cx + sx * (w / 2 + ft * 0.5), cy + sy * (h / 2 + ft * 0.5), zFace + fd));
     }
   }
-  // Kaca intip tipis transparan tepat di bidang lubang
-  const pane = new THREE.Mesh(new THREE.BoxGeometry(w + 0.008, h + 0.008, 0.008), matGlass);
-  pane.position.set(cx, cy, zFace + 0.008);
-  pane.name = 'sightWindowGlass';
-  glassGroup.add(pane);
+  glassGroup.add(nm('sightWindowGlass', at(new THREE.Mesh(new THREE.BoxGeometry(w + 0.008, h + 0.008, 0.008), matGlass), cx, cy, zFace + 0.008)));
 }
 
-/**
- * Bangun panel pelepas ledakan NFPA 61 ber-tudung pengarah di sisi -Z.
- */
 function addExplosionVent(group, cx, cy, zFace) {
-  const w = 0.42;
-  const h = 0.52;
-  // Bingkai baut baja
-  const frame = rbox(w + 0.07, h + 0.07, 0.035, M.darkSteel, 0.006);
-  frame.position.set(cx, cy, zFace - 0.018);
-  group.add(frame);
-
-  // Membran kuning keselamatan
-  const membrane = rbox(w, h, 0.022, M.safetyYel, 0.005);
-  membrane.position.set(cx, cy, zFace - 0.034);
-  group.add(membrane);
-
-  // Tudung pengarah miring (vent deflector hood) mengarah ke luar -Z & sedikit ke atas
-  const hoodTop = rbox(w + 0.08, 0.025, 0.22, M.darkSteel, 0.005);
-  hoodTop.position.set(cx, cy + h / 2 + 0.01, zFace - 0.12);
+  const w = 0.42, h = 0.52;
+  group.add(at(rbox(w + 0.07, h + 0.07, 0.035, M.darkSteel, 0.006), cx, cy, zFace - 0.018));
+  group.add(at(rbox(w, h, 0.022, M.safetyYel, 0.005), cx, cy, zFace - 0.034));
+  const hoodTop = at(rbox(w + 0.08, 0.025, 0.22, M.darkSteel, 0.005), cx, cy + h / 2 + 0.01, zFace - 0.12);
   hoodTop.rotation.x = 0.22;
   group.add(hoodTop);
-  for (const sx of [-1, 1]) {
-    const side = rbox(0.022, h + 0.02, 0.18, M.darkSteel, 0.004);
-    side.position.set(cx + sx * (w / 2 + 0.03), cy, zFace - 0.10);
-    group.add(side);
-  }
+  for (const sx of [-1, 1]) group.add(at(rbox(0.022, h + 0.02, 0.18, M.darkSteel, 0.004), cx + sx * (w / 2 + 0.03), cy, zFace - 0.10));
 }
 
 /**
@@ -154,88 +114,51 @@ export function buildElevatorCasing(spec, mats) {
   const bootHalfW = bootW / 2;
   const bootHalfD = bootD / 2;
 
-  // Pelat dasar & penutup atas boot (dengan bukaan di atas untuk kedua kaki)
-  const bootFloor = rbox(bootW + 0.14, 0.05, bootD + 0.14, M.darkSteel, 0.01);
-  bootFloor.position.set(0, bootBottomY + 0.025, 0);
-  bootGroup.add(bootFloor);
+  // Pelat dasar & dinding samping boot (+X dan -X)
+  bootGroup.add(at(rbox(bootW + 0.14, 0.05, bootD + 0.14, M.darkSteel, 0.01), 0, bootBottomY + 0.025, 0));
+  bootGroup.add(at(rbox(0.036, bootH, bootD, M.darkSteel, 0.008), bootHalfW - 0.018, bootMidY, 0));
+  bootGroup.add(at(rbox(0.036, bootH, bootD, M.darkSteel, 0.008), -bootHalfW + 0.018, bootMidY, 0));
 
-  // Dinding samping +X dan -X (sisi -X punya lubang sambungan corong bootInlet)
-  const wallRight = rbox(0.036, bootH, bootD, M.darkSteel, 0.008);
-  wallRight.position.set(bootHalfW - 0.018, bootMidY, 0);
-  bootGroup.add(wallRight);
-
-  const wallLeft = rbox(0.036, bootH, bootD, M.darkSteel, 0.008);
-  wallLeft.position.set(-bootHalfW + 0.018, bootMidY, 0);
-  bootGroup.add(wallLeft);
-
-  // Dinding depan (+Z) & belakang (-Z) boot dengan slot vertikal untuk poros take-up
+  // Dinding depan (+Z) & belakang (-Z) boot dengan slot vertikal & rel take-up
+  const sideW = bootHalfW - 0.14;
   for (const sz of [-1, 1]) {
     const zPos = sz * (bootHalfD - 0.018);
-    // Panel atas & bawah slot take-up
-    const panelTop = rbox(bootW, bootTopY - 1.24, 0.036, M.darkSteel, 0.008);
-    panelTop.position.set(0, 1.24 + (bootTopY - 1.24) / 2, zPos);
-    bootGroup.add(panelTop);
-
-    const panelBot = rbox(bootW, 0.50 - bootBottomY, 0.036, M.darkSteel, 0.008);
-    panelBot.position.set(0, bootBottomY + (0.50 - bootBottomY) / 2, zPos);
-    bootGroup.add(panelBot);
-
-    // Panel kiri & kanan slot take-up (slot tengah x = -0.14..+0.14, y = 0.50..1.24)
-    const sideW = bootHalfW - 0.14;
-    for (const sx of [-1, 1]) {
-      const pSide = rbox(sideW, 0.74, 0.036, M.darkSteel, 0.008);
-      pSide.position.set(sx * (0.14 + sideW / 2), 0.87, zPos);
-      bootGroup.add(pSide);
-    }
-
-    // Rel pemandu vertikal take-up & batang ulir pengencang (statis pada casing boot)
-    for (const gx of [-0.17, 0.17]) {
-      const guide = rbox(0.04, 0.92, 0.055, M.steel, 0.006);
-      guide.position.set(gx, 0.88, sz * (bootHalfD + 0.025));
-      bootGroup.add(guide);
-    }
-    const bridge = rbox(0.42, 0.05, 0.08, M.steel, 0.006);
-    bridge.position.set(0, 1.36, sz * (bootHalfD + 0.035));
-    bootGroup.add(bridge);
-
-    const screw = cyl(0.018, 0.018, 0.72, M.steel, 10);
-    screw.position.set(0, 1.18, sz * (bootHalfD + 0.045));
-    bootGroup.add(screw);
-
-    const wheel = cyl(0.065, 0.065, 0.025, M.safetyYel, 12);
-    wheel.position.set(0, 1.54, sz * (bootHalfD + 0.045));
-    bootGroup.add(wheel);
+    bootGroup.add(at(rbox(bootW, bootTopY - 1.24, 0.036, M.darkSteel, 0.008), 0, 1.24 + (bootTopY - 1.24) / 2, zPos));
+    bootGroup.add(at(rbox(bootW, 0.50 - bootBottomY, 0.036, M.darkSteel, 0.008), 0, bootBottomY + (0.50 - bootBottomY) / 2, zPos));
+    for (const sx of [-1, 1]) bootGroup.add(at(rbox(sideW, 0.74, 0.036, M.darkSteel, 0.008), sx * (0.14 + sideW / 2), 0.87, zPos));
+    for (const gx of [-0.17, 0.17]) bootGroup.add(at(rbox(0.04, 0.92, 0.055, M.steel, 0.006), gx, 0.88, sz * (bootHalfD + 0.025)));
+    bootGroup.add(at(rbox(0.42, 0.05, 0.08, M.steel, 0.006), 0, 1.36, sz * (bootHalfD + 0.035)));
+    bootGroup.add(at(cyl(0.018, 0.018, 0.72, M.steel, 10), 0, 1.18, sz * (bootHalfD + 0.045)));
+    bootGroup.add(at(cyl(0.065, 0.065, 0.025, M.safetyYel, 12), 0, 1.54, sz * (bootHalfD + 0.045)));
   }
+  bootGroup.add(at(rbox(bootW + 0.10, 0.05, bootD + 0.10, M.darkSteel, 0.008), 0, bootTopY - 0.025, 0));
+  bootGroup.add(at(rbox(0.04, 0.42, 0.48, M.steel, 0.008), bootHalfW + 0.02, bootBottomY + 0.30, 0));
 
-  // Flens atas kotak boot tempat kaki saluran duduk
-  const bootTopFlange = rbox(bootW + 0.10, 0.05, bootD + 0.10, M.darkSteel, 0.008);
-  bootTopFlange.position.set(0, bootTopY - 0.025, 0);
-  bootGroup.add(bootTopFlange);
-
-  // Pintu pembersih (clean-out slide) di sisi +X bawah boot
-  const cleanDoor = rbox(0.04, 0.42, 0.48, M.steel, 0.008);
-  cleanDoor.position.set(bootHalfW + 0.02, bootBottomY + 0.30, 0);
-  bootGroup.add(cleanDoor);
-
-  // Corong terima `bootInlet` di sisi -X pada y = 1.20 m (pas dengan V Conveyor & S Silo)
+  // Corong terima `bootInlet` di sisi -X pada y = 1.20 m (stub horizontal 90° ke flens berongga berbaut + 2 gusset)
   const inletX = spec.bootInPos.x; // -1.35
   const inletY = spec.bootInPos.y; // 1.20
-  const chuteLen = Math.hypot(bootHalfW - Math.abs(inletX), inletY - 0.96);
-  const chuteSlope = Math.atan2(inletY - 0.96, Math.abs(inletX) - bootHalfW);
-
-  const chuteBody = rbox(chuteLen + 0.18, 0.42, 0.54, M.darkSteel, 0.008);
-  chuteBody.position.set((inletX - bootHalfW) / 2, (inletY + 0.96) / 2, 0);
-  chuteBody.rotation.z = -chuteSlope;
-  bootGroup.add(chuteBody);
-
-  // Flens & rok karet mulut masuk `bootIn` di (-1.35, 1.20, 0)
-  const inFlange = rbox(0.05, 0.52, 0.64, M.steel, 0.008);
-  inFlange.position.set(inletX, inletY, 0);
-  bootGroup.add(inFlange);
-
-  const inSkirt = rbox(0.09, 0.46, 0.58, M.rubber, 0.006);
-  inSkirt.position.set(inletX - 0.04, inletY, 0);
-  bootGroup.add(inSkirt);
+  const stubX0 = inletX + 0.03;
+  const stubX1 = -bootHalfW + 0.02;
+  const stubLen = Math.abs(stubX1 - stubX0);
+  bootGroup.add(at(rbox(stubLen, 0.44, 0.54, M.darkSteel, 0.008), (stubX0 + stubX1) / 2, inletY, 0));
+  // Flens berongga 4 sisi berbaut 8 + rok karet mulut masuk `bootIn` di (-1.35, 1.20, 0)
+  const flW = 0.64, flH = 0.54, flRim = 0.075, flT = 0.05;
+  bootGroup.add(at(rbox(flT, flRim, flW, M.steel, BEVEL_PRESET.plate), inletX, inletY + (flH - flRim) / 2, 0));
+  bootGroup.add(at(rbox(flT, flRim, flW, M.steel, BEVEL_PRESET.plate), inletX, inletY - (flH - flRim) / 2, 0));
+  bootGroup.add(at(rbox(flT, flH - flRim * 2, flRim, M.steel, BEVEL_PRESET.plate), inletX, inletY, -(flW - flRim) / 2));
+  bootGroup.add(at(rbox(flT, flH - flRim * 2, flRim, M.steel, BEVEL_PRESET.plate), inletX, inletY, +(flW - flRim) / 2));
+  for (const [py, pz] of [[-0.23, -0.28], [0, -0.28], [0.23, -0.28], [0.23, 0], [0.23, 0.28], [0, 0.28], [-0.23, 0.28], [-0.23, 0]]) {
+    const b = cyl(0.011, 0.011, flT + 0.022, M.steel, facets(6));
+    b.rotation.z = Math.PI / 2;
+    bootGroup.add(at(b, inletX, inletY + py, pz));
+  }
+  bootGroup.add(at(rbox(0.06, 0.44, 0.54, M.rubber, 0.006), inletX - 0.045, inletY, 0));
+  for (const sz of [-0.20, 0.20]) {
+    const gs = gussetPlate(stubLen * 0.72, 0.34, 0.018, M.darkSteel);
+    gs.position.set(-bootHalfW, inletY - 0.22, sz);
+    gs.rotation.z = Math.PI; // -X, -Y (rotasi murni R-MESH-02)
+    bootGroup.add(gs);
+  }
 
   root.add(mergeStaticByMaterial(bootGroup, 'bootSection'));
 
@@ -427,87 +350,69 @@ export function buildElevatorCasing(spec, mats) {
   root.add(glassGroup);
 
   // =========================================================================
-  // 4. UNIT PENGGERAK KEPALA (`driveAssembly`: motor + gearbox + pelindung sabuk kuning)
+  // 4. UNIT PENGGERAK KEPALA (`driveAssembly`: motor berkaki + gearbox + pelindung sabuk kapsul)
   // =========================================================================
   const driveGroup = new THREE.Group();
   driveGroup.name = 'driveAssembly';
-
   const driveZ = hoodHalfD + 0.34;
-  // Konsol baja penopang motor & gearbox (menempel ke rangka platform kepala)
-  const motorDeckY = spec.headPlatY + 0.36;
-  const motorBase = rbox(1.12, 0.06, 0.68, M.darkSteel, 0.008);
-  motorBase.position.set(-0.42, motorDeckY, driveZ + 0.14);
-  driveGroup.add(motorBase);
-
-  for (const lx of [-0.90, 0.06]) {
-    for (const lz of [driveZ - 0.14, driveZ + 0.42]) {
-      const legH2 = motorDeckY - spec.headPlatY;
-      const leg = rbox(0.07, legH2, 0.07, M.darkSteel, 0.006);
-      leg.position.set(lx, spec.headPlatY + legH2 / 2, lz);
-      driveGroup.add(leg);
+  const motorDeckY = spec.headPlatY + 0.34;
+  // Meja baja lebar menopang penuh motor & gearbox (4 kaki ke headPlatY)
+  driveGroup.add(at(rbox(1.42, 0.06, 0.60, M.darkSteel, BEVEL_PRESET.plate), -0.34, motorDeckY, driveZ));
+  const legH2 = motorDeckY - spec.headPlatY;
+  for (const lx of [-0.96, 0.24]) {
+    for (const lz of [driveZ - 0.22, driveZ + 0.22]) {
+      driveGroup.add(at(rbox(0.07, legH2, 0.07, M.darkSteel, BEVEL_PRESET.plate), lx, spec.headPlatY + legH2 / 2, lz));
     }
   }
+  // Gearbox helikal + dudukan penopang bawah ke meja
+  const gbY = headShaftY - 0.04;
+  driveGroup.add(at(rbox(0.46, 0.46, 0.36, M.darkSteel, BEVEL_PRESET.steel), 0, gbY, driveZ));
+  const gbPedH = Math.max(0.04, (gbY - 0.23) - (motorDeckY + 0.03));
+  driveGroup.add(at(rbox(0.36, gbPedH + 0.04, 0.30, M.darkSteel, BEVEL_PRESET.plate), 0, motorDeckY + 0.03 + gbPedH / 2, driveZ));
 
-  // Gearbox helikal di depan poros kepala (x = 0, y = headShaftY, z = driveZ)
-  const gearbox = rbox(0.46, 0.48, 0.36, M.darkSteel, 0.015);
-  gearbox.position.set(0, headShaftY - 0.04, driveZ);
-  driveGroup.add(gearbox);
-
-  // Motor listrik bersirip (TEFC) di samping kiri gearbox
-  const motorX = -0.68;
-  const motorY = motorDeckY + 0.24;
-  const motorZ = driveZ + 0.14;
-  const motorBody = cyl(0.20, 0.20, 0.62, M.darkSteel, 18);
+  // Motor listrik TEFC bersirip sejajar sumbu driveZ + 2 kaki baut ke motorBase (0 melayang!)
+  const motorX = -0.68, motorY = motorDeckY + 0.24, motorZ = driveZ;
+  const motorBody = cyl(0.195, 0.195, 0.58, M.darkSteel, 18);
   motorBody.rotation.z = Math.PI / 2;
-  motorBody.position.set(motorX, motorY, motorZ);
-  driveGroup.add(motorBody);
-
-  // Sirip pendingin motor
+  driveGroup.add(at(motorBody, motorX, motorY, motorZ));
+  for (const fx of [motorX - 0.17, motorX + 0.17]) {
+    driveGroup.add(at(rbox(0.09, 0.12, 0.32, M.darkSteel, BEVEL_PRESET.plate), fx, motorDeckY + 0.08, motorZ));
+  }
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
-    const fin = rbox(0.46, 0.018, 0.032, M.darkSteel, 0.003);
-    fin.position.set(motorX, motorY + Math.cos(a) * 0.205, motorZ + Math.sin(a) * 0.205);
+    const fin = rbox(0.44, 0.018, 0.030, M.darkSteel, BEVEL_PRESET.plate);
+    fin.position.set(motorX, motorY + Math.cos(a) * 0.20, motorZ + Math.sin(a) * 0.20);
     fin.rotation.x = a;
     driveGroup.add(fin);
   }
-  // Kotak terminal listrik di atas motor
-  const termBox = rbox(0.16, 0.12, 0.16, M.darkSteel, 0.008);
-  termBox.position.set(motorX, motorY + 0.24, motorZ);
-  driveGroup.add(termBox);
-
-  // Pelindung sabuk V kuning keselamatan (`M.safetyYel`) menghubungkan motor ke gearbox
-  const guardLen = Math.hypot(motorX - 0, motorY - (headShaftY - 0.04));
-  const guardAngle = Math.atan2(headShaftY - 0.04 - motorY, 0 - motorX);
-  const beltGuard = rbox(guardLen + 0.28, 0.28, 0.16, M.safetyYel, 0.015);
-  beltGuard.position.set(motorX / 2, (motorY + headShaftY - 0.04) / 2, driveZ + 0.24);
+  driveGroup.add(at(rbox(0.16, 0.11, 0.16, M.darkSteel, 0.008), motorX, motorY + 0.23, motorZ));
+  // Poros pendek motor & gearbox masuk ke belakang pelindung sabuk
+  for (const [sx, sy] of [[motorX, motorY], [0, gbY]]) {
+    const sh = cyl(0.042, 0.042, 0.16, M.steel, 12);
+    sh.rotation.x = Math.PI / 2;
+    driveGroup.add(at(sh, sx, sy, driveZ + 0.18));
+  }
+  // Pelindung sabuk V kuning berbentuk kapsul lonjong (racetrack extrude, 0 tembus motor! R-FORM-01)
+  const guardLen = Math.hypot(motorX, gbY - motorY);
+  const guardAngle = Math.atan2(gbY - motorY, -motorX);
+  const gR1 = 0.15, gR2 = 0.17;
+  const gShape = new THREE.Shape();
+  gShape.absarc(0, 0, gR1, Math.PI * 0.5, Math.PI * 1.5, false);
+  gShape.absarc(guardLen, 0, gR2, -Math.PI * 0.5, Math.PI * 0.5, false);
+  gShape.closePath();
+  const beltGuard = extrude(gShape, 0.14, M.safetyYel, { bevel: 0.009, curveSegments: 8, bevelSegments: 1 });
+  beltGuard.position.set(motorX, motorY, driveZ + 0.22); // di depan muka motor (driveZ+0,20) -> 0 tembus!
   beltGuard.rotation.z = guardAngle;
-  driveGroup.add(beltGuard);
+  driveGroup.add(nm('beltGuard', beltGuard));
 
-  // Panel kontrol lokal di kaki menara (dekat lantai y = 1.45 m, sisi +X/+Z)
+  // Panel kontrol lokal di kaki menara & tiang lampu status puncak
   const panelX = spec.legOuterX + 0.36;
-  const panelPost = rbox(0.08, 1.35, 0.08, M.darkSteel, 0.006);
-  panelPost.position.set(panelX, spec.foundH + 0.675, 0.24);
-  driveGroup.add(panelPost);
-
-  const panelBox = rbox(0.42, 0.56, 0.24, M.steel, 0.012);
-  panelBox.position.set(panelX, spec.foundH + 1.32, 0.24);
-  driveGroup.add(panelBox);
-
-  // Tiang lampu status puncak di atas tudung kepala
-  const beaconPole = cyl(0.018, 0.022, 0.42, M.darkSteel, 10);
-  beaconPole.position.set(-0.32, headShaftY + hoodR + 0.16, hoodHalfD - 0.10);
-  driveGroup.add(beaconPole);
+  driveGroup.add(at(rbox(0.08, 1.35, 0.08, M.darkSteel, 0.006), panelX, spec.foundH + 0.675, 0.24));
+  driveGroup.add(at(rbox(0.42, 0.56, 0.24, M.steel, 0.012), panelX, spec.foundH + 1.32, 0.24));
+  driveGroup.add(at(cyl(0.018, 0.022, 0.42, M.darkSteel, 10), -0.32, headShaftY + hoodR + 0.16, hoodHalfD - 0.10));
 
   root.add(mergeStaticByMaterial(driveGroup, 'driveAssembly'));
-
-  // Lampu beacon terpisah (tidak di-merge agar material emisif bisa diubah oleh joint `statusBeacon`)
-  const beaconLamp = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.055, 0.062, 0.14, 14),
-    beaconMat
-  );
-  beaconLamp.position.set(-0.32, headShaftY + hoodR + 0.44, hoodHalfD - 0.10);
-  beaconLamp.name = 'statusBeaconLamp';
+  const beaconLamp = nm('statusBeaconLamp', at(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.062, 0.14, 14), beaconMat), -0.32, headShaftY + hoodR + 0.44, hoodHalfD - 0.10));
   root.add(beaconLamp);
-
   return { root, beaconLamp };
 }

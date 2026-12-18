@@ -332,7 +332,7 @@ export function buildConveyorHousing(spec, mats, worldRoot, runRoot) {
   guardMesh.position.set(runLen, 0.0, drvZ + 0.12);
   staticRun.add(nm('driveSafetyGuard', guardMesh));
 
-  const cabX = runLen - 1.45, cabZ = halfW + 0.16;
+  const cabX = spec.headEnclosed ? Math.max(2.0, runLen - 2.85) : runLen - 1.45, cabZ = halfW + 0.16;
   staticRun.add(nm('controlCabinet', at(rbox(0.44, 0.56, 0.22, M.steel, BEVEL_PRESET.plate), cabX, 0.08, cabZ)));
   staticRun.add(nm('controlCabinetBracket', at(rbox(0.32, 0.06, 0.16, M.darkSteel, BEVEL_PRESET.steel), cabX, -0.20, halfW + 0.08)));
   staticRun.add(nm('statusBeaconPole', at(cyl(0.018, 0.018, 0.34, M.darkSteel), cabX, 0.52, cabZ)));

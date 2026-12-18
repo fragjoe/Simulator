@@ -113,12 +113,14 @@ function computeSpec(p) {
   const cos = Math.cos(slopeRad);
   const sin = Math.sin(slopeRad);
 
+  const headEnclosed = Boolean(p.headEnclosed);
+  const tailEnclosed = Boolean(p.tailEnclosed);
   const halfW = ts.casingW / 2;
   const innerW = ts.casingW - ts.wallT * 2;
   const tailX = -spanLength / 2 + 0.65;
   const headX = spanLength / 2 - 0.65;
   const runLen = (headX - tailX) / cos;
-  const inletS = configuration === 'inclined' ? 0.66 : configuration === 'apron' ? 0.68 : 1.30;
+  const inletS = (configuration === 'inclined' || tailEnclosed) ? 0.66 : configuration === 'apron' ? 0.68 : 1.30;
 
   let tailY;
   let inletTopY;
@@ -133,8 +135,8 @@ function computeSpec(p) {
     tailY = 1.18;
     inletTopY = tailY + ts.sideTopY + 0.38;
   } else {
-    // 'gallery': ruang bebas di bawah balok rangka ≥ 5,0 m (lega untuk T Truk Curah 3,45 m)
-    tailY = 6.45;
+    // 'gallery': ruang bebas di bawah balok rangka ≥ 5,0 m (lega untuk T Truk Curah 3,45 m), atau elevasi bertingkat via p.galleryY
+    tailY = Number(p.galleryY) > 1.5 ? Number(p.galleryY) : 6.45;
     inletTopY = tailY + ts.sideTopY + 0.38;
   }
 
@@ -156,6 +158,7 @@ function computeSpec(p) {
 
   return {
     ...ts, conveyorType: p.conveyorType, configuration, walkway: Boolean(p.walkway), showCargo: Boolean(p.showCargo),
+    headEnclosed, tailEnclosed,
     spanLength, slopeDeg, slopeRad, halfW, innerW, tailX, headX, tailY, runLen, inletS, inletTopY,
     dischargeOutY, walkwayW, trussHalfW, catwalkZ, trussStartS, runToWorld,
   };

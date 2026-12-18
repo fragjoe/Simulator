@@ -91,10 +91,11 @@ export default {
   presets: {
     gerbangLengkap: { mode: 'gerbangLengkap', fenceSegments: 2, accentColor: 'Biru Maritim' },
     gerbangSaja: { mode: 'gerbangSaja', fenceSegments: 0, accentColor: 'Biru Maritim' },
+    gerbang6Lajur: { mode: 'gerbang6Lajur', fenceSegments: 0, accentColor: 'Biru Maritim' },
     pagarModular: { mode: 'pagarModular', fenceSegments: 4, accentColor: 'Biru Maritim' },
   },
   params: {
-    mode: { label: 'Mode gerbang', value: 'gerbangLengkap', options: ['gerbangLengkap', 'gerbangSaja', 'pagarModular'] },
+    mode: { label: 'Mode gerbang', value: 'gerbangLengkap', options: ['gerbangLengkap', 'gerbangSaja', 'gerbang6Lajur', 'pagarModular'] },
     fenceSegments: { label: 'Segmen pagar (@ 3 m)', value: 2, min: 0, max: 6, step: 1 },
     accentColor: { label: 'Warna aksen fasia', value: 'Biru Maritim', options: Object.keys(ACCENT_COLORS) },
   },
@@ -145,60 +146,84 @@ export default {
       a.demoDuration = 8;
       a.demo = () => {};
     } else {
-      // Mode gerbangLengkap atau gerbangSaja
-      R.add(buildRoadAndIsland(mats));
+      // Mode gerbangLengkap, gerbangSaja, atau gerbang6Lajur (3 Masuk + 3 Keluar)
+      const isSixLane = mode === 'gerbang6Lajur';
+      const layout = isSixLane
+        ? {
+            lanesPerSide: 3,
+            inSign: 1, // +Z lokal = kanan saat rotY = -90° di Dunia (3 Lajur Masuk)
+            laneOffsets: [3.10, 7.40, 11.70],
+            splitterZs: [-9.55, -5.25, 5.25, 9.55],
+            roadSpanZ: 28.0,
+            outerLineZ: 13.45,
+            canopySpanZ: 29.0,
+            outerPillarZ: 14.0,
+          }
+        : null;
+      const canopyHalfZ = layout ? layout.canopySpanZ / 2 : CANOPY_HALF_Z;
+
+      R.add(buildRoadAndIsland(mats, layout));
 
       const { boothGrp, doorPivot } = buildSecurityBooth(mats);
       R.add(boothGrp);
 
-      R.add(buildCanopy(mats, accentHex));
+      R.add(buildCanopy(mats, accentHex, layout));
 
-      const { grp: barrierGrp, inPivot, outPivot, setInLight, setOutLight } = buildBarriersAndControls(mats);
+      const { grp: barrierGrp, inPivot, outPivot, inPivots, outPivots, setInLight, setOutLight } = buildBarriersAndControls(mats, layout);
       R.add(barrierGrp);
 
-      const segPerSide = mode === 'gerbangSaja' ? 0 : Math.max(0, Math.min(6, Number(p.fenceSegments) ?? 2));
+      const segPerSide = (mode === 'gerbangSaja' || isSixLane) ? 0 : Math.max(0, Math.min(6, Number(p.fenceSegments) ?? 2));
       const fenceLen = segPerSide * FENCE_MODULE_LEN;
       if (segPerSide > 0) {
         R.add(buildPerimeterFence(mats, {
-          zMin: -(CANOPY_HALF_Z + fenceLen),
-          zMax: -CANOPY_HALF_Z,
+          zMin: -(canopyHalfZ + fenceLen),
+          zMax: -canopyHalfZ,
           name: 'fenceLeftWing',
         }));
         R.add(buildPerimeterFence(mats, {
-          zMin: CANOPY_HALF_Z,
-          zMax: CANOPY_HALF_Z + fenceLen,
+          zMin: canopyHalfZ,
+          zMax: canopyHalfZ + fenceLen,
           name: 'fenceRightWing',
         }));
       }
 
-      const totalHalfZ = CANOPY_HALF_Z + fenceLen;
+      const totalHalfZ = canopyHalfZ + fenceLen;
 
       // Sockets (📐 spek §8)
-      a.addSocket('laneIn', R, 0, 0, -3.40, { type: 'truck_lane' });
-      a.addSocket('laneOut', R, 0, 0, 3.40, { type: 'truck_lane' });
+      const sockInZ = isSixLane ? 7.40 : -3.40;
+      const sockOutZ = isSixLane ? -7.40 : 3.40;
+      a.addSocket('laneIn', R, 0, 0, sockInZ, { type: 'truck_lane' });
+      a.addSocket('laneOut', R, 0, 0, sockOutZ, { type: 'truck_lane' });
       a.addSocket('fenceLeft', R, 0, 0, -totalHalfZ, { type: 'perimeter_link' });
       a.addSocket('fenceRight', R, 0, 0, totalHalfZ, { type: 'perimeter_link' });
 
       // Joints (📐 spek §7)
+      const DEG = Math.PI / 180;
       a.addJoint('inBarrier', {
-        label: 'Palang lajur masuk (-Z)',
+        label: isSixLane ? '3 Palang lajur masuk' : 'Palang lajur masuk (-Z)',
         group: 'Palang & Lampu',
         obj: inPivot,
-        type: 'rot',
+        type: isSixLane ? 'fn' : 'rot',
         axis: 'x',
         min: 0,
         max: 88,
         value: 0,
+        unit: '°',
+        pivots: inPivots.map((piv) => ({ obj: piv, axis: 'x', sign: 1 })),
+        apply: isSixLane ? (deg) => { for (const piv of inPivots) piv.rotation.x = deg * DEG; } : undefined,
       });
       a.addJoint('outBarrier', {
-        label: 'Palang lajur keluar (+Z)',
+        label: isSixLane ? '3 Palang lajur keluar' : 'Palang lajur keluar (+Z)',
         group: 'Palang & Lampu',
         obj: outPivot,
-        type: 'rot',
+        type: isSixLane ? 'fn' : 'rot',
         axis: 'x',
         min: 0,
         max: 88,
         value: 0,
+        unit: '°',
+        pivots: outPivots.map((piv) => ({ obj: piv, axis: 'x', sign: 1 })),
+        apply: isSixLane ? (deg) => { for (const piv of outPivots) piv.rotation.x = deg * DEG; } : undefined,
       });
       a.addJoint('inLight', {
         label: 'Lampu lajur masuk (0 merah, 1 hijau)',

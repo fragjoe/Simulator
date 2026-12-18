@@ -40,7 +40,7 @@ export async function runWorldQc({ port = 5173 } = {}) {
           throw new Error(`Viewer gagal inisialisasi! Errors=${JSON.stringify(errors)} Warnings=${JSON.stringify(warnings)}`);
         }
 
-        const res = await page.evaluate(async () => {
+        const res1 = await page.evaluate(async () => {
           const THREE = await import('three');
           const v = window.__viewer;
           const backend = v.backend;
@@ -90,23 +90,6 @@ export async function runWorldQc({ port = 5173 } = {}) {
           const shipBox = worldBox(w.assets.SHIP_main);
           const laybyBox = worldBox(w.assets.SHIP_layby);
 
-          v.loadWorld({ layoutPreset: 'P7', play: false });
-          const wP7 = v.world;
-          wP7.root.updateMatrixWorld(true);
-          const loadShipBox = worldBox(wP7.assets.SHIP_load);
-          const unloadShipBox = worldBox(wP7.assets.SHIP_unload);
-          const p7Simultan = {
-            mainVis: wP7.assets.SHIP_main.root.visible,
-            loadVis: wP7.assets.SHIP_load.root.visible,
-            unloadVis: wP7.assets.SHIP_unload.root.visible,
-            loadMaxX: Number(loadShipBox.max.x.toFixed(2)),
-            loadMinX: Number(loadShipBox.min.x.toFixed(2)),
-            unloadMinX: Number(unloadShipBox.min.x.toFixed(2)),
-            unloadMaxX: Number(unloadShipBox.max.x.toFixed(2)),
-          };
-
-          v.loadWorld({ layoutPreset: 'P1', play: false });
-          w.root.updateMatrixWorld(true);
           const serviceMinZ = Math.min(
             worldBox(w.assets.PB_1).min.z,
             worldBox(w.assets.HT_1).min.z,
@@ -155,6 +138,7 @@ export async function runWorldQc({ port = 5173 } = {}) {
             ['apronMark', 0, -8.0],
             ['inGate', -21.4, -195],
             ['outLane', 75, -152],
+            ['materialYardRoad', 35, -106],
           ];
           const roadHits = roadProbes.map(([lbl, rx, rz]) => {
             ray.set(new THREE.Vector3(rx, 20, rz), new THREE.Vector3(0, -1, 0));
@@ -169,6 +153,30 @@ export async function runWorldQc({ port = 5173 } = {}) {
             };
           });
 
+          // Audit anti-inside-out trotoar Dunia (R-MESH-02): volume positif, sisi atas +Y > 0, & 0 sisi atas terbalik
+          const swAudit = {};
+          const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3(), cr = new THREE.Vector3();
+          w.root.traverse((o) => {
+            if (!o.isMesh || !['sidewalk_curb', 'sidewalk_deck', 'sidewalk_edging'].includes(o.name)) return;
+            o.geometry.computeBoundingBox();
+            const yMax = o.geometry.boundingBox.max.y;
+            const p = o.geometry.attributes.position;
+            const n = o.geometry.attributes.normal;
+            let vol = 0, topUp = 0, topDown = 0;
+            for (let i = 0; i < p.count; i += 3) {
+              vA.fromBufferAttribute(p, i);
+              vB.fromBufferAttribute(p, i + 1);
+              vC.fromBufferAttribute(p, i + 2);
+              vol += vA.dot(cr.crossVectors(vB, vC)) / 6;
+              const avgY = (vA.y + vB.y + vC.y) / 3;
+              if (Math.abs(avgY - yMax) < 0.005) {
+                if (n.getY(i) > 0.9) topUp++;
+                else if (n.getY(i) < -0.9) topDown++;
+              }
+            }
+            swAudit[o.name] = { vol: Number(vol.toFixed(1)), topUp, topDown };
+          });
+
           const rp1Out = sockW(w.assets.RP_pit, 'conveyorOut');
           const rp2Out = sockW(w.assets.RP_pit_2, 'conveyorOut');
           const rpTowardSilo = Boolean(
@@ -180,16 +188,23 @@ export async function runWorldQc({ port = 5173 } = {}) {
           const bldgKeys = [
             'S1', 'S2', 'S3', 'S4', 'SE1', 'SE2', 'SE3', 'SE4',
             'SH1', 'SH2', 'SH3', 'SH4', 'RP_pit', 'RP_pit_2',
-            'E_in', 'E_west',
-            'X_reclaim_south', 'X_reclaim_north', 'X_load', 'X_west', 'X_pier', 'X_pier_unload', 'X_west_unload', 'X_inbound_sw',
-            'S_warehouse', 'BU1', 'BU2', 'W_in', 'W_out', 'CB_main', 'GH_main', 'VT_main',
+            'E_in', 'E_west', 'E_reclaim_south', 'E_reclaim_north',
+            'X_reclaim_south', 'X_reclaim_north', 'X_load', 'X_west', 'X_pier', 'X_pier_unload', 'X_west_unload', 'X_inbound_sw', 'X_rp_junction',
+            'S_warehouse', 'WH_hub', 'WH_transit', 'WH_transit_wide', 'BU1', 'BU2', 'W_in', 'W_in_2', 'W_out', 'CB_main', 'OB_control', 'GH_main', 'VT_main',
+            'C_40_block', 'C_20_block',
+            ...Object.keys(w.assets).filter((k) => k.startsWith('MS_')),
           ];
           const bBoxes = bldgKeys.map((k) => ({ k, b: worldBox(w.assets[k]) }));
           const SILO_KEYS = new Set(['S1', 'S2', 'S3', 'S4', 'SE1', 'SE2', 'SE3', 'SE4']);
+          const DOCKED_PAIRS = new Set([
+            'E_reclaim_south|X_reclaim_south', 'X_reclaim_south|E_reclaim_south',
+            'E_reclaim_north|X_reclaim_north', 'X_reclaim_north|E_reclaim_north',
+          ]);
           const overlaps = [];
           for (let i = 0; i < bBoxes.length; i++) {
             for (let j = i + 1; j < bBoxes.length; j++) {
               const ka = bBoxes[i].k, kb = bBoxes[j].k;
+              if (DOCKED_PAIRS.has(`${ka}|${kb}`)) continue;
               const A = bBoxes[i].b, B = bBoxes[j].b;
               const ox = Math.min(A.max.x, B.max.x) - Math.max(A.min.x, B.min.x);
               const oz = Math.min(A.max.z, B.max.z) - Math.max(A.min.z, B.min.z);
@@ -207,28 +222,87 @@ export async function runWorldQc({ port = 5173 } = {}) {
             }
           }
 
-          // 2. Uji 7 Preset P1..P7
-          const presetChecks = {};
-          for (const pid of ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7']) {
-            v.loadWorld({ layoutPreset: pid, play: false });
+          return {
+            backend,
+            assetCount: Object.values(w.assets).reduce((s, a) => s + (a?.instanceCount ?? 1), 0),
+            meshCount,
+            totalTris: Math.round(totalTris),
+            nanCount,
+            rails: { uSea, uLand, lSea, lLand },
+            shipMinZ: Number(shipBox.min.z.toFixed(2)),
+            laybyMinZ: Number(laybyBox.min.z.toFixed(2)),
+            serviceMinZ: Number(serviceMinZ.toFixed(2)),
+            screenCheck,
+            sh1OutY: sh1Out ? Number((sh1Out[1] - 3.5).toFixed(2)) : null,
+            galInY: galIn ? Number((galIn[1] - 3.5).toFixed(2)) : null,
+            galFootMinY,
+            elevMateErr: Number(elevMateErr.toFixed(3)),
+            roadHits,
+            swAudit,
+            rpTowardSilo,
+            overlaps,
+          };
+        });
+
+        // 2. Uji 7 Preset P1..P7 (per preset 1 eval agar tidak melewati batas waktu eval di WebGL2)
+        const presetChecks = {};
+        let p7Simultan = null;
+        for (const pid of ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7']) {
+          const rP = await page.evaluate(async (pId) => {
+            const THREE = await import('three');
+            const v = window.__viewer;
+            const worldBox = (asset) => {
+              asset.root.updateMatrixWorld(true);
+              const b = new THREE.Box3();
+              asset.root.traverse((o) => {
+                if (!o.isMesh || !o.visible || o.name.startsWith('penanda:') || ['seaWater', 'seaBed', 'landContext'].includes(o.name)) return;
+                const ob = new THREE.Box3().setFromObject(o);
+                if (!ob.isEmpty()) b.union(ob);
+              });
+              return b;
+            };
+            v.loadWorld({ layoutPreset: pId, play: false });
             const cw = v.world;
             cw.root.updateMatrixWorld(true);
+            let p7 = null;
+            if (pId === 'P7') {
+              const loadShipBox = worldBox(cw.assets.SHIP_load);
+              const unloadShipBox = worldBox(cw.assets.SHIP_unload);
+              p7 = {
+                mainVis: cw.assets.SHIP_main.root.visible,
+                loadVis: cw.assets.SHIP_load.root.visible,
+                unloadVis: cw.assets.SHIP_unload.root.visible,
+                loadMaxX: Number(loadShipBox.max.x.toFixed(2)),
+                loadMinX: Number(loadShipBox.min.x.toFixed(2)),
+                unloadMinX: Number(unloadShipBox.min.x.toFixed(2)),
+                unloadMaxX: Number(unloadShipBox.max.x.toFixed(2)),
+              };
+            }
             const h1Pos = cw.assets.H1_hopper.root.position;
             const h2Pos = cw.assets.H2_hopper.root.position;
             const uPos = cw.assets.U_unloader.root.position;
             const lPos = cw.assets.L_loader.root.position;
             const fcPos = cw.assets.FC_1.root.position;
-            const craneReachDist = pid === 'P2'
+            const craneReachDist = pId === 'P2'
               ? Number(Math.abs(cw.assets.SHIP_main.root.position.z - h1Pos.z).toFixed(2))
               : null;
-            presetChecks[pid] = {
-              uX: uPos.x, lX: lPos.x,
-              h1: [h1Pos.x, h1Pos.z], h2: [h2Pos.x, h2Pos.z],
-              fcZ: fcPos.z, transVis: cw.assets.N_transship.root.visible,
-              craneReachDist,
+            return {
+              p7,
+              info: {
+                uX: uPos.x, lX: lPos.x,
+                h1: [h1Pos.x, h1Pos.z], h2: [h2Pos.x, h2Pos.z],
+                fcZ: fcPos.z, transVis: cw.assets.N_transship.root.visible,
+                craneReachDist,
+              },
             };
-          }
+          }, pid);
+          presetChecks[pid] = rP.info;
+          if (rP.p7) p7Simultan = rP.p7;
+        }
+        const res2 = { presetChecks, p7Simultan };
 
+        const res3 = await page.evaluate(async () => {
+          const v = window.__viewer;
           // 3. Performa 30 frame pada P1
           v.loadWorld({ layoutPreset: 'P1', play: false });
           const bench = async (aoOn) => {
@@ -239,7 +313,7 @@ export async function runWorldQc({ port = 5173 } = {}) {
               if (gpuDev?.queue?.onSubmittedWorkDone) await gpuDev.queue.onSubmittedWorkDone();
               else if (glCtx?.finish) glCtx.finish();
             };
-            for (let i = 0; i < 6; i++) v.applyWorldView('overview');
+            for (let i = 0; i < 4; i++) v.applyWorldView('overview');
             await sync();
             const t0 = performance.now();
             for (let i = 0; i < 30; i++) v.applyWorldView('overview');
@@ -251,7 +325,6 @@ export async function runWorldQc({ port = 5173 } = {}) {
           const perfAoOn = await bench(true);
 
           // 4. Uji Mode Edit Pelabuhan
-          v.loadWorld({ layoutPreset: 'P1', play: false });
           const we = v.worldEditor;
           we.enter();
           const weItemsCount = we.items().length;
@@ -277,33 +350,10 @@ export async function runWorldQc({ port = 5173 } = {}) {
           // 5. Kembali ke single asset
           v.show('ecoHopper');
           const returnOk = v.actives.length === 1 && v.actives[0].def.id === 'ecoHopper' && v.world === null;
-
-          return {
-            backend,
-            assetCount: Object.values(w.assets).reduce((s, a) => s + (a?.instanceCount ?? 1), 0),
-            meshCount,
-            totalTris: Math.round(totalTris),
-            nanCount,
-            rails: { uSea, uLand, lSea, lLand },
-            shipMinZ: Number(shipBox.min.z.toFixed(2)),
-            laybyMinZ: Number(laybyBox.min.z.toFixed(2)),
-            p7Simultan,
-            serviceMinZ: Number(serviceMinZ.toFixed(2)),
-            screenCheck,
-            sh1OutY: sh1Out ? Number((sh1Out[1] - 3.5).toFixed(2)) : null,
-            galInY: galIn ? Number((galIn[1] - 3.5).toFixed(2)) : null,
-            galFootMinY,
-            elevMateErr: Number(elevMateErr.toFixed(3)),
-            roadHits,
-            rpTowardSilo,
-            overlaps,
-            presetChecks,
-            perfAoOff,
-            perfAoOn,
-            weTest,
-            returnOk,
-          };
+          return { perfAoOff, perfAoOn, weTest, returnOk };
         });
+
+        const res = { ...res1, ...res2, ...res3 };
 
         console.log(`  Backend: ${res.backend.name} (Three r${res.backend.threeVersion}) | Objek: ${res.assetCount} | Mesh: ${res.meshCount} | Tris: ${res.totalTris.toLocaleString('id-ID')}`);
         check(errors.length === 0 && warnings.length === 0, `0 JS error / 0 warning (err=${errors.length}, warn=${warnings.length})`);
@@ -330,6 +380,9 @@ export async function runWorldQc({ port = 5173 } = {}) {
         check(res.galInY >= 6.4 && Math.abs(res.galFootMinY - 3.5) < 0.05, `Galeri Layang V >= 6,4 m & tapak menapak Y=3,50 m (tinggi=${res.galInY}m, minY=${res.galFootMinY}m)`);
         check(res.elevMateErr < 0.05, `Bucket Elevator 1-arah menempel socket conveyor atap (err=${res.elevMateErr}m)`);
         check(res.roadHits.every((r) => r.ok), `Jalan aspal menghadap +Y di atas plat beton`);
+        const swKeys = ['sidewalk_curb', 'sidewalk_deck', 'sidewalk_edging'];
+        const swOk = swKeys.every((k) => res.swAudit[k] && res.swAudit[k].vol > 0 && res.swAudit[k].topUp > 100 && res.swAudit[k].topDown === 0);
+        check(swOk, `Trotoar Dunia padat & tidak terbalik R-MESH-02 (${swKeys.map((k) => `${k}:vol=${res.swAudit[k]?.vol ?? '?'},up=${res.swAudit[k]?.topUp ?? 0},down=${res.swAudit[k]?.topDown ?? '?'}`).join(' | ')})`);
         check(res.rpTowardSilo, `2× Receiving Pit (RP1 & RP2) menghadap silo (+Z)`);
         check(res.overlaps.length === 0, `0 overlap antar bangunan utama (overlaps=${JSON.stringify(res.overlaps)})`);
         const p2 = res.presetChecks.P2;

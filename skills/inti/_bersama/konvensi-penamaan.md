@@ -45,7 +45,14 @@ Setiap aset yang didaftarkan di `REGISTRY` (`src/viewer/viewer.js`) memiliki kod
 | `NB` | Nav Buoy (*pelampung alur navigasi*) | `tambat/nav-buoy` |
 | `PB` | Pilot Boat (*kapal pandu*) | `kapal/pilot-boat` |
 | `HT` | Harbor Tug (*kapal tunda pelabuhan ASD*) | `kapal/harbor-tug` |
+| `JV` | Kapal Tanker Jahre Viking | `kapal/jahre-viking` |
 | `VT` | VTS Tower (*menara radar VTS*) | `infrastruktur/vts-tower` |
+| `MS` | Material Stack (*tumpukan material & palet muatan*) | `muatan/material-stack` |
+| `WH` | Logistics Warehouse (*gudang logistik, cross-dock & cold store*) | `simpan/logistics-warehouse` |
+| `OB` | Port Office (*gedung kantor & staf pelabuhan 4 tipe + parkir*) | `infrastruktur/port-office` |
+| `TR` | Port Vegetation (*6 jenis tumbuhan & pohon jalan/kantor + pot/planter*) | `properti/port-vegetation` |
+| `PD` | Port Decor (*17 variasi dekorasi jalan, cone/barikade, K3 & fasilitas kantor*) | `properti/port-decor` |
+| `SW` | Sidewalk (*trotoar & kanstin jalan 4 bentuk + guiding block, drainase & pohon*) | `infrastruktur/sidewalk` |
 
 ## 3. Penamaan Bagian (`mesh.name`) & Kode QC
 

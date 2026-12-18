@@ -133,6 +133,13 @@ export default {
     const hasBranchIn = portMode === 'Gabung 2→1 (R)';
     const hasOutPlusX = !isRightTurn && portMode !== 'Belok 90° (L)';
     const hasOutMinusZ = !isRightTurn && portMode !== '2 Arah (Lurus)';
+    const throughWall = Boolean(p.throughWall);
+    const portals = Array.isArray(p.portals) ? p.portals : [];
+    const hasTopInlet = p.hasTopInlet !== undefined ? Boolean(p.hasTopInlet) : !throughWall;
+    const keepBranchStub = Boolean(p.keepBranchStub);
+    const topInletX = Array.isArray(p.topInletOffset) ? (Number(p.topInletOffset[0]) || 0) : 0;
+    const topInletZ = Array.isArray(p.topInletOffset) ? (Number(p.topInletOffset[1]) || 0) : 0;
+    const topInletY = Number(p.topInletY) > 0 ? Number(p.topInletY) : H + 0.45;
 
     const pedH = 0.22, plateT = 0.03, colBaseY = pedH + plateT;
     const roofOverhang = 0.22, roofRise = 0.55;
@@ -147,7 +154,9 @@ export default {
     const sideOutY = sideOutLevel === 'Bawah (1,2 m)' ? 1.20
       : sideOutLevel === 'Galeri (6,5 m)' ? Math.min(eaveY - 1.35, 6.45)
         : Math.max(1.85, Math.min(eaveY - 2.6, H * 0.38));
-    const platformY = Math.max(2.6, Math.min(eaveY - 2.35, H * 0.52));
+    const platformY = Number(p.platformY) > 1.5
+      ? Number(p.platformY)
+      : Math.max(2.6, Math.min(eaveY - 2.35, H * 0.52));
     const cladBotY = openLower ? platformY - 0.15 : pedH + 0.08;
 
     // Pembagian zona dinding depan (+Z) bebas tabrakan: pintu di kiri (-X), katup di x=0..+0,35, jendela intip di kanan (+X)
@@ -177,7 +186,8 @@ export default {
       roofOverhang, roofRise, halfSpanZ, roofYAt, outletBotY, sideInY, sideInHighY, sideOutY,
       platformY, cladBotY, dLeft, dRight, dBot, dTop, winX, winY, winSize,
       boxBotY, boxH, actY, sideInOutX, sideOutX, branchOutZ, hasOutPlusX, hasOutMinusZ,
-      isRightTurn, hasBranchIn,
+      isRightTurn, hasBranchIn, throughWall, portals, hasTopInlet, keepBranchStub,
+      topInletX, topInletZ, topInletY,
     };
 
     const mats = {
@@ -205,7 +215,7 @@ export default {
     shadowAll(R);
 
     // Sockets
-    a.addSocket('inletTop', R, 0, H + 0.45, 0, { type: 'grain_intake' });
+    a.addSocket('inletTop', R, topInletX, topInletY, topInletZ, { type: 'grain_intake' });
     a.addSocket('outletBottom', R, 0, outletBotY, 0, { type: 'grain_drop' });
     if (isRightTurn) {
       a.addSocket('inletSide', R, 0, sideInY, branchOutZ, { type: 'conveyor_link' });

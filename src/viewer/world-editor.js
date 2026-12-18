@@ -39,7 +39,8 @@ const ITEM_META = {
   // Alat Dermaga
   U_unloader:  { label: 'Ship Unloader (U)',        cat: 'Alat Dermaga' },
   L_loader:    { label: 'Shiploader (L)',           cat: 'Alat Dermaga' },
-  G_mhc:       { label: 'Grab Crane (G)',           cat: 'Alat Dermaga' },
+  G_mhc:       { label: 'Grab Crane (G · Capit)',   cat: 'Alat Dermaga' },
+  G2_hook:     { label: 'MHC Blok Kait 144 t (G2)', cat: 'Alat Dermaga' },
   H1_hopper:   { label: 'Eco-Hopper 1 (H1)',        cat: 'Alat Dermaga' },
   H2_hopper:   { label: 'Eco-Hopper 2 (H2)',        cat: 'Alat Dermaga' },
   // Silo & Curah
@@ -88,17 +89,24 @@ const ITEM_META = {
   V_reclaim_north_infeed: { label: 'Conveyor Tanjakan Masuk X_reclaim_n', cat: 'Silo & Curah' },
   V_reclaim_to_load:      { label: 'Conveyor Tanjakan Reclaim -> X_load', cat: 'Silo & Curah' },
   // Gudang & Gerbang
-  S_warehouse: { label: 'Gudang Curah Datar',       cat: 'Gudang & Gerbang' },
-  WL_1:        { label: 'Wheel Loader (WL)',        cat: 'Gudang & Gerbang' },
+  S_warehouse: { label: 'Gudang Curah Datar Besar', cat: 'Gudang & Gerbang' },
+  WH_transit:      { label: 'Gudang Transit 64×30 m (6 Pintu)',  cat: 'Gudang & Gerbang' },
+  WH_transit_wide: { label: 'Gudang Transit 100×40 m (8 Pintu)', cat: 'Gudang & Gerbang' },
+  WH_hub:      { label: 'Gudang Hub Logistik 3-Dock', cat: 'Gudang & Gerbang' },
+  WL_1:        { label: 'Wheel Loader High-Lift',   cat: 'Gudang & Gerbang' },
   BU1:         { label: 'Mesin Bagging 1 (50 kg)',  cat: 'Gudang & Gerbang' },
   BU2:         { label: 'Mesin Bagging 2 (1 ton)',  cat: 'Gudang & Gerbang' },
-  FL1:         { label: 'Forklift 1 (FL1)',         cat: 'Gudang & Gerbang' },
-  FL2:         { label: 'Forklift 2 (FL2)',         cat: 'Gudang & Gerbang' },
+  FL1:         { label: 'Forklift 1 (FL1 · 5t)',    cat: 'Gudang & Gerbang' },
+  FL2:         { label: 'Forklift 2 (FL2 · 5t)',    cat: 'Gudang & Gerbang' },
+  FL3:         { label: 'Forklift 3 (FL3 · 7t Yard)', cat: 'Gudang & Gerbang' },
+  FL4:         { label: 'Forklift 4 (FL4 · Transit)', cat: 'Gudang & Gerbang' },
   GH_main:     { label: 'Gerbang Utama (GH)',       cat: 'Gudang & Gerbang' },
   GP_main:     { label: 'Grain Probe (GP)',         cat: 'Gudang & Gerbang' },
-  W_in:        { label: 'Jembatan Timbang Masuk',   cat: 'Gudang & Gerbang' },
+  W_in:        { label: 'Jembatan Timbang Masuk 1', cat: 'Gudang & Gerbang' },
+  W_in_2:      { label: 'Jembatan Timbang Masuk 2', cat: 'Gudang & Gerbang' },
   W_out:       { label: 'Jembatan Timbang Keluar',  cat: 'Gudang & Gerbang' },
   CB_main:     { label: 'Gedung Kontrol (CB)',      cat: 'Gudang & Gerbang' },
+  OB_control:  { label: 'Gedung Control Center (8 Lt)', cat: 'Gudang & Gerbang' },
   // Truk & Armada Darat
   T_1:         { label: 'Truk Curah 1 (T1)',        cat: 'Truk & Armada' },
   T_2:         { label: 'Truk Curah 2 (T2)',        cat: 'Truk & Armada' },
@@ -111,6 +119,7 @@ const ITEM_META = {
   T_9:         { label: 'Truk Tipper SH4 (T9)',     cat: 'Truk & Armada' },
   FT_1:        { label: 'Truk Flatbed 1 (FT1)',     cat: 'Truk & Armada' },
   FT_2:        { label: 'Truk Flatbed 2 (FT2)',     cat: 'Truk & Armada' },
+  FT_3:        { label: 'Truk Flatbed 40 ft (FT3)', cat: 'Truk & Armada' },
 };
 
 const CAT_ORDER = ['Alat Dermaga', 'Silo & Curah', 'Gudang & Gerbang', 'Kapal & Laut', 'Truk & Armada', 'Lainnya'];
@@ -216,7 +225,10 @@ function indexWorld() {
   for (const [id, asset] of Object.entries(world.assets)) {
     if (!asset?.root || SKIP_IDS.has(id)) continue;
     if ((asset.instanceCount ?? 1) > 1) continue; // hindari menggeser batch instancing secara tidak sengaja
-    const meta = ITEM_META[id] || { label: id, cat: 'Lainnya' };
+    const meta = ITEM_META[id]
+      || (id.startsWith('MS_') ? { label: `Tumpukan Material (${id.slice(3)})`, cat: 'Gudang & Gerbang' }
+        : /^C_\d+$/.test(id) ? { label: `Petikemas ISO (${id})`, cat: 'Gudang & Gerbang' }
+          : { label: id, cat: 'Lainnya' });
     const item = { id, label: meta.label, cat: meta.cat, obj: asset.root };
     we.items.push(item);
     we.byId.set(id, item);

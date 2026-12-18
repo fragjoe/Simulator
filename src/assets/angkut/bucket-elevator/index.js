@@ -70,6 +70,7 @@ function getGrainMaterial(grainType) {
 
 // Satu sumber kebenaran dimensi per kelas tinggi (R-SCALE-01, 📐 REF-017)
 const HEIGHT_SPECS = {
+  '14 m': { headShaftY: 15.0, towerHalf: 1.50, nTowerBays: 3, nSightUp: 2 },
   '18 m': { headShaftY: 17.6, towerHalf: 1.60, nTowerBays: 4, nSightUp: 3 },
   '24 m': { headShaftY: 23.6, towerHalf: 1.60, nTowerBays: 5, nSightUp: 4 },
   '30 m': { headShaftY: 29.6, towerHalf: 1.80, nTowerBays: 6, nSightUp: 5 },
@@ -192,7 +193,7 @@ export default {
     heightClass: {
       label: 'Tinggi menara',
       value: '24 m',
-      options: ['18 m', '24 m', '30 m'],
+      options: ['14 m', '18 m', '24 m', '30 m'],
     },
     supportTower: {
       label: 'Menara rangka penopang',

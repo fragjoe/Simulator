@@ -90,59 +90,71 @@ export function buildChutesAndDiverter(R, ctx, mats) {
   const {
     H, D, hw, hd, eaveY, outletBotY, sideInY, sideInHighY, sideOutY, sideInOutX, sideOutX,
     branchOutZ, hasOutPlusX, hasOutMinusZ, isRightTurn, hasBranchIn, boxBotY, boxH, actY,
+    throughWall, hasTopInlet, keepBranchStub, topInletX = 0, topInletZ = 0, topInletY = H + 0.45,
+    roofYAt, halfSpanZ, roofRise,
   } = ctx;
   const { chuteMat, frameMat, accentMat, throatMat } = mats;
 
   const chuteGrp = new THREE.Group();
   chuteGrp.name = 'chuteAssembly';
 
-  // 1. Corong masuk atas (puncak tepat di y = H + 0,45 m) + kerah atap + flens berongga berbaut
-  const topChuteH = 0.80;
-  chuteGrp.add(nm('inletTopChute', at(rbox(0.90, topChuteH, 0.90, chuteMat, BEVEL_PRESET.steel), 0, H + 0.405 - topChuteH / 2, 0)));
-  chuteGrp.add(nm('chuteRoofCollar', at(rbox(1.06, 0.14, 1.06, M.darkSteel, BEVEL_PRESET.plate), 0, H + 0.02, 0)));
-  addHollowFlange(chuteGrp, 1.10, 1.10, 0.055, { axis: '+y', x: 0, y: H + 0.45 - 0.028, z: 0, throatMat });
-
-  // 2. Badan kotak corong pengarah internal (di dalam menara)
-  chuteGrp.add(nm('transferBox', at(rbox(1.16, boxH, 1.16, chuteMat, BEVEL_PRESET.steel), 0, boxBotY + boxH / 2, 0)));
-
-  // 3. Corong masuk samping + corong keluar samping / cabang
-  if (isRightTurn) {
-    // Mode Belok 90° (R) & Gabung 2→1 (R): masuk dari -Z (dan opsional +X tinggi), keluar lewat -X
-    const inZLen = hd - 0.45;
-    chuteGrp.add(nm('inletInternalDuct', at(rbox(0.64, 0.62, inZLen, chuteMat, BEVEL_PRESET.steel), 0, sideInY, -(0.45 + inZLen / 2))));
-    addSideChuteStub(chuteGrp, { dir: '-z', wallCoord: -hd, outCoord: branchOutZ, y: sideInY, name: 'inletSideChute', chuteMat, frameMat, throatMat });
-
-    if (hasBranchIn) {
-      const brInLen = hw - 0.45;
-      chuteGrp.add(nm('inletInternalDuct', at(rbox(brInLen, 0.62, 0.64, chuteMat, BEVEL_PRESET.steel), 0.45 + brInLen / 2, sideInHighY, 0)));
-      addSideChuteStub(chuteGrp, { dir: '+x', wallCoord: hw, outCoord: sideOutX, y: sideInHighY, name: 'inletBranchChute', chuteMat, frameMat, throatMat });
+  // 1. Corong masuk atas (puncak tepat di topInletY, default H + 0,45 m) + kerah atap + flens berongga berbaut
+  if (hasTopInlet) {
+    const isOffset = Math.abs(topInletX) > 0.05 || Math.abs(topInletZ) > 0.05;
+    const baseRoofY = isOffset ? roofYAt(Math.abs(topInletZ) + 0.46) - 0.14 : (H + 0.405 - 0.80);
+    const topChuteH = Math.max(0.80, (topInletY - 0.045) - baseRoofY);
+    chuteGrp.add(nm('inletTopChute', at(rbox(0.90, topChuteH, 0.90, chuteMat, BEVEL_PRESET.steel), topInletX, baseRoofY + topChuteH / 2, topInletZ)));
+    const collar = rbox(1.06, 0.14, 1.06, M.darkSteel, BEVEL_PRESET.plate);
+    collar.position.set(topInletX, isOffset ? roofYAt(Math.abs(topInletZ)) + 0.02 : H + 0.02, topInletZ);
+    if (isOffset && Math.abs(topInletZ) > 0.05) {
+      collar.rotation.x = Math.sign(topInletZ) * Math.atan2(roofRise, halfSpanZ);
     }
-
-    const outXLen = hw - 0.45;
-    chuteGrp.add(nm('outletInternalDuct', at(rbox(outXLen, 0.60, 0.64, chuteMat, BEVEL_PRESET.steel), -(0.45 + outXLen / 2), sideOutY, 0)));
-    addSideChuteStub(chuteGrp, { dir: '-x', wallCoord: -hw, outCoord: sideInOutX, y: sideOutY, name: 'outletSideChute', chuteMat, frameMat, throatMat });
-  } else {
-    // Mode standar: masuk dari -X, keluar +X dan/atau -Z
-    const inInternalLen = hw - 0.45;
-    chuteGrp.add(nm('inletInternalDuct', at(rbox(inInternalLen, 0.62, 0.64, chuteMat, BEVEL_PRESET.steel), -(0.45 + inInternalLen / 2), sideInY, 0)));
-    addSideChuteStub(chuteGrp, { dir: '-x', wallCoord: -hw, outCoord: sideInOutX, y: sideInY, name: 'inletSideChute', chuteMat, frameMat, throatMat });
-
-    if (hasOutPlusX) {
-      const outIntLen = hw - 0.45;
-      chuteGrp.add(nm('outletInternalDuct', at(rbox(outIntLen, 0.60, 0.64, chuteMat, BEVEL_PRESET.steel), 0.45 + outIntLen / 2, sideOutY, 0)));
-      addSideChuteStub(chuteGrp, { dir: '+x', wallCoord: hw, outCoord: sideOutX, y: sideOutY, name: 'outletSideChute', chuteMat, frameMat, throatMat });
-    }
-    if (hasOutMinusZ) {
-      const brIntLen = hd - 0.45;
-      chuteGrp.add(nm('branchInternalDuct', at(rbox(0.64, 0.60, brIntLen, chuteMat, BEVEL_PRESET.steel), 0, sideOutY, -(0.45 + brIntLen / 2))));
-      addSideChuteStub(chuteGrp, { dir: '-z', wallCoord: -hd, outCoord: branchOutZ, y: sideOutY, name: 'branchSideChute', chuteMat, frameMat, throatMat });
-    }
+    chuteGrp.add(nm('chuteRoofCollar', collar));
+    addHollowFlange(chuteGrp, 1.10, 1.10, 0.055, { axis: '+y', x: topInletX, y: topInletY - 0.028, z: topInletZ, throatMat });
   }
 
-  // 4. Corong keluar bawah (ujung tepat di y = outletBotY = 1,20 m) + flens berongga
-  const dropH = Math.max(0.36, boxBotY - outletBotY - 0.04);
-  chuteGrp.add(nm('outletBottomChute', at(cyl(0.54, 0.38, dropH, chuteMat), 0, outletBotY + 0.04 + dropH / 2, 0)));
-  addHollowFlange(chuteGrp, 0.86, 0.86, 0.055, { axis: '-y', x: 0, y: outletBotY + 0.028, z: 0, throatMat });
+  // 2. Badan kotak corong pengarah internal & corong samping/bawah (hanya pada mode non-throughWall, atau cabang khusus keepBranchStub)
+  if (!throughWall) {
+    chuteGrp.add(nm('transferBox', at(rbox(1.16, boxH, 1.16, chuteMat, BEVEL_PRESET.steel), 0, boxBotY + boxH / 2, 0)));
+
+    if (isRightTurn) {
+      const inZLen = hd - 0.45;
+      chuteGrp.add(nm('inletInternalDuct', at(rbox(0.64, 0.62, inZLen, chuteMat, BEVEL_PRESET.steel), 0, sideInY, -(0.45 + inZLen / 2))));
+      addSideChuteStub(chuteGrp, { dir: '-z', wallCoord: -hd, outCoord: branchOutZ, y: sideInY, name: 'inletSideChute', chuteMat, frameMat, throatMat });
+
+      if (hasBranchIn) {
+        const brInLen = hw - 0.45;
+        chuteGrp.add(nm('inletInternalDuct', at(rbox(brInLen, 0.62, 0.64, chuteMat, BEVEL_PRESET.steel), 0.45 + brInLen / 2, sideInHighY, 0)));
+        addSideChuteStub(chuteGrp, { dir: '+x', wallCoord: hw, outCoord: sideOutX, y: sideInHighY, name: 'inletBranchChute', chuteMat, frameMat, throatMat });
+      }
+
+      const outXLen = hw - 0.45;
+      chuteGrp.add(nm('outletInternalDuct', at(rbox(outXLen, 0.60, 0.64, chuteMat, BEVEL_PRESET.steel), -(0.45 + outXLen / 2), sideOutY, 0)));
+      addSideChuteStub(chuteGrp, { dir: '-x', wallCoord: -hw, outCoord: sideInOutX, y: sideOutY, name: 'outletSideChute', chuteMat, frameMat, throatMat });
+    } else {
+      const inInternalLen = hw - 0.45;
+      chuteGrp.add(nm('inletInternalDuct', at(rbox(inInternalLen, 0.62, 0.64, chuteMat, BEVEL_PRESET.steel), -(0.45 + inInternalLen / 2), sideInY, 0)));
+      addSideChuteStub(chuteGrp, { dir: '-x', wallCoord: -hw, outCoord: sideInOutX, y: sideInY, name: 'inletSideChute', chuteMat, frameMat, throatMat });
+
+      if (hasOutPlusX) {
+        const outIntLen = hw - 0.45;
+        chuteGrp.add(nm('outletInternalDuct', at(rbox(outIntLen, 0.60, 0.64, chuteMat, BEVEL_PRESET.steel), 0.45 + outIntLen / 2, sideOutY, 0)));
+        addSideChuteStub(chuteGrp, { dir: '+x', wallCoord: hw, outCoord: sideOutX, y: sideOutY, name: 'outletSideChute', chuteMat, frameMat, throatMat });
+      }
+      if (hasOutMinusZ) {
+        const brIntLen = hd - 0.45;
+        chuteGrp.add(nm('branchInternalDuct', at(rbox(0.64, 0.60, brIntLen, chuteMat, BEVEL_PRESET.steel), 0, sideOutY, -(0.45 + brIntLen / 2))));
+        addSideChuteStub(chuteGrp, { dir: '-z', wallCoord: -hd, outCoord: branchOutZ, y: sideOutY, name: 'branchSideChute', chuteMat, frameMat, throatMat });
+      }
+    }
+
+    const dropH = Math.max(0.36, boxBotY - outletBotY - 0.04);
+    chuteGrp.add(nm('outletBottomChute', at(cyl(0.54, 0.38, dropH, chuteMat), 0, outletBotY + 0.04 + dropH / 2, 0)));
+    addHollowFlange(chuteGrp, 0.86, 0.86, 0.055, { axis: '-y', x: 0, y: outletBotY + 0.028, z: 0, throatMat });
+  } else if (keepBranchStub) {
+    // Cabang corong gravitasi eksternal (contoh: X_west_unload → E_west.bootIn)
+    addSideChuteStub(chuteGrp, { dir: '-z', wallCoord: -hd, outCoord: branchOutZ, y: sideOutY, name: 'branchSideChute', chuteMat, frameMat, throatMat });
+  }
 
   // 6. Dudukan bantalan poros katup & braket aktuator menempel penuh ke dinding +Z (0 melayang! R-MATE-01)
   const mechZ = hd + 0.12;
@@ -167,12 +179,20 @@ export function buildChutesAndDiverter(R, ctx, mats) {
   // 7. Joint Katup Pengarah Internal + Tuas Indikator Eksternal + Batang & Tautan Aktuator (terhubung mekanis!)
   const leverLen = actX; // 0,30 m — ujung tuas tepat bertemu garis aktuator di x = +0,30 m
   const flapPivot = pivot('diverterPivot', 0, actY, 0);
-  const shaft = cyl(0.030, 0.030, D + 0.28, M.steel);
-  shaft.rotation.x = PI / 2;
-  flapPivot.add(nm('diverterShaft', shaft));
-  const blade = rbox(0.04, 0.86, 0.92, accentMat, BEVEL_PRESET.plate);
-  blade.position.set(0, -0.34, 0);
-  flapPivot.add(nm('diverterBlade', blade));
+  if (!throughWall) {
+    const shaft = cyl(0.030, 0.030, D + 0.28, M.steel);
+    shaft.rotation.x = PI / 2;
+    flapPivot.add(nm('diverterShaft', shaft));
+    const blade = rbox(0.04, 0.86, 0.92, accentMat, BEVEL_PRESET.plate);
+    blade.position.set(0, -0.34, 0);
+    flapPivot.add(nm('diverterBlade', blade));
+  } else {
+    // Pada throughWall hanya poros pendek bagian luar dinding +Z agar tidak menabrak belt di tengah menara
+    const shaft = cyl(0.030, 0.030, 0.32, M.steel);
+    shaft.rotation.x = PI / 2;
+    shaft.position.z = hd + 0.02;
+    flapPivot.add(nm('diverterShaft', shaft));
+  }
   // Tuas kuning horizontal dari x = 0 ke x = +leverLen di luar dinding +Z + pin ujung
   const lever = rbox(leverLen + 0.06, 0.06, 0.032, accentMat, BEVEL_PRESET.plate);
   lever.position.set(leverLen / 2, 0, mechZ);

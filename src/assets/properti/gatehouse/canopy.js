@@ -1,5 +1,6 @@
 // Modul kanopi portal baja 12,40 x 5,60 m (tinggi bebas 5,20 m, puncak 6,40 m) + CCTV (GH Gatehouse).
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   BEVEL_PRESET, rbox, cyl, ibeam, gussetPlate,
   at, nm, canvasTexture, decal, mergeStaticByMaterial,
@@ -58,17 +59,20 @@ function makeClearanceSignTex() {
   });
 }
 
-// Bangun kanopi portal baja 12,40 m (Z) x 5,60 m (X), tinggi bebas 5,20 m, puncak 6,40 m.
-export function buildCanopy(mats, accentHex) {
+// Bangun kanopi portal baja (standar 12,40 m atau 6-lajur 29,00 m) x 5,60 m, tinggi bebas 5,20 m, puncak 6,40 m.
+export function buildCanopy(mats, accentHex, layout = null) {
   const canopyGrp = new THREE.Group();
   canopyGrp.name = 'gateCanopy';
 
-  const spanZ = 12.40;
+  const spanZ = layout?.canopySpanZ ?? 12.40;
+  const outerZ = layout?.outerPillarZ ?? 5.90;
+  const splitterZs = layout?.splitterZs ?? [];
+  const laneOffsets = layout?.laneOffsets ?? [3.40];
+  const allLaneZs = [...laneOffsets.map((z) => -z), ...laneOffsets];
   const lenX = 5.60;
   const clearY = 5.20;
   const topY = 6.40;
   const fasciaH = topY - clearY; // 1,20 m
-  const outerZ = 5.90;
   const colX = 2.10;
 
   const staticGrp = new THREE.Group();
@@ -113,11 +117,11 @@ export function buildCanopy(mats, accentHex) {
     )));
   }
 
-  // 2. 4 Tiang penopang pulau tengah (ramping di sudut luar pos sekuriti, duduk di y = 0,18 m)
+  // 2. Tiang penopang pulau tengah (+ pulau pemisah pada mode 6-lajur, duduk di y = 0,18 m)
+  const innerColZs = [-1.15, 1.15, ...splitterZs];
   for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
+    for (const iz of innerColZs) {
       const ix = sx * 2.10;
-      const iz = sz * 1.15;
       const hInner = clearY - 0.18;
       staticGrp.add(nm('islandSupportCol', at(
         rbox(0.18, hInner, 0.18, mats.frameDark, BEVEL_PRESET.steel),
@@ -158,9 +162,9 @@ export function buildCanopy(mats, accentHex) {
     0, clearY + 0.08, 0
   )));
 
-  // Bingkai lampu plafon LED (6 unit: 3 di atas lajur masuk, 3 di atas lajur keluar)
+  // Bingkai lampu plafon LED (3 per lajur)
   const ledPos = [];
-  for (const lz of [-3.40, 3.40]) {
+  for (const lz of allLaneZs) {
     for (const lx of [-1.70, 0, 1.70]) {
       ledPos.push([lx, lz]);
       staticGrp.add(nm('canopyLedFrame', at(
@@ -191,13 +195,16 @@ export function buildCanopy(mats, accentHex) {
   mergeStaticByMaterial(staticGrp, 'canopyStructure', { recursive: true });
   canopyGrp.add(staticGrp);
 
-  // Panel lensa LED plafon emisif (tidak digabung agar emissive menyala bersih)
-  for (const [lx, lz] of ledPos) {
-    const led = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.30), mats.ledWhite);
-    led.rotation.x = Math.PI / 2;
-    led.position.set(lx, clearY - 0.012, lz);
-    canopyGrp.add(nm('canopyLedLens', led));
-  }
+  // Panel lensa LED plafon emisif (digabung ke 1 mesh agar hemat draw call pada 6-lajur)
+  const ledGeos = ledPos.map(([lx, lz]) => {
+    const g = new THREE.PlaneGeometry(0.86, 0.30);
+    g.rotateX(Math.PI / 2);
+    g.translate(lx, clearY - 0.012, lz);
+    return g;
+  });
+  const ledMerged = mergeGeometries(ledGeos, false);
+  for (const g of ledGeos) g.dispose();
+  if (ledMerged) canopyGrp.add(nm('canopyLedLens', new THREE.Mesh(ledMerged, mats.ledWhite)));
 
   // Papan nama terminal & rambu MAKS 5,0 m di kedua muka fasia (-X & +X)
   const bannerTex = makeSignBannerTex(accentHex);
@@ -212,7 +219,7 @@ export function buildCanopy(mats, accentHex) {
       canopyGrp.add(nm('canopySign', sign));
     }
     if (clearTex) {
-      for (const lz of [-3.40, 3.40]) {
+      for (const lz of allLaneZs) {
         const cs = decal(0.68, 0.68, clearTex, { transparent: false });
         cs.position.set(faceX, clearY + fasciaH / 2, lz);
         cs.rotation.y = rotY;

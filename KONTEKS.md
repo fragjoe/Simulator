@@ -2,7 +2,7 @@
 
 > Baca file ini di awal setiap sesi, bersama `AGENTS.md`.
 > `catatan`/arsip lengkap ada di `catatan/HISTORI.md` (`§56+`, ±620 baris; arsip `§1–§55` di `catatan/HISTORI-arsip-01-55.md`). **Jangan dibaca penuh**: buka bagian yang dirujuk saja (nomor bagian ditulis "§N").
-> Perbarui file ini setiap selesai satu langkah kerja. Terakhir diperbarui: 13 Desember 2026.
+> Perbarui file ini setiap selesai satu langkah kerja. Terakhir diperbarui: 18 Desember 2026.
 
 ---
 
@@ -57,24 +57,24 @@ serve.py                         server lokal tanpa cache + live reload + POST /
 src/viewer/                      viewer.js (environment outdoor, GTAO, Animation player, preset JSON/localStorage, sidebar kiri berkategori + cari + hide, kompas Utara dinamis di View & Edit), qc.js (klik via mergedParts, tembus lapis 1/N, hover 3D, V/Shift+V), editor.js (Mode Edit: koreksi bagian tanpa merge → Salin prompt untuk AI, §93), world-editor.js (Mode Edit tata letak Dunia), ui.css
 src/core/                        materials.js (tekstur prosedural deterministik: cat, pelat las, baja, karet, kisi grating, beton), helpers.js (BEVEL, BEVEL_PRESET, rbox, lathe, tube, pipeBetween, ibeam, gussetPlate, roundedEar, applyBoxUV, extrude terkompensasi, mergeStaticByMaterial ber-peta bagian mergedParts, mergeStaticUpright untuk grup miring, …), asset.js, anim.js, rng.js
 src/komponen/                    ladder.js, fasteners.js, sea.js, bulk-cargo.js, catenary.js
-src/dunia/                       Dunia Terminal Curah Kering Baru (8 modul: layout, optimasi, perairan, dermaga, daratan, jaringan-curah, gudang-gerbang, armada-kapal)
+src/dunia/                       Dunia Terminal Curah Kering Baru (11 modul: layout, optimasi, perairan, dermaga, daratan, jalan, trotoar, jalan-marka, jaringan-curah, gudang-gerbang, armada-kapal)
 src/assets/custom-presets.json   preset kustom yang disimpan user dari Viewer
-src/assets/muatan/container/     index.js, doors.js (C)
+src/assets/muatan/               container/ (C), material-stack/ (MS)
 src/assets/tambat/               bollard/ (B), fender/ (F), nav-buoy/ (NB)
-src/assets/infrastruktur/        quay/ (D), breakwater/ (P), weighbridge/ (W), control-building/ (CB), vts-tower/ (VT)
+src/assets/infrastruktur/        quay/ (D), breakwater/ (P), weighbridge/ (W), control-building/ (CB), vts-tower/ (VT), port-office/ (OB), sidewalk/ (SW)
 src/assets/alat/                 eco-hopper/ (H), grab-crane/ (G), ship-unloader/ (U), shiploader/ (L), grain-probe/ (GP), bagging-unit/ (BU)
 src/assets/kendaraan/            bulk-truck/ (T), wheel-loader/ (WL), forklift/ (FL), flatbed-truck/ (FT)
-src/assets/kapal/                bulk-carrier/ (K), barge/ (N), tugboat/ (A), floating-crane/ (FC), pilot-boat/ (PB), harbor-tug/ (HT)
+src/assets/kapal/                bulk-carrier/ (K), barge/ (N), tugboat/ (A), floating-crane/ (FC), pilot-boat/ (PB), harbor-tug/ (HT), jahre-viking/ (JV)
 src/assets/angkut/               enclosed-conveyor/ (V), bucket-elevator/ (E), transfer-tower/ (X), receiving-pit/ (RP)
-src/assets/properti/             high-mast-light/ (M), rail-buffer/ (R), gatehouse/ (GH)
-src/assets/simpan/grain-silo/    index.js, flat-silo.js, hopper-silo.js, warehouse.js (S)
+src/assets/properti/             high-mast-light/ (M), rail-buffer/ (R), gatehouse/ (GH), port-vegetation/ (TR), port-decor/ (PD)
+src/assets/simpan/               grain-silo/ (S), logistics-warehouse/ (WH)
 tools/spike/                     webgpu.html, webgpu.js, run-spike.mjs (spike WebGPU + uji partikel TSL)
-tools/qc/                        qc.mjs (pintu tunggal QC via browser Orca), runner.html, cek-dokumen.mjs, lib/ (orca-browser.mjs, cek-rutin.mjs, cek-dunia.mjs), aset/ (29 skrip QC mendalam per aset + batch-awal)
+tools/qc/                        qc.mjs (pintu tunggal QC via browser Orca), runner.html, cek-dokumen.mjs, lib/ (orca-browser.mjs, cek-rutin.mjs, cek-dunia.mjs), aset/ (31 skrip QC mendalam per aset + batch-awal)
 tools/render/                    kerangka folder (ditunda ke tahap berikutnya sesuai arahan user)
 profil/                          profil-proyek.md
 skills/inti/_bersama/            peta-skill.md, label-asal.md, aturan-anti-slop.md, konvensi-penamaan.md, anggaran-performa.md, daftar-cek-qc.md
 skills/inti/<skill>/SKILL.md     pencatat-referensi, spesifikasi-aset, bangun-aset, qc-anti-slop (stabil, disinkronkan saat ada aturan baru)
-pengetahuan/                     lingkup.md, model-domain.md, taksonomi.md, domain/curah-kering.md
+pengetahuan/                     lingkup.md, model-domain.md, taksonomi.md, standar-jalan-trotoar.md, domain/curah-kering.md
 referensi/                       katalog.md (templat + indeks), kartu/*.md (kartu REF per aset)
 spek/                            TEMPLAT-SPEK.md, dunia-curah-kering.md, adegan-curah-kering.md (+ spek per aset)
 catatan/                         HISTORI.md, HISTORI-arsip-01-55.md, glosarium.md, TEMUAN-blender-skills.md, temuan.md
@@ -84,7 +84,7 @@ catatan/                         HISTORI.md, HISTORI-arsip-01-55.md, glosarium.m
 
 ## 6. Masalah yang diketahui (belum diperbaiki)
 
-- **Dunia (`src/dunia/`):** overlap `S1..S4 ↔ RP_pit` & `VT_main` telah tuntas diperbaiki (`0` overlap, §121); utang aset lama (`C, B, F, P`) sudah lulus audit (§81) & menunggu QC visual user.
+- **Dunia (`src/dunia/`):** overlap `S1..S4 ↔ RP_pit` tuntas (`0` overlap, §121); utang aset lama (`C, B, F, P`) lulus audit (§81) & menunggu QC visual user; cek lama `R-COORD-01` (`VT < WH`) di `cek-dunia.mjs` masih gagal karena `VT_main` sudah dipindah ke sisi kanan pelabuhan (belum disinkronkan).
 
 ## 7. Urutan langkah berikutnya (disetujui sebagai rencana, tiap langkah tetap menunggu instruksi user)
 
@@ -110,16 +110,16 @@ catatan/                         HISTORI.md, HISTORI-arsip-01-55.md, glosarium.m
 16. ✅ **`W` Jembatan Timbang** (`18,3/24,4 m`, ramp 5%) & **`L` Shiploader** (`800/1.400 TPH`, rel `12 m`): QC Playwright, `cek-faceting` & `cek-box3` lulus 100%. **Menunggu QC visual user.** (§96–97)
 17. ✅ **`A` Kapal Tunda** (`1.200/2.000/3.200 HP`, tipe towing, tali `towLineOut` ke `N.towPoint`): QC Playwright, `cek-faceting` (`0` Major) & `cek-box3` lulus 100%. **Menunggu QC visual user.** (§100)
 18. ✅ **3 Aset Properti (`X` Transfer Tower, `M` High-Mast Light, `R` Rail Buffer):** selesai teknis (`0` Major/`0` Minor, Box3 gap `0,000 m`); `X` (§115) dipecah 4 modul `≤ 225` baris + lulus QC visual 8 sudut. **Menunggu QC visual user.** (§101, §115)
-19. 🔄 **Dunia Curah Kering (Baru · WebGPU):** redesain conveyor khusus Dermaga Barat + Silo (`0` conveyor Dermaga Utama; Masuk `U+RP → E_in/E_west`, Keluar 8 silo → `X_reclaim_south/north → X_load → L`, tanpa `E_out`), `SH1..SH4` ATRET Tipper `9,3 m`, `RP1/RP2` rata aspal, & `blueprint.html` (`0` konflik). Lulus `qc.mjs dunia` (`0` error/overlap WebGPU & WebGL2) + QC visual corong. **Menunggu QC visual user.** (§108–109, §121)
+19. 🔄 **Dunia Curah Kering (Baru · WebGPU):** Dermaga Barat + Silo (`2× E`, 9 menara, `F_WEST_PIER` + bundaran), Area Tengah (`WH_transit`, `MS`, `C`, `G2`), Zona Timur (`S`, `WL`, `WH_hub`, `BU`, putar balik timur), Zona Kendali (`VT`, `CB`, `OB`), trotoar kontinu `SW` (`0` sambungan), jalan 2 lajur sudut asli + 25 zebra cross & aspal halus. **Menunggu QC visual user.** (§108–140)
 20. ✅ **7 Aset Tambahan Batch A (`RP, WL, GP, GH`) & Batch B (`CB, BU, FC`) — total 27 aset di Viewer:** seluruhnya lulus 100% QC browser Orca, `faceting` (`0` Major), `box3` (`0,000 m`), & `cek-dokumen`; `WL` (§112) & `RP` (§113) selesai revisi bentuk, QC visual, & simulasi tanah (`0` Major/`0` Minor). **Menunggu putusan visual user.** (§103, §112–113)
-21. ✅ **6 Aset Pelengkap (`FL, FT, NB, PB, HT, VT`) — total 33 aset:** selesai bangun & revisi QC (`VT` koplanar, `NB`/`HT` *outward normal*, `PB` UV + kaca, `FL` kap/kokpit/belok `±75°`, `FT` §114 kabin berinterior + braket underrun + sabuk dek); lulus 100% QC browser Orca, `faceting` (`0` Major), `box3` (`0,000 m`), & `cek-dokumen`. **Menunggu QC visual user.** (§104–105, §114)
+21. ✅ **Pelengkap (`FL..VT`), Portacaba (`MS, WH`), Kantor (`OB`), Tumbuhan (`TR`), Dekorasi (`PD`) & Trotoar (`SW`) — 40 aset:** `FL..PD` (§104–134) & **`SW` Trotoar & Kanstin** (4 bentuk + parameter lengkap, 6 preset, `0M/0m`, `gap 0 m`, §135) lulus 100% QC Orca. **Menunggu QC visual user.**
+22. **JV · Kapal Tanker Jahre Viking** (REF-042, §129–130) memiliki empat preset, muatan 0–100%, radar, dua derek dan jangkar. QC rutin 37/37 dan uji JV lulus. [QC visual](out/qc/visual/jv/laporan.html) masih menemukan masalah tangga serta perbedaan detail dek. Uji coba img2threejs khusus JV. QC Dunia masih gagal pada urutan VTS dan gudang di kedua backend.
 
 **Alat bantu QC:** 🔄 **Mode Edit Viewer** (§93): langkah 1 (View/Edit, pohon bagian, gizmo, tarik sisi, panel angka, batal/ulang, Salin prompt), langkah 3 (pengaman melayang/tembus), & perapihan UI selaras mode View (dock toggle, folder lipat, info statistik, bar sembunyi/isolasi, teks ringkas) selesai & lulus uji headless; berikutnya versi 2 (manusia patokan, overlay foto, sapu joint, ukur jarak). **Menunggu QC visual user.**
 
 **Skill inti alur aset** (`pencatat-referensi`, `spesifikasi-aset`, `bangun-aset`, `qc-anti-slop`) sudah stabil & disinkronkan tiap promosi aturan dari `catatan/temuan.md` (terakhir §120: perluasan `R-MESH-01/02`, `R-FORM-01`, `R-MATE-01`, `R-KIN-02`, `R-DETAIL-01`, `R-BULK-01`, `R-SMOOTH-01`, `R-COLL-02`). (§64, §84–86, §99, §105, §113, §120)
 
 ## 8. Prinsip inti yang sudah dipelajari (ringkas)
-
 - **Gerak digerakkan angka:** joint + waktu `t`; skenario hanya mengubah angka. Render video offline frame demi frame, harus deterministik (seed, tanpa `Date.now`). (§24, §26)
 - **Satu sumber kebenaran:** ukuran utama di satu tempat; yang lain dihitung darinya. (§18)
 - **Beban = segitiga + draw call:** LOD, merge, instancing; kehalusan lengkung (`R-SMOOTH-01`) didahulukan di atas penghematan segitiga paksa (`anggaran-performa.md` dilonggarkan). (§13, §49, §86)

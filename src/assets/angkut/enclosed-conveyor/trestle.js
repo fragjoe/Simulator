@@ -29,10 +29,11 @@ function addFooting(group, x, z, isTall, customPadH = null) {
 }
 
 export function computeSupportXs(spec) {
-  const { spanLength, configuration, tailX, headX } = spec;
+  const { spanLength, configuration, tailX, headX, tailEnclosed, headEnclosed } = spec;
   if (configuration === 'roof') return []; // ditopang pelana atap silo, tanpa kaki menembus silo
-  const firstX = tailX + 1.15;
-  const lastX = headX - 1.15;
+  const firstX = tailEnclosed ? tailX + 3.33 : tailX + 1.15;
+  const lastX = headEnclosed ? headX - 2.65 : headX - 1.15;
+  if (lastX <= firstX + 0.8) return [(firstX + lastX) / 2];
   if (configuration === 'gallery') {
     // Ruang bebas tengah ≥ 6,0 m agar truk curah T (lebar 2,5 m) leluasa lewat di kolong
     if (spanLength <= 18) return [firstX, lastX];
@@ -232,31 +233,38 @@ export function buildTrestleAndTruss(spec, worldRoot, runRoot) {
     const deckY = bedBeamBotY + 0.09;
     const innerEdgeZ = -halfW - 0.10;
     const outerEdgeZ = catwalkZ - walkwayW / 2;
+    const catStart = spec.tailEnclosed ? Math.min(runLen * 0.4, 2.55) : 0;
+    const catEnd = spec.headEnclosed ? Math.max(catStart + 1.5, runLen - 2.00) : runLen;
+    const catLen = catEnd - catStart;
+    const catMid = (catStart + catEnd) / 2;
 
     staticRun.add(nm('catwalkStringer', at(
-      rbox(runLen, 0.09, 0.06, M.darkSteel, BEVEL_PRESET.steel),
-      runLen / 2, deckY - 0.03, outerEdgeZ
+      rbox(catLen, 0.09, 0.06, M.darkSteel, BEVEL_PRESET.steel),
+      catMid, deckY - 0.03, outerEdgeZ
     )));
     staticRun.add(nm('catwalkStringer', at(
-      rbox(runLen, 0.09, 0.06, M.darkSteel, BEVEL_PRESET.steel),
-      runLen / 2, deckY - 0.03, innerEdgeZ
+      rbox(catLen, 0.09, 0.06, M.darkSteel, BEVEL_PRESET.steel),
+      catMid, deckY - 0.03, innerEdgeZ
     )));
 
     for (let i = 0; i < nMod; i++) {
-      const sx = (i + 0.5) * actualStep;
+      const g0 = Math.max(catStart, i * actualStep);
+      const g1 = Math.min(catEnd, (i + 1) * actualStep);
+      const gLen = g1 - g0;
+      if (gLen < 0.06) continue;
       staticRun.add(nm('catwalkGrating', at(
-        rbox(actualStep - 0.02, 0.035, walkwayW - 0.04, M.grating, BEVEL_PRESET.plate),
-        sx, deckY, catwalkZ
+        rbox(gLen - 0.02, 0.035, walkwayW - 0.04, M.grating, BEVEL_PRESET.plate),
+        (g0 + g1) / 2, deckY, catwalkZ
       )));
     }
     // Titik bukaan gerbang resmi di pagar & papan tepi catwalk untuk pintu masuk tangga (0 halangan, kompensasi miring 15°!)
     const hasGroundLadder = configuration !== 'roof';
-    const headCatS = runLen - 1.0;
-    const gateCenterS = (configuration === 'inclined' || configuration === 'gallery') ? headCatS : 2.2;
+    const headCatS = spec.headEnclosed ? Math.max(catStart + 1.2, catEnd - 1.0) : runLen - 1.0;
+    const gateCenterS = (configuration === 'inclined' || configuration === 'gallery') ? headCatS : catStart + 2.2;
     const slopeShift = configuration === 'inclined' ? 0.34 : 0;
-    const gateS0 = hasGroundLadder ? Math.max(0.25, gateCenterS - 0.40) : -1;
-    const gateS1 = hasGroundLadder ? Math.min(runLen - 0.25, gateCenterS + 0.40 + slopeShift) : -1;
-    const railSpans = hasGroundLadder ? [[0, gateS0], [gateS1, runLen]] : [[0, runLen]];
+    const gateS0 = hasGroundLadder ? Math.max(catStart + 0.25, gateCenterS - 0.40) : -1;
+    const gateS1 = hasGroundLadder ? Math.min(catEnd - 0.25, gateCenterS + 0.40 + slopeShift) : -1;
+    const railSpans = hasGroundLadder ? [[catStart, gateS0], [gateS1, catEnd]] : [[catStart, catEnd]];
 
     for (const [seg0, seg1] of railSpans) {
       const segL = seg1 - seg0;
@@ -268,34 +276,41 @@ export function buildTrestleAndTruss(spec, worldRoot, runRoot) {
     }
 
     const railH = 1.10;
-    for (let i = 0; i <= nMod; i++) {
-      const sx = i * actualStep;
-      const armLen = Math.abs(outerEdgeZ - (-trussHalfW));
+    const armLen = Math.abs(outerEdgeZ - (-trussHalfW));
+    const tMin = (configuration === 'gallery' || configuration === 'roof') ? 0 : trussStartS;
+    const addCatSupportAt = (sx, withPost = true) => {
       staticRun.add(nm('catwalkBracket', at(
         rbox(0.07, 0.08, armLen + 0.08, M.darkSteel, BEVEL_PRESET.steel),
         sx, bedBeamBotY + 0.04, -trussHalfW - armLen / 2
       )));
-      if (useUnderTruss && sx >= ((configuration === 'gallery' || configuration === 'roof') ? 0 : trussStartS)) {
+      if (useUnderTruss && sx >= tMin) {
         staticRun.add(nm('catwalkBrace', pipeBetween(
           new THREE.Vector3(sx, bedBeamBotY + 0.02, outerEdgeZ + 0.10),
           new THREE.Vector3(sx, bedBeamBotY - 0.36, -trussHalfW),
           0.024, M.darkSteel
         )));
       }
-      // Lewati tiang pagar yang jatuh di tengah bukaan pintu masuk tangga
-      if (hasGroundLadder && sx > gateS0 + 0.06 && sx < gateS1 - 0.06) continue;
-      staticRun.add(nm('catwalkPost', at(
-        rbox(0.048, railH, 0.048, M.safetyYel, BEVEL_PRESET.plate),
-        sx, deckY + railH / 2, outerEdgeZ
-      )));
+      if (withPost && !(hasGroundLadder && sx > gateS0 + 0.06 && sx < gateS1 - 0.06)) {
+        staticRun.add(nm('catwalkPost', at(
+          rbox(0.048, railH, 0.048, M.safetyYel, BEVEL_PRESET.plate),
+          sx, deckY + railH / 2, outerEdgeZ
+        )));
+      }
+    };
+    for (let i = 0; i <= nMod; i++) {
+      const sx = i * actualStep;
+      if (sx < catStart - 0.05 || sx > catEnd + 0.05) continue;
+      addCatSupportAt(sx);
     }
+    if (spec.tailEnclosed) addCatSupportAt(catStart);
+    if (spec.headEnclosed) addCatSupportAt(catEnd);
     // 2 tiang kusen gerbang di tepi bukaan tangga + 2 tiang ujung dalam di kedua ujung catwalk (0 rel ujung melayang!)
     if (hasGroundLadder) {
       for (const gx of [gateS0, gateS1]) {
         staticRun.add(nm('catwalkPost', at(rbox(0.048, railH, 0.048, M.safetyYel, BEVEL_PRESET.plate), gx, deckY + railH / 2, outerEdgeZ)));
       }
     }
-    for (const endX of [0, runLen]) {
+    for (const endX of [catStart, catEnd]) {
       staticRun.add(nm('catwalkEndPost', at(rbox(0.048, railH, 0.048, M.safetyYel, BEVEL_PRESET.plate), endX, deckY + railH / 2, innerEdgeZ)));
     }
 
@@ -309,13 +324,13 @@ export function buildTrestleAndTruss(spec, worldRoot, runRoot) {
         )));
       }
       staticRun.add(nm('catwalkEndRail', pipeBetween(
-        new THREE.Vector3(0, ry, outerEdgeZ),
-        new THREE.Vector3(0, ry, innerEdgeZ),
+        new THREE.Vector3(catStart, ry, outerEdgeZ),
+        new THREE.Vector3(catStart, ry, innerEdgeZ),
         0.022, M.safetyYel
       )));
       staticRun.add(nm('catwalkEndRail', pipeBetween(
-        new THREE.Vector3(runLen, ry, outerEdgeZ),
-        new THREE.Vector3(runLen, ry, innerEdgeZ),
+        new THREE.Vector3(catEnd, ry, outerEdgeZ),
+        new THREE.Vector3(catEnd, ry, innerEdgeZ),
         0.022, M.safetyYel
       )));
     }
@@ -379,7 +394,7 @@ export function buildTrestleAndTruss(spec, worldRoot, runRoot) {
         }
       }
     } else {
-      const lowX = tailX + 2.2;
+      const lowX = tailX + catStart + 2.2;
       const lowY = tailY + deckY;
       const steps = 3;
       const stepD = 0.24;

@@ -23,9 +23,18 @@ export function buildStructureAndCladding(R, ctx, mats) {
   const {
     H, W, D, hw, hd, openLower, pedH, plateT, colBaseY, eaveY, colH, colSize,
     platformY, cladBotY, dLeft, dRight, dBot, dTop, winX, winY, winSize,
-    roofOverhang, roofRise, halfSpanZ, roofYAt,
+    roofOverhang, roofRise, halfSpanZ, roofYAt, throughWall, portals = [],
   } = ctx;
   const { wallMat, frameMat, chuteMat, glassMat, beaconMat } = mats;
+
+  const portalHolesFor = (face) => portals
+    .filter((pt) => pt.face === face)
+    .map((pt) => {
+      const u = pt.u ?? 0;
+      const w = pt.w ?? 1.56;
+      const h = pt.h ?? 1.76;
+      return { uMin: u - w / 2, uMax: u + w / 2, vMin: pt.y - h / 2, vMax: pt.y + h / 2, u, y: pt.y, w, h };
+    });
 
   // === 1. RANGKA STRUKTURAL H-BEAM + PONDASI + PENGAKU ===
   const frameGrp = new THREE.Group();
@@ -48,16 +57,21 @@ export function buildStructureAndCladding(R, ctx, mats) {
     }
   }
 
-  // Balok pengikat horizontal per ~3 m + eave + lantai platform
+  // Balok pengikat horizontal per ~3 m + eave + lantai platform (lewati bila menabrak bukaan portal)
   const girtLevels = [colBaseY + 0.14, platformY - 0.09, eaveY - 0.10];
   if (eaveY - platformY > 4.2) girtLevels.push((platformY + eaveY) / 2);
   if (platformY - colBaseY > 3.8) girtLevels.push((colBaseY + platformY) / 2);
+  const faceClearOfPortal = (face, y) => !portalHolesFor(face).some((h) => y >= h.vMin - 0.14 && y <= h.vMax + 0.14);
   for (const gy of girtLevels) {
     for (const sz of [-1, 1]) {
-      frameGrp.add(nm('girtBeam', at(ibeam(0.16, 0.20, W - colSize, frameMat, { axis: 'x' }), 0, gy, sz * colOffZ)));
+      if (faceClearOfPortal(sz < 0 ? '-z' : '+z', gy)) {
+        frameGrp.add(nm('girtBeam', at(ibeam(0.16, 0.20, W - colSize, frameMat, { axis: 'x' }), 0, gy, sz * colOffZ)));
+      }
     }
     for (const sx of [-1, 1]) {
-      frameGrp.add(nm('girtBeam', at(ibeam(0.16, 0.20, D - colSize, frameMat, { axis: 'z' }), sx * colOffX, gy, 0)));
+      if (faceClearOfPortal(sx < 0 ? '-x' : '+x', gy)) {
+        frameGrp.add(nm('girtBeam', at(ibeam(0.16, 0.20, D - colSize, frameMat, { axis: 'z' }), sx * colOffX, gy, 0)));
+      }
     }
   }
 
@@ -89,46 +103,103 @@ export function buildStructureAndCladding(R, ctx, mats) {
     for (const [pa, pb] of pairs) frameGrp.add(pipeBetween(pa, pb, 0.042, frameMat, 'diagBrace'));
   }
 
-  // Lantai internal ruang katup di ketinggian platform
-  frameGrp.add(nm('platformDeck', at(rbox(W - 0.18, 0.06, D - 0.18, M.grating, BEVEL_PRESET.plate), 0, platformY - 0.03, 0)));
+  // Lantai internal ruang katup di ketinggian platform (sisakan ruang tengah saat mode throughWall agar bebas conveyor)
+  if (throughWall) {
+    const walkD = Math.min(0.95, D * 0.30);
+    frameGrp.add(nm('platformDeck', at(rbox(W - 0.18, 0.06, walkD, M.grating, BEVEL_PRESET.plate), 0, platformY - 0.03, hd - 0.09 - walkD / 2)));
+  } else {
+    frameGrp.add(nm('platformDeck', at(rbox(W - 0.18, 0.06, D - 0.18, M.grating, BEVEL_PRESET.plate), 0, platformY - 0.03, 0)));
+  }
 
   mergeStaticByMaterial(frameGrp, 'structureFrame', { recursive: true });
   R.add(frameGrp);
 
-  // === 2. SELUBUNG DINDING BAJA BERGELOMBANG + BUKAAN PINTU & JENDELA + ATAP GABLE RAPAT ===
+  // === 2. SELUBUNG DINDING BAJA BERGELOMBANG + BUKAAN PINTU, JENDELA & PORTAL CONVEYOR + ATAP GABLE RAPAT ===
   const cladGrp = new THREE.Group();
   cladGrp.name = 'claddingShell';
   const wallH = eaveY - cladBotY;
   const wallMidY = cladBotY + wallH / 2;
   const wallT = 0.05;
 
-  // 3 dinding penuh (-Z, -X, +X)
-  cladGrp.add(nm('wallPanel', at(rbox(W - 0.06, wallH, wallT, wallMat, BEVEL_PRESET.plate), 0, wallMidY, -hd + 0.03)));
-  cladGrp.add(nm('wallPanel', at(rbox(wallT, wallH, D - 0.06, wallMat, BEVEL_PRESET.plate), -hw + 0.03, wallMidY, 0)));
-  cladGrp.add(nm('wallPanel', at(rbox(wallT, wallH, D - 0.06, wallMat, BEVEL_PRESET.plate), hw - 0.03, wallMidY, 0)));
-
-  // Dinding depan (+Z) dengan 2 bukaan fisik nyata: pintu inspeksi (kiri) & jendela intip (kanan) (R-MESH-01)
-  const leftEdge = -hw + 0.03;
-  const rightEdge = hw - 0.03;
   const wLeft = winX - winSize / 2;
   const wRight = winX + winSize / 2;
   const wBot = winY - winSize / 2;
   const wTop = winY + winSize / 2;
-  const addFrontRect = (x0, x1, y0, y1) => {
-    const rw = x1 - x0;
-    const rh = y1 - y0;
-    if (rw > 0.04 && rh > 0.04) {
-      cladGrp.add(nm('wallPanel', at(rbox(rw, rh, wallT, wallMat, BEVEL_PRESET.plate), (x0 + x1) / 2, (y0 + y1) / 2, hd - 0.03)));
+
+  // Bangun dinding berlubang fisik seragam (R-MESH-01) untuk keempat sisi:
+  // sumbu horizontal u ∈ [uMin, uMax], vertikal v ∈ [cladBotY, eaveY], dan daftar lubang persegi.
+  const buildWallWithHoles = (face, holes) => {
+    const isZ = face === '-z' || face === '+z';
+    const uMin = isZ ? -hw + 0.03 : -hd + 0.03;
+    const uMax = isZ ? hw - 0.03 : hd - 0.03;
+    const planePos = face === '-z' ? -hd + 0.03 : face === '+z' ? hd - 0.03 : face === '-x' ? -hw + 0.03 : hw - 0.03;
+    const clipped = holes.map((h) => ({
+      uMin: Math.max(uMin, h.uMin),
+      uMax: Math.min(uMax, h.uMax),
+      vMin: Math.max(cladBotY, h.vMin),
+      vMax: Math.min(eaveY, h.vMax),
+    })).filter((h) => h.uMax > h.uMin + 0.02 && h.vMax > h.vMin + 0.02);
+
+    const us = [...new Set([uMin, uMax, ...clipped.flatMap((h) => [h.uMin, h.uMax])])].sort((a, b) => a - b);
+    const vs = [...new Set([cladBotY, eaveY, ...clipped.flatMap((h) => [h.vMin, h.vMax])])].sort((a, b) => a - b);
+    for (let i = 0; i < us.length - 1; i++) {
+      const ua = us[i], ub = us[i + 1], uw = ub - ua;
+      if (uw < 0.04) continue;
+      for (let j = 0; j < vs.length - 1; j++) {
+        const va = vs[j], vb = vs[j + 1], vh = vb - va;
+        if (vh < 0.04) continue;
+        const uc = (ua + ub) / 2, vc = (va + vb) / 2;
+        if (clipped.some((h) => uc > h.uMin && uc < h.uMax && vc > h.vMin && vc < h.vMax)) continue;
+        const m = isZ
+          ? at(rbox(uw, vh, wallT, wallMat, BEVEL_PRESET.plate), uc, vc, planePos)
+          : at(rbox(wallT, vh, uw, wallMat, BEVEL_PRESET.plate), planePos, vc, uc);
+        cladGrp.add(nm('wallPanel', m));
+      }
     }
   };
-  // Kolom kiri pintu, strip pintu (bawah & atas), strip antara pintu & jendela, strip jendela (bawah & atas), kolom kanan jendela
-  addFrontRect(leftEdge, dLeft, cladBotY, eaveY);
-  addFrontRect(dLeft, dRight, cladBotY, dBot);
-  addFrontRect(dLeft, dRight, dTop, eaveY);
-  addFrontRect(dRight, wLeft, cladBotY, eaveY);
-  addFrontRect(wLeft, wRight, cladBotY, wBot);
-  addFrontRect(wLeft, wRight, wTop, eaveY);
-  addFrontRect(wRight, rightEdge, cladBotY, eaveY);
+
+  const frontHoles = [
+    { uMin: dLeft, uMax: dRight, vMin: dBot, vMax: dTop },
+    { uMin: wLeft, uMax: wRight, vMin: wBot, vMax: wTop },
+    ...portalHolesFor('+z'),
+  ];
+  const holesByFace = {
+    '-z': portalHolesFor('-z'),
+    '+z': frontHoles,
+    '-x': portalHolesFor('-x'),
+    '+x': portalHolesFor('+x'),
+  };
+  for (const face of ['-z', '+z', '-x', '+x']) buildWallWithHoles(face, holesByFace[face]);
+
+  // Kerah bingkai portal 4 sisi rata dinding untuk setiap conveyor yang menembus menara
+  for (const face of ['-z', '+z', '-x', '+x']) {
+    const isZ = face === '-z' || face === '+z';
+    const planeOut = face === '-z' ? -hd : face === '+z' ? hd : face === '-x' ? -hw : hw;
+    const ft = 0.075, fd = 0.16;
+    for (const pHole of portalHolesFor(face)) {
+      const { u, y: py, w: pw, h: ph } = pHole;
+      const v0 = Math.max(cladBotY, py - ph / 2);
+      const v1 = Math.min(eaveY, py + ph / 2);
+      const pvh = v1 - v0;
+      const pvc = (v0 + v1) / 2;
+      if (pvh < 0.10) continue;
+      if (isZ) {
+        cladGrp.add(nm('portalFrame', at(rbox(pw + ft * 2, ft, fd, M.darkSteel, BEVEL_PRESET.plate), u, v1 + ft / 2 - 0.01, planeOut)));
+        if (v0 > cladBotY + 0.05) {
+          cladGrp.add(nm('portalFrame', at(rbox(pw + ft * 2, ft, fd, M.darkSteel, BEVEL_PRESET.plate), u, v0 - ft / 2 + 0.01, planeOut)));
+        }
+        cladGrp.add(nm('portalFrame', at(rbox(ft, pvh, fd, M.darkSteel, BEVEL_PRESET.plate), u - pw / 2 - ft / 2 + 0.01, pvc, planeOut)));
+        cladGrp.add(nm('portalFrame', at(rbox(ft, pvh, fd, M.darkSteel, BEVEL_PRESET.plate), u + pw / 2 + ft / 2 - 0.01, pvc, planeOut)));
+      } else {
+        cladGrp.add(nm('portalFrame', at(rbox(fd, ft, pw + ft * 2, M.darkSteel, BEVEL_PRESET.plate), planeOut, v1 + ft / 2 - 0.01, u)));
+        if (v0 > cladBotY + 0.05) {
+          cladGrp.add(nm('portalFrame', at(rbox(fd, ft, pw + ft * 2, M.darkSteel, BEVEL_PRESET.plate), planeOut, v0 - ft / 2 + 0.01, u)));
+        }
+        cladGrp.add(nm('portalFrame', at(rbox(fd, pvh, ft, M.darkSteel, BEVEL_PRESET.plate), planeOut, pvc, u - pw / 2 - ft / 2 + 0.01)));
+        cladGrp.add(nm('portalFrame', at(rbox(fd, pvh, ft, M.darkSteel, BEVEL_PRESET.plate), planeOut, pvc, u + pw / 2 + ft / 2 - 0.01)));
+      }
+    }
+  }
 
   // Kusen pintu baja gelap 4 sisi (termasuk ambang bawah)
   const frameT = 0.06;
@@ -146,41 +217,48 @@ export function buildStructureAndCladding(R, ctx, mats) {
   cladGrp.add(nm('windowFrame', at(rbox(wfT, winSize, 0.085, M.darkSteel, BEVEL_PRESET.plate), wLeft - wfT / 2 + 0.01, winY, hd - 0.01)));
   cladGrp.add(nm('windowFrame', at(rbox(wfT, winSize, 0.085, M.darkSteel, BEVEL_PRESET.plate), wRight + wfT / 2 - 0.01, winY, hd - 0.01)));
 
-  // Rusuk vertikal bergelombang keempat dinding (melewati rapi bukaan pintu & jendela)
-  const ribStep = 0.36;
-  const ribCountX = Math.floor((W - 0.5) / ribStep);
-  for (let i = 0; i <= ribCountX; i++) {
-    const rx = -hw + 0.25 + i * ((W - 0.5) / Math.max(1, ribCountX));
-    cladGrp.add(nm('wallRib', at(rbox(0.045, wallH - 0.06, 0.032, wallMat, BEVEL_PRESET.plate), rx, wallMidY, -hd - 0.004)));
-    const inDoor = rx >= dLeft - 0.06 && rx <= dRight + 0.06;
-    const inWin = rx >= wLeft - 0.06 && rx <= wRight + 0.06;
-    if (!inDoor && !inWin) {
-      cladGrp.add(nm('wallRib', at(rbox(0.045, wallH - 0.06, 0.032, wallMat, BEVEL_PRESET.plate), rx, wallMidY, hd + 0.004)));
-    } else if (inWin) {
-      // Rusuk terputus rapi di bawah & atas jendela intip
-      const bh = wBot - 0.04 - cladBotY;
-      if (bh > 0.08) cladGrp.add(nm('wallRib', at(rbox(0.045, bh, 0.032, wallMat, BEVEL_PRESET.plate), rx, cladBotY + bh / 2, hd + 0.004)));
-      const th = eaveY - 0.03 - (wTop + 0.04);
-      if (th > 0.08) cladGrp.add(nm('wallRib', at(rbox(0.045, th, 0.032, wallMat, BEVEL_PRESET.plate), rx, wTop + 0.04 + th / 2, hd + 0.004)));
-    } else if (inDoor) {
-      const bh = dBot - 0.03 - cladBotY;
-      if (bh > 0.08) cladGrp.add(nm('wallRib', at(rbox(0.045, bh, 0.032, wallMat, BEVEL_PRESET.plate), rx, cladBotY + bh / 2, hd + 0.004)));
-      const th = eaveY - 0.03 - (dTop + 0.04);
-      if (th > 0.08) cladGrp.add(nm('wallRib', at(rbox(0.045, th, 0.032, wallMat, BEVEL_PRESET.plate), rx, dTop + 0.04 + th / 2, hd + 0.004)));
+  // Rusuk vertikal bergelombang keempat dinding (terputus rapi melewati semua bukaan pintu, jendela, & portal)
+  const addRibsForFace = (face, uSpan, outSign) => {
+    const isZ = face === '-z' || face === '+z';
+    const ribCount = Math.floor((uSpan - 0.5) / 0.36);
+    const holes = holesByFace[face];
+    const planeOut = (isZ ? hd : hw) + 0.004;
+    for (let i = 0; i <= ribCount; i++) {
+      const u = -uSpan / 2 + 0.25 + i * ((uSpan - 0.5) / Math.max(1, ribCount));
+      const blocking = holes.filter((h) => u >= h.uMin - 0.06 && u <= h.uMax + 0.06).sort((a, b) => a.vMin - b.vMin);
+      let cursor = cladBotY + 0.03;
+      for (const h of blocking) {
+        const segTop = h.vMin - 0.04;
+        if (segTop - cursor > 0.08) {
+          const rh = segTop - cursor;
+          const m = isZ
+            ? at(rbox(0.045, rh, 0.032, wallMat, BEVEL_PRESET.plate), u, cursor + rh / 2, outSign * planeOut)
+            : at(rbox(0.032, rh, 0.045, wallMat, BEVEL_PRESET.plate), outSign * planeOut, cursor + rh / 2, u);
+          cladGrp.add(nm('wallRib', m));
+        }
+        cursor = Math.max(cursor, h.vMax + 0.04);
+      }
+      const tailTop = eaveY - 0.03;
+      if (tailTop - cursor > 0.08) {
+        const rh = tailTop - cursor;
+        const m = isZ
+          ? at(rbox(0.045, rh, 0.032, wallMat, BEVEL_PRESET.plate), u, cursor + rh / 2, outSign * planeOut)
+          : at(rbox(0.032, rh, 0.045, wallMat, BEVEL_PRESET.plate), outSign * planeOut, cursor + rh / 2, u);
+        cladGrp.add(nm('wallRib', m));
+      }
     }
-  }
-  const ribCountZ = Math.floor((D - 0.5) / ribStep);
-  for (let i = 0; i <= ribCountZ; i++) {
-    const rz = -hd + 0.25 + i * ((D - 0.5) / Math.max(1, ribCountZ));
-    cladGrp.add(nm('wallRib', at(rbox(0.032, wallH - 0.06, 0.045, wallMat, BEVEL_PRESET.plate), -hw - 0.004, wallMidY, rz)));
-    cladGrp.add(nm('wallRib', at(rbox(0.032, wallH - 0.06, 0.045, wallMat, BEVEL_PRESET.plate), hw + 0.004, wallMidY, rz)));
-  }
+  };
+  addRibsForFace('-z', W, -1);
+  addRibsForFace('+z', W, 1);
+  addRibsForFace('-x', D, -1);
+  addRibsForFace('+x', D, 1);
 
-  // Lis pengikat horizontal tengah (girt trim) agar dinding tinggi lebih proporsional
+  // Lis pengikat horizontal (girt trim) — lewati bagian bawah jika terpotong portal bawah (apron)
   for (const ty of [cladBotY + 0.06, eaveY - 0.05]) {
-    cladGrp.add(nm('wallTrim', at(rbox(W + 0.04, 0.08, 0.05, M.darkSteel, BEVEL_PRESET.plate), 0, ty, -hd - 0.008)));
-    cladGrp.add(nm('wallTrim', at(rbox(0.05, 0.08, D + 0.04, M.darkSteel, BEVEL_PRESET.plate), -hw - 0.008, ty, 0)));
-    cladGrp.add(nm('wallTrim', at(rbox(0.05, 0.08, D + 0.04, M.darkSteel, BEVEL_PRESET.plate), hw + 0.008, ty, 0)));
+    const clearTrim = (face) => !holesByFace[face].some((h) => ty >= h.vMin - 0.06 && ty <= h.vMax + 0.06);
+    if (clearTrim('-z')) cladGrp.add(nm('wallTrim', at(rbox(W + 0.04, 0.08, 0.05, M.darkSteel, BEVEL_PRESET.plate), 0, ty, -hd - 0.008)));
+    if (clearTrim('-x')) cladGrp.add(nm('wallTrim', at(rbox(0.05, 0.08, D + 0.04, M.darkSteel, BEVEL_PRESET.plate), -hw - 0.008, ty, 0)));
+    if (clearTrim('+x')) cladGrp.add(nm('wallTrim', at(rbox(0.05, 0.08, D + 0.04, M.darkSteel, BEVEL_PRESET.plate), hw + 0.008, ty, 0)));
   }
 
   // Dinding segitiga atap (gable infill) rapat di ujung -X & +X (0 celah hujan!)
@@ -209,7 +287,7 @@ export function buildStructureAndCladding(R, ctx, mats) {
 
   // Ventilasi pengumpul debu di atap dengan kerb menapak penuh menembus bidang atap miring (0 melayang!)
   const ventX = hw * 0.50;
-  const ventZ = -hd * 0.38;
+  const ventZ = (ctx.hasTopInlet && (ctx.topInletZ ?? 0) < -0.2) ? hd * 0.38 : -hd * 0.38;
   const ventYLow = roofYAt(Math.abs(ventZ) + 0.30) - 0.10;
   const ventYTop = H + 0.28;
   const ventH = ventYTop - ventYLow;

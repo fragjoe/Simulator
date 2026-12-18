@@ -9,16 +9,65 @@ import { buildDaratan } from './daratan.js';
 import { buildJaringanCurah } from './jaringan-curah.js';
 import { buildGudangGerbang } from './gudang-gerbang.js';
 import { buildArmadaKapal } from './armada-kapal.js';
-import { LAYOUT_PRESETS, WORLD_QUICK_VIEWS, Y_DECK, RAIL, Z_FENDER } from './layout.js';
+import { LAYOUT_PRESETS, WORLD_QUICK_VIEWS, Y_DECK, RAIL, Z_FENDER, ROAD_WAYPOINTS, buildSmoothPath } from './layout.js';
 
 export { LAYOUT_PRESETS, WORLD_QUICK_VIEWS, Y_DECK, RAIL, Z_FENDER };
+
+// Overlay opsional garis alur kendaraan 3D dari ROAD_WAYPOINTS (default nonaktif, tanpa biaya saat mati)
+function buildRouteOverlay() {
+  const group = new THREE.Group();
+  group.name = 'penanda:alurTruk';
+  group.visible = false;
+  const COLORS = {
+    IN_GP: 0x22d3ee, IN_BYPASS: 0x06b6d4, A_APRON: 0xf59e0b,
+    B_HOPPER: 0xa855f7, C_RP: 0x22c55e, C_RP_BYPASS: 0x16a34a,
+    D_BAGGING: 0xfb923c, E_MATERIAL: 0xec4899, F_WEST_PIER: 0x3b82f6, OUT: 0xf43f5e,
+  };
+  const disposables = [];
+  const y = Y_DECK + 0.14;
+  const hw = 0.24;
+  for (const [key, wps] of Object.entries(ROAD_WAYPOINTS)) {
+    const pts = buildSmoothPath(wps, 10);
+    if (pts.length < 2) continue;
+    const pos = [], nor = [], uv = [], idx = [];
+    let uAcc = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const [x, z] = pts[i];
+      if (i > 0) uAcc += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]);
+      const prev = pts[Math.max(0, i - 1)];
+      const next = pts[Math.min(pts.length - 1, i + 1)];
+      let dx = next[0] - prev[0], dz = next[1] - prev[1];
+      const len = Math.hypot(dx, dz) || 1;
+      dx /= len; dz /= len;
+      const nx = -dz, nz = dx;
+      pos.push(x + nx * hw, y, z + nz * hw, x - nx * hw, y, z - nz * hw);
+      nor.push(0, 1, 0, 0, 1, 0);
+      uv.push(0, uAcc * 0.1, 1, uAcc * 0.1);
+      if (i < pts.length - 1) {
+        const b = i * 2;
+        idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    const mat = new THREE.MeshBasicMaterial({ color: COLORS[key] || 0xffffff, transparent: true, opacity: 0.78 });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.name = `penanda:rute_${key}`;
+    group.add(mesh);
+    disposables.push(geo, mat);
+  }
+  return { group, dispose: () => { for (const d of disposables) d.dispose?.(); } };
+}
 
 export function createDryBulkWorld(opts = {}) {
   const presetKey = opts.layoutPreset && LAYOUT_PRESETS[opts.layoutPreset] ? opts.layoutPreset : 'P1';
   const preset = LAYOUT_PRESETS[presetKey];
   const shipClass = opts.shipClass || preset.shipClass || 'Panamax';
   const cargoType = opts.cargoType || 'Gandum';
-  const cutawaySilo3 = opts.cutawaySilo3 !== false;
+  const cutawaySilo3 = Boolean(opts.cutawaySilo3);
   const showLaybyShip = opts.showLaybyShip !== false;
 
   const root = new THREE.Group();
@@ -49,6 +98,11 @@ export function createDryBulkWorld(opts = {}) {
   // 6. Armada Kapal Aktif (K/N), Service Berth (PB, 2× HT, A, FC), & Kapal Parkir Lay-by
   const armada = buildArmadaKapal(assets, { shipClass, cargoType, showLaybyShip });
   root.add(armada.group);
+
+  // 7. Penanda opsional Alur Truk 3D (toggle dari UI tanpa membangun ulang Dunia)
+  const routeOverlay = buildRouteOverlay();
+  routeOverlay.group.visible = Boolean(opts.showRoutes);
+  root.add(routeOverlay.group);
 
   // Pengaman UV WebGPU + optimasi castShadow objek mikro (< 0,65 m)
   root.traverse((o) => {
@@ -129,6 +183,11 @@ export function createDryBulkWorld(opts = {}) {
     perairan.dispose?.();
     dermaga.dispose?.();
     daratan.dispose?.();
+    routeOverlay.dispose?.();
+  }
+
+  function setShowRoutes(show) {
+    routeOverlay.group.visible = Boolean(show);
   }
 
   return {
@@ -138,6 +197,7 @@ export function createDryBulkWorld(opts = {}) {
     lighting,
     applyPreset,
     setTide,
+    setShowRoutes,
     update,
     dispose,
     getSummary() {

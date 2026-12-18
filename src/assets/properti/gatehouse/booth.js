@@ -39,22 +39,32 @@ function makeIslandShape(lengthX, widthZ) {
   return s;
 }
 
-// Bangun landasan jalan aspal, pulau tengah beton 9,0 x 2,6 x 0,18 m, dan 4 bollard.
-export function buildRoadAndIsland(mats) {
+// Bangun landasan jalan aspal, pulau tengah beton 9,0 x 2,6 x 0,18 m, pulau pemisah (jika 3+3 lajur), & bollard.
+export function buildRoadAndIsland(mats, layout = null) {
   const grp = new THREE.Group();
   grp.name = 'roadAndIsland';
 
+  const lanesPerSide = layout?.lanesPerSide ?? 1;
+  const inSign = layout?.inSign ?? -1; // default -1 (-Z lokal), 6-lajur +1 (+Z lokal = kanan saat rotY=-90°)
+  const outSign = -inSign;
+  const laneOffsets = layout?.laneOffsets ?? [3.40];
+  const splitterZs = layout?.splitterZs ?? [];
+  const roadSpanZ = layout?.roadSpanZ ?? 12.6;
+  const outerLineZ = layout?.outerLineZ ?? 5.46;
+
   // 1. Landasan jalan aspal tipis duduk rata di y = 0 (tebal 2 cm)
   const padT = 0.02;
-  grp.add(nm('roadPad', at(rbox(12.0, padT, 12.6, mats.asphalt, { bevel: 0 }), 0, padT / 2, 0)));
+  grp.add(nm('roadPad', at(rbox(12.0, padT, roadSpanZ, mats.asphalt, { bevel: 0 }), 0, padT / 2, 0)));
 
   // Garis tepi lajur & garis henti putih
-  for (const z of [-5.46, 5.46]) {
+  for (const z of [-outerLineZ, outerLineZ]) {
     grp.add(nm('laneLine', at(rbox(11.6, 0.004, 0.12, mats.markWhite, { bevel: 0 }), 0, padT + 0.002, z)));
   }
-  // Garis henti di depan jendela loket masing-masing lajur
-  grp.add(nm('stopLine', at(rbox(0.28, 0.004, 3.80, mats.markWhite, { bevel: 0 }), -1.65, padT + 0.002, -3.40)));
-  grp.add(nm('stopLine', at(rbox(0.28, 0.004, 3.80, mats.markWhite, { bevel: 0 }), 1.65, padT + 0.002, 3.40)));
+  const stopW = lanesPerSide > 1 ? 3.20 : 3.80;
+  for (const off of laneOffsets) {
+    grp.add(nm('stopLine', at(rbox(0.28, 0.004, stopW, mats.markWhite, { bevel: 0 }), -1.65, padT + 0.002, inSign * off)));
+    grp.add(nm('stopLine', at(rbox(0.28, 0.004, stopW, mats.markWhite, { bevel: 0 }), 1.65, padT + 0.002, outSign * off)));
+  }
 
   // 2. Pulau tengah beton 9,00 x 2,60 x 0,18 m berujung setengah lingkaran (📐 spek §2)
   const islandH = 0.18;
@@ -76,35 +86,52 @@ export function buildRoadAndIsland(mats) {
     }
   }
 
-  // 3. 4 Bollard pelindung di kedua ujung pulau (tinggi 0,95 m, 📐 spek §4)
-  const bollardPos = [
-    [-4.12, -0.58], [-4.12, 0.58],
-    [4.12, -0.58], [4.12, 0.58],
-  ];
-  for (const [bx, bz] of bollardPos) {
+  // Pulau pemisah ramping antar-lajur pada mode 3 Masuk + 3 Keluar (0,70 x 7,60 x 0,18 m)
+  const addBollard = (bx, bz) => {
     const bH = 0.95;
     grp.add(nm('islandBollard', at(cyl(0.09, 0.095, bH, mats.safetyYel), bx, islandH + bH / 2, bz)));
     grp.add(nm('bollardBase', at(cyl(0.14, 0.14, 0.03, mats.darkSteel), bx, islandH + 0.015, bz)));
     grp.add(nm('bollardBand', at(cyl(0.093, 0.093, 0.14, mats.darkSteel), bx, islandH + 0.66, bz)));
     grp.add(nm('bollardCap', at(cyl(0.075, 0.092, 0.04, mats.darkSteel), bx, islandH + bH + 0.02, bz)));
+  };
+
+  for (const sz of splitterZs) {
+    const sp = extrude(makeIslandShape(7.6, 0.70), islandH, mats.concrete, {
+      bevel: BEVEL_PRESET.concrete.bevel,
+      curveSegments: 16,
+      bevelSegments: 2,
+    });
+    sp.rotation.x = -Math.PI / 2;
+    sp.position.z = sz;
+    grp.add(nm('splitterIsland', sp));
+    for (const bx of [-3.40, 3.40]) addBollard(bx, sz);
   }
+
+  // 3. 4 Bollard pelindung di kedua ujung pulau tengah (tinggi 0,95 m, 📐 spek §4)
+  const bollardPos = [
+    [-4.12, -0.58], [-4.12, 0.58],
+    [4.12, -0.58], [4.12, 0.58],
+  ];
+  for (const [bx, bz] of bollardPos) addBollard(bx, bz);
 
   mergeStaticByMaterial(grp, 'roadAndIsland', { recursive: true });
 
   // Marka panah arah lajur (decal terpisah agar tidak digabung)
   const arrowInTex = makeLaneArrowTex(1);
   const arrowOutTex = makeLaneArrowTex(-1);
-  if (arrowInTex) {
-    const dIn = decal(2.2, 1.1, arrowInTex);
-    dIn.rotation.x = -Math.PI / 2;
-    dIn.position.set(-4.1, padT + 0.005, -3.40);
-    grp.add(nm('laneArrowIn', dIn));
-  }
-  if (arrowOutTex) {
-    const dOut = decal(2.2, 1.1, arrowOutTex);
-    dOut.rotation.x = -Math.PI / 2;
-    dOut.position.set(4.1, padT + 0.005, 3.40);
-    grp.add(nm('laneArrowOut', dOut));
+  for (const off of laneOffsets) {
+    if (arrowInTex) {
+      const dIn = decal(2.2, 1.1, arrowInTex);
+      dIn.rotation.x = -Math.PI / 2;
+      dIn.position.set(-4.1, padT + 0.005, inSign * off);
+      grp.add(nm('laneArrowIn', dIn));
+    }
+    if (arrowOutTex) {
+      const dOut = decal(2.2, 1.1, arrowOutTex);
+      dOut.rotation.x = -Math.PI / 2;
+      dOut.position.set(4.1, padT + 0.005, outSign * off);
+      grp.add(nm('laneArrowOut', dOut));
+    }
   }
 
   return grp;

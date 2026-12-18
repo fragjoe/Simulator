@@ -176,3 +176,9 @@
 | Fifth wheel & kingpin | Sendi kopling putar di atas sasis traktor tempat leher semi-trailer menumpu dan berbelok |
 | Roll-over tarp | Sistem terpal gulung berbusur melengkung di atas bak/trailer untuk melindungi biji-bijian dari hujan |
 | Landing gear (trailer) | Sepasang kaki penyangga teleskopik di bawah depan trailer saat dilepas dari kepala traktor |
+| Miter 45° | Sambungan sudut 90° yang dipotong miring 45° agar dua ruas bertemu rapat tanpa tumpang tindih atau celah |
+| Cul-de-sac | Bundaran putar balik di ujung jalan buntu agar kendaraan bisa berbalik arah tanpa mundur |
+| Dropped curb / ramp | Potongan kanstin dan bidang miring landai di mulut zebra cross untuk akses pejalan kaki / kursi roda |
+| T-junction hairline | Celah sangat tipis selebar 1 piksel saat ujung satu poligon bertemu sisi tengah poligon lain tanpa berbagi titik (*vertex*) |
+| Alpha-cutout sprig | Lembaran tipis melengkung bertekstur ranting/daun dengan pemotongan transparan (*alphaTest*) untuk tajuk pohon yang ringan dan natural |
+| Swept path | Ruang sapuan lintasan roda dan bodi kendaraan panjang (mis. trailer 16 m) saat berbelok di tikungan |

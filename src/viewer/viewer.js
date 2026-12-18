@@ -19,6 +19,7 @@ import breakwater from '../assets/infrastruktur/breakwater/index.js';
 import ecoHopper from '../assets/alat/eco-hopper/index.js';
 import grabCrane from '../assets/alat/grab-crane/index.js';
 import bulkTruck from '../assets/kendaraan/bulk-truck/index.js';
+import jahreViking from '../assets/kapal/jahre-viking/index.js';
 import bulkCarrier from '../assets/kapal/bulk-carrier/index.js';
 import enclosedConveyor from '../assets/angkut/enclosed-conveyor/index.js';
 import grainSilo from '../assets/simpan/grain-silo/index.js';
@@ -44,15 +45,21 @@ import navBuoy from '../assets/tambat/nav-buoy/index.js';
 import pilotBoat from '../assets/kapal/pilot-boat/index.js';
 import harborTug from '../assets/kapal/harbor-tug/index.js';
 import vtsTower from '../assets/infrastruktur/vts-tower/index.js';
+import materialStack from '../assets/muatan/material-stack/index.js';
+import logisticsWarehouse from '../assets/simpan/logistics-warehouse/index.js';
+import portOffice from '../assets/infrastruktur/port-office/index.js';
+import portVegetation from '../assets/properti/port-vegetation/index.js';
+import portDecor from '../assets/properti/port-decor/index.js';
+import sidewalk from '../assets/infrastruktur/sidewalk/index.js';
 import { createDryBulkWorld, LAYOUT_PRESETS, WORLD_QUICK_VIEWS } from '../dunia/index.js';
 
 const REGISTRY = [
   container, bollard, fender, quay, breakwater, ecoHopper, grabCrane, bulkTruck,
-  bulkCarrier, enclosedConveyor, grainSilo, bucketElevator, transferTower,
+  bulkCarrier, jahreViking, enclosedConveyor, grainSilo, bucketElevator, transferTower,
   barge, weighbridge, shipUnloader, shiploader, tugboat, highMastLight, railBuffer,
   receivingPit, wheelLoader, grainProbe, gatehouse,
   controlBuilding, baggingUnit, floatingCrane, forklift, flatbedTruck, navBuoy,
-  pilotBoat, harborTug, vtsTower,
+  pilotBoat, harborTug, vtsTower, materialStack, logisticsWarehouse, portOffice, portVegetation, portDecor, sidewalk,
 ];
 
 // ---------- Renderer, scene, cahaya ----------
@@ -267,8 +274,9 @@ const state = {
   worldPreset: 'P1',
   worldShipClass: 'Panamax',
   worldCargoType: 'Gandum',
-  worldCutawaySilo3: true,
+  worldCutawaySilo3: false,
   worldShowLayby: true,
+  worldShowRoutes: false,
   worldTide: 0,
 };
 const isWorldMode = () => state.mode === 'Dunia';
@@ -384,7 +392,6 @@ function saveSession() {
         preset: state.worldPreset,
         shipClass: state.worldShipClass,
         cargoType: state.worldCargoType,
-        cutawaySilo3: state.worldCutawaySilo3,
         showLayby: state.worldShowLayby,
       },
       paramsById,
@@ -434,7 +441,6 @@ function loadSession() {
       if (data.world.preset && LAYOUT_PRESETS[data.world.preset]) state.worldPreset = data.world.preset;
       if (['Panamax', 'Supramax', 'Handysize', 'Barge'].includes(data.world.shipClass)) state.worldShipClass = data.world.shipClass;
       if (['Gandum', 'Jagung'].includes(data.world.cargoType)) state.worldCargoType = data.world.cargoType;
-      if (typeof data.world.cutawaySilo3 === 'boolean') state.worldCutawaySilo3 = data.world.cutawaySilo3;
       if (typeof data.world.showLayby === 'boolean') state.worldShowLayby = data.world.showLayby;
     }
 
@@ -526,14 +532,26 @@ function clearWorld() {
   worldElapsed = 0;
 }
 
+function syncWorldCameraNear() {
+  if (!isWorldMode()) return;
+  const dist = camera.position.distanceTo(controls.target);
+  // Presisi depth buffer 24-bit di jarak jauh (400–800 m) naik ~20x dengan near dinamis, tetap aman saat zoom dekat
+  const targetNear = Math.max(0.35, Math.min(dist * 0.02, 12.0));
+  if (Math.abs(camera.near - targetNear) > targetNear * 0.05) {
+    camera.near = targetNear;
+    camera.far = Math.max(4500, dist * 8);
+    camera.updateProjectionMatrix();
+  }
+}
+
 function applyWorldQuickView(viewId = 'overview') {
   const v = WORLD_QUICK_VIEWS.find((q) => q.id === viewId) ?? WORLD_QUICK_VIEWS[0];
   if (!v) return false;
   state.autoRotate = false;
   camera.position.set(...v.cam);
   controls.target.set(...v.target);
-  camera.near = 0.5;
   camera.far = 4500;
+  syncWorldCameraNear();
   camera.updateProjectionMatrix();
   controls.update();
   gui?.controllersRecursive().forEach((c) => c.updateDisplay());
@@ -585,6 +603,7 @@ function build({ reframe = true, forceWorldRebuild = false } = {}) {
         cargoType: state.worldCargoType,
         cutawaySilo3: state.worldCutawaySilo3,
         showLaybyShip: state.worldShowLayby,
+        showRoutes: state.worldShowRoutes,
       });
       scene.add(activeWorld.root);
       activeWorld.lighting?.applyToScene?.(scene, sun, hemi);
@@ -593,6 +612,7 @@ function build({ reframe = true, forceWorldRebuild = false } = {}) {
       activeWorld.applyPreset(state.worldPreset);
     }
     activeWorld.setTide(state.worldTide);
+    activeWorld.setShowRoutes?.(state.worldShowRoutes);
     refreshWorldShadow();
     ground.visible = false;
     camera.near = 0.5;
@@ -614,7 +634,7 @@ function build({ reframe = true, forceWorldRebuild = false } = {}) {
   if (state.mode === 'Galeri') {
     let x = 0;
     // Aset lingkungan/perairan besar (dengan laut sendiri) tidak ikut galeri darat
-    const defs = REGISTRY.filter((d) => !['quay', 'breakwater', 'bulkCarrier', 'barge', 'tugboat'].includes(d.id));
+    const defs = REGISTRY.filter((d) => !['quay', 'breakwater', 'bulkCarrier', 'jahreViking', 'barge', 'tugboat'].includes(d.id));
     for (const def of defs) {
       // Di galeri, konteks besar (kapal, laut) dimatikan supaya semua aset berdiri di lantai yang sama.
       const extra = def.id === 'bollard' ? { showRope: false } : {};
@@ -822,12 +842,12 @@ function applyDisplay() {
 
 // ---------- Daftar aset (sidebar kiri, bisa di-hide) ----------
 const LIST_GROUPS = [
-  { id: 'kapal', label: 'Kapal', icon: 'ship', ids: ['bulkCarrier', 'barge', 'tugboat'] },
+  { id: 'kapal', label: 'Kapal', icon: 'ship', ids: ['bulkCarrier', 'jahreViking', 'barge', 'tugboat'] },
   { id: 'alat', label: 'Alat Bongkar Muat', icon: 'crane', ids: ['ecoHopper', 'grabCrane', 'shipUnloader', 'shiploader'] },
-  { id: 'angkut', label: 'Angkut & Simpan', icon: 'building-warehouse', ids: ['enclosedConveyor', 'bucketElevator', 'transferTower', 'grainSilo', 'bulkTruck'] },
+  { id: 'angkut', label: 'Angkut & Simpan', icon: 'building-warehouse', ids: ['enclosedConveyor', 'bucketElevator', 'transferTower', 'grainSilo', 'logisticsWarehouse', 'bulkTruck'] },
   { id: 'dermaga', label: 'Dermaga & Tambat', icon: 'anchor', ids: ['quay', 'breakwater', 'weighbridge', 'bollard', 'fender'] },
-  { id: 'properti', label: 'Properti', icon: 'bulb', ids: ['highMastLight', 'railBuffer'] },
-  { id: 'muatan', label: 'Muatan', icon: 'box', ids: ['container'] },
+  { id: 'properti', label: 'Properti', icon: 'bulb', ids: ['highMastLight', 'railBuffer', 'portVegetation', 'portDecor', 'sidewalk'] },
+  { id: 'muatan', label: 'Muatan', icon: 'box', ids: ['container', 'materialStack'] },
 ];
 const list = document.getElementById('list');
 let listQuery = '';
@@ -1196,6 +1216,9 @@ function buildGui() {
     fw.add(state, 'worldShowLayby').name('Kapal Parkir Barat').onChange(() => {
       build({ reframe: false, forceWorldRebuild: true });
     });
+    fw.add(state, 'worldShowRoutes').name('Alur Truk 3D').onChange((v) => {
+      activeWorld?.setShowRoutes?.(v);
+    });
     fw.add(state, 'play').name('Ombak & Radar').listen();
     fw.add(state, 'worldTide', -1.2, 1.2, 0.05).name('Pasang Surut (m)').listen().onChange((v) => {
       activeWorld?.setTide(v);
@@ -1526,6 +1549,7 @@ function tick(now = performance.now()) {
   updateWorldEditor();
   controls.autoRotate = state.autoRotate;
   controls.update();
+  syncWorldCameraNear();
   updateCompass();
   renderFrame();
   requestAnimationFrame(tick);

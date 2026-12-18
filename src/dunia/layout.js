@@ -69,16 +69,21 @@ export const EQUIP_POSES = {
     work: { x: WEST_UNLOAD_RAIL.centerX, z: 160, rotY: Math.PI / 2, slew: 0,  luff: 10, kick: 0,   tele: 2.0 }, // Kerja bongkar kapal di Sisi Luar Barat (+265, boom ke +X)
   },
   G: {
-    park: { x: 148.00, z: -18.00, rotY: -Math.PI / 2, slew: 0, luff: 62, outrigger: 0 }, // Parkir Mobile Apron Barat
+    park: { x: 31.00,  z: -28.00, rotY: -Math.PI / 2, slew: 0, luff: 62, outrigger: 0 }, // Parkir Mobile Apron Barat
     work: { x: -32,    z: -24,    rotY: 0,            slew: 0, luff: 46, outrigger: 1 },
   },
+  // MHC ke-2 mode Blok Kait 144 t khusus bongkar-muat material/breakbulk di depan Transit Shed & Open Yard
+  G2: {
+    park: { x: 62.00,  z: -22.50, rotY: 0,            slew: -20, luff: 56, outrigger: 1 },
+    work: { x: 62.00,  z: -22.50, rotY: 0,            slew: -10, luff: 48, outrigger: 1 },
+  },
   H1: {
-    park:      { x: 119.00, z: -17.00, rotY: 0 },
+    park:      { x: 112.00, z: -63.00, rotY: 0 },
     workTruck: { x: 25,     z: -8.0,   rotY: 0 }, // Tepat di bawah crane dek #2 Supramax (+25,15) pada jalur truk Z=-8
     workBarge: { x: -45,    z: -8.0,   rotY: 0 }, // Mode P3 Tongkang (G+H1 -> Truk langsung di jalur Z=-8, dalam jangkauan boom G!)
   },
   H2: {
-    park:      { x: 132.00, z: -17.00, rotY: 0 },
+    park:      { x: 112.00, z: -79.00, rotY: 0 },
     workTruck: { x: -5,     z: -8.0,   rotY: 0 }, // Tepat di bawah crane dek #3 Supramax (-4,85) pada jalur truk Z=-8
   },
   FC: {
@@ -90,23 +95,26 @@ export const EQUIP_POSES = {
 // Posisi bangunan & struktur darat (seluruhnya Y = Y_DECK = 3,50 m; +X = Kiri/Barat, -X = Kanan/Timur)
 // Seluruh jaringan conveyor/transfer/elevator melayani KHUSUS Dermaga Barat (+X) + Zona Silo (0 conveyor di Dermaga Utama).
 export const STRUCTURES = {
-  vtsTower:       { x: 235.50, z: -10.00,  rotY: 0 },            // Headland pangkal Dermaga Barat (pandangan 360°, bebas X_load, CB & Gudang!)
+  vtsTower:       { x: -165.00, z: -34.00, rotY: 0 },            // Kompleks kendali di sebelah Utara (+Z) Gedung Kontrol CB (-165,00, -47,00)
 
-  // 8× Transfer Tower (X) khusus Dermaga Barat + Zona Silo (semua arah inlet/outlet patuh gravitasi)
-  // ALUR MASUK (Bongkar U Dermaga Barat Sisi Luar X=+255,5 → Silo):
+  // 9× Transfer Tower (X) khusus Dermaga Barat + Zona Silo (semua arah inlet/outlet patuh gravitasi & transfer 100% di dalam menara)
+  // ALUR MASUK (Bongkar U Dermaga Barat Sisi Luar X=+255,5 + RP1/RP2 → Silo):
   xPierUnload:    { x: 255.50, z: 6.00,    rotY: Math.PI / 2 },  // 2 Arah: terima V_west_pier_lift (+Z, 15°) → Galeri Selatan (-Z)
   xWestUnload:    { x: 255.50, z: -73.00,  rotY: Math.PI / 2 },  // 3 Arah T: terima Utara (+Z) → cabang Timur (-X) E_west & Selatan (-Z) X_inbound_sw
-  xInboundSw:     { x: 255.50, z: -114.50, rotY: Math.PI / 2 },  // Belok 90° L: terima Utara (+Z) → belok Timur (-X) V_inbound_south (Z=-114,5, bebas V_rp_collector Z=-117,5!)
-  // ALUR KELUAR (Reclaim Bawah S1..S4 & SE1..SE4 → X_reclaim_south → X_reclaim_north → V_reclaim_to_load 15° → X_load → X_west → X_pier → Muat L):
-  xReclaimSouth:  { x: 243.30, z: -90.40,  rotY: Math.PI / 2 },  // Belok 90° R (Ringkas): terima V_reclaim_south_infeed (Timur -X) → keluar Utara (+Z) V_reclaim_cross
-  xReclaimNorth:  { x: 243.30, z: -61.40,  rotY: Math.PI / 2 },  // Gabung 2→1 R (Ringkas): terima V_reclaim_north_infeed (Timur -X) + V_reclaim_cross (Selatan -Z) → keluar Utara (+Z) V_reclaim_to_load
-  xLoad:          { x: 243.30, z: -25.80,  rotY: 0 },            // Belok 90° R (Galeri): terima V_reclaim_to_load (Selatan -Z, 15°) → keluar Timur (-X) V_load_to_west ke X_west
+  xInboundSw:     { x: 255.50, z: -115.60, rotY: Math.PI / 2 },  // Belok 90° L: terima Utara (+Z) → belok Timur (-X) V_inbound_south (Z=-115,6, bebas V_rp_collector Z=-117,5!)
+  xRpJunction:    { x: 150.90, z: -116.60, rotY: -Math.PI / 2 }, // Gabung 2→1 (Masuk): terima V_rp_collector (Z=-117,5) + V_inbound_south (Z=-115,6) → V_rp_to_ein (+Z)
+  // ALUR KELUAR (Reclaim Bawah 1 bentang S1..S4 & SE1..SE4 → X_reclaim_south/north + Bucket Elevator ringkas → Galeri Tinggi Atas → X_load → X_west → X_pier → Muat L):
+  xReclaimSouth:  { x: 243.30, z: -90.40,  rotY: -Math.PI / 2 }, // Terima V_reclaim_south (bawah, 1 bentang penuh S4..S1) → E_reclaim_south → atas ke V_reclaim_cross
+  xReclaimNorth:  { x: 243.30, z: -61.40,  rotY: -Math.PI / 2 }, // Terima V_reclaim_north (bawah, 1 bentang penuh SE1..SE4) → E_reclaim_north + gabung V_reclaim_cross → V_reclaim_to_load
+  xLoad:          { x: 243.30, z: -25.80,  rotY: 0 },            // Belok 90° R (Galeri): terima V_reclaim_to_load (Selatan -Z, atas) → keluar Timur (-X) V_load_to_west ke X_west
   xWest:          { x: 215.50, z: -25.80,  rotY: Math.PI },      // Belok 90° L: terima Barat (+X) V_load_to_west → belok Utara (+Z) V_pier_approach
-  xPier:          { x: 215.50, z: 6.00,    rotY: -Math.PI / 2 }, // 2 Arah: terima Galeri Selatan (-Z) → corong curam 46° ke V_west_pier_load.feedIn (+Z)
+  xPier:          { x: 215.50, z: 6.00,    rotY: -Math.PI / 2 }, // 2 Arah: terima Galeri Selatan (-Z) → corong vertikal dalam menara ke V_west_pier_load (+Z)
 
-  // 2× Bucket Elevator 24 m (Khusus Alur Masuk: E_in → S1..S4 & SH1..SH4; E_west → SE1..SE4; E_out ditiadakan!)
+  // 4× Bucket Elevator (2 Masuk 24 m: E_in, E_west; 2 Pengangkat Reclaim Ringkas 14 m menempel X_reclaim_south/north)
   eIn:            { x: 154.00, z: -101.45, rotY: 0 },            // 2-Arah: headOutAlt (Z=-102) → atap S4..S1; headOut (Z=-100,9) → atap SH1..SH4; terima RP1/RP2 + Bongkar U
-  eWest:          { x: 247.50, z: -73.00,  rotY: Math.PI },      // 1-Arah: terima corong 51° X_west_unload → headOut (-X) ke atap SE4..SE1
+  eWest:          { x: 249.20, z: -73.00,  rotY: Math.PI },      // 1-Arah: terima corong 51° X_west_unload → headOut (-X) ke atap SE4..SE1
+  eReclaimSouth:  { x: 246.60, z: -90.40,  rotY: Math.PI },      // Ringkas 14 m: angkat curahan V_reclaim_south ke inletTop X_reclaim_south (0,00 m XZ!) → V_reclaim_cross
+  eReclaimNorth:  { x: 246.60, z: -61.40,  rotY: Math.PI },      // Ringkas 14 m: angkat curahan V_reclaim_north ke inletTop X_reclaim_north (0,00 m XZ!) → V_reclaim_to_load
 
   silos: [
     { id: 'S1', x: 228.00, z: -102.00, rotY: Math.PI / 2, cutaway: false },
@@ -132,29 +140,66 @@ export const STRUCTURES = {
     { id: 'RP_pit',   x: 178.00, z: -126.00, rotY: Math.PI }, // RP1 rata aspal Z=-126, conveyorOut (+Z, Z=-117,5) → V_rp_collector → E_in
     { id: 'RP_pit_2', x: 220.00, z: -126.00, rotY: Math.PI }, // RP2 rata aspal Z=-126, conveyorOut (+Z, Z=-117,5) → V_rp_collector → E_in
   ],
-  flatWarehouse:  { x: -92,     z: -76,     rotY: Math.PI },     // Pintu gerbang menghadap Selatan (-Z) ke arah Wheel Loader WL_1 & pelataran!
-  wheelLoader:    { x: -99.39,  z: -96.01,  rotY: 0.25 },
+  // Zona Gudang Timur (Curah Kasar Non-Bubuk + Pengemasan Bagging + Hub Logistik — bebas jalan Z=-110!)
+  flatWarehouse:  { x: 152.00,  z: -49.00,  rotY: 0 },           // Gudang Curah Datar Besar (30×18 m)
+  hubWarehouse:   { x: -126.50, z: -66.50,  rotY: Math.PI },     // WH Hub Logistik (3 Loading Dock) hadap Selatan (-Z) untuk palet karung hasil Bagging
+  wheelLoader:    { x: -98.00,  z: -92.00,  rotY: 0.35 },
   baggingUnits: [
-    { id: 'BU1', x: -118.03, z: -71.44, rotY: Math.PI / 2, bigBag: false },
-    { id: 'BU2', x: -109.94, z: -71.47, rotY: Math.PI / 2, bigBag: true  },
+    { id: 'BU1', x: -120.00, z: -92.00, rotY: Math.PI / 2, bigBag: false },
+    { id: 'BU2', x: -110.00, z: -92.00, rotY: Math.PI / 2, bigBag: true  },
   ],
   forklifts: [
-    { id: 'FL1', x: -118.59, z: -91.61, rotY: -Math.PI / 2 },
-    { id: 'FL2', x: -114.80, z: -90.94, rotY: -Math.PI / 2 },
+    { id: 'FL1', x: -124.50, z: -98.50, rotY: -Math.PI / 2, preset: '5 Ton Pelabuhan' },
+    { id: 'FL2', x: -115.00, z: -100.50, rotY: -Math.PI / 2, preset: '5 Ton Pelabuhan' },
+    { id: 'FL3', x: -100.50, z: -81.00, rotY: 0,            preset: '7 Ton Apron' },     // Open Material Yard Padat Celah Timur
+    { id: 'FL4', x: 43.00,   z: -97.00, rotY: Math.PI / 2,  preset: '5 Ton Pelabuhan' }, // Pintu selatan WH Transit Shed
   ],
-  grainProbe:     { x: -114.80, z: -146.00, rotY: -Math.PI / 2 }, // truckLane tepat di X=-118,00 (0 benturan tiang pada IN_GP!)
-  weighbridgeIn:  { x: -72.00,  z: -134.00, rotY: 0 },            // Dek tepat segaris jalan Z=-134,00 (0,00 m offset!)
+
+  // Zona Tengah Multipurpose (X = -109..+91, Z = -51..-129): Transit Shed 64×30 m (6 Pintu) + Transit Shed Lebar 100×40 m (8 Pintu) + Material Yard Padat + Kontainer (C)
+  transitWarehouse:     { x: 53.50,  z: -75.00, rotY: 0 },       // WH Transit Shed Sedang (64×30 m, 6 pintu 2 sisi ±Z)
+  transitWarehouseWide: { x: -39.00, z: -76.00, rotY: 0 },       // WH Transit Shed Lebar (100×40 m, 8 pintu 2 sisi ±Z) tepat di sebelah WH_transit
+  materialStacks: [
+    // Kantong Selatan Jalan E_MATERIAL (Z = -115,5..-125,0, X = +7,5..+44,0): Open Material Yard padat
+    { id: 'MS_hbeam_1',    kind: 'hBeamRack',    layers: 4, seed: 1, x:  11.00, z: -115.50, rotY: 0 },
+    { id: 'MS_plates_1',   kind: 'steelPlates',  layers: 4, seed: 1, x:  24.50, z: -115.50, rotY: 0 },
+    { id: 'MS_pipeRack_1', kind: 'pipeRack',     layers: 4, seed: 1, x:  38.00, z: -115.50, rotY: 0 },
+    { id: 'MS_hbeam_2',    kind: 'hBeamRack',    layers: 4, seed: 2, x:  11.00, z: -120.00, rotY: 0 },
+    { id: 'MS_plates_2',   kind: 'steelPlates',  layers: 4, seed: 2, x:  24.50, z: -120.00, rotY: 0 },
+    { id: 'MS_pipeRack_2', kind: 'pipeRack',     layers: 4, seed: 3, x:  38.00, z: -120.00, rotY: 0 },
+    { id: 'MS_rebar_1',    kind: 'rebar',        layers: 3, seed: 1, x:   7.50, z: -125.00, rotY: 0 },
+    { id: 'MS_pipes_1',    kind: 'pipes',        layers: 3, seed: 1, x:  16.00, z: -125.00, rotY: 0 },
+    { id: 'MS_pipes_2',    kind: 'pipes',        layers: 3, seed: 4, x:  24.50, z: -125.00, rotY: 0 },
+    { id: 'MS_coils_3',    kind: 'steelCoils',   layers: 3, seed: 3, x:  32.50, z: -125.00, rotY: 0 },
+    { id: 'MS_empty_1',    kind: 'emptyPallets', layers: 3, seed: 1, x:  39.50, z: -125.00, rotY: 0 },
+    { id: 'MS_totes_1',    kind: 'palletTotes',  layers: 3, seed: 1, x:  44.00, z: -125.00, rotY: 0 },
+    // Celah Timur antara WH_transit_wide (-90,4) & WH_hub (-112,25): Koil, Besi Beton & Blok Beton padat
+    { id: 'MS_coils_1',    kind: 'steelCoils',   layers: 3, seed: 1, x: -97.50, z: -59.00,  rotY: 0 },
+    { id: 'MS_coils_2',    kind: 'steelCoils',   layers: 3, seed: 2, x: -104.50, z: -59.00, rotY: 0 },
+    { id: 'MS_rebar_2',    kind: 'rebar',        layers: 3, seed: 2, x: -101.00, z: -66.00, rotY: 0 },
+    { id: 'MS_blocks_1',   kind: 'blocks',       layers: 4, seed: 1, x: -97.50, z: -73.00,  rotY: 0 },
+    { id: 'MS_blocks_2',   kind: 'blocks',       layers: 4, seed: 2, x: -103.50, z: -73.00, rotY: 0 },
+    // Palet transit di apron selatan WH_transit & depan WH_hub Timur
+    { id: 'MS_wrap_1',     kind: 'palletWrap',   layers: 3, seed: 1, x:  34.00, z: -96.50,  rotY: 0 },
+    { id: 'MS_boxes_1',    kind: 'palletBoxes',  layers: 3, seed: 2, x:  37.00, z: -96.50,  rotY: 0 },
+    { id: 'MS_wrap_east',  kind: 'palletWrap',   layers: 3, seed: 3, x: -129.00, z: -87.50, rotY: 0 },
+  ],
+  containers: [
+    // Blok Petikemas 2-Lapis di Selatan Transit Shed (bebas fillet J10a X=+84,1 & jalan Z=-129,6!)
+    { id: 'C_1', preset: "ISO 40' High Cube", color: 'Biru',   x: 72.00, z: -123.50, yOff: 0,     rotY: 0 },
+    { id: 'C_2', preset: "ISO 40' Standar",   color: 'Merah',  x: 72.00, z: -120.20, yOff: 0,     rotY: 0 },
+    { id: 'C_3', preset: "ISO 40' High Cube", color: 'Kuning', x: 72.00, z: -123.50, yOff: 2.896, rotY: 0 },
+    { id: 'C_4', preset: "ISO 20' Standar",   color: 'Hijau',  x: 55.50, z: -123.50, yOff: 0,     rotY: 0 },
+    { id: 'C_5', preset: "ISO 20' High Cube", color: 'Biru',   x: 55.50, z: -120.20, yOff: 0,     rotY: 0 },
+    { id: 'C_6', preset: "ISO 20' Standar",   color: 'Merah',  x: 55.50, z: -123.50, yOff: 2.591, rotY: 0 },
+  ],
+  grainProbe:     null, // Dihapus sementara sesuai arahan user (diganti 2× jembatan timbang masuk)
+  weighbridgeIn:  { x: -118.00, z: -152.00, rotY: Math.PI },      // Jalur antre aspal Z=-152,00 (arah ke Timur -X menuju koridor X=-152)
+  weighbridgeIn2: { x: -118.00, z: -166.00, rotY: Math.PI },      // Jalur masuk selatan Z=-166,00 (arah ke Timur -X menuju koridor X=-152)
   weighbridgeOut: { x: 38.00,   z: -152.00, rotY: Math.PI },      // Dek tepat segaris jalan Z=-152,00 (0,00 m offset!)
-  controlBldg:    { x: -61.49,  z: -71.82,  rotY: 0 },
-  gatehouse:      { x: -18.00,  z: -182.00, rotY: Math.PI / 2 },  // Sejajar pagar Z=-182; laneIn (-21,4 Kanan), laneOut (-14,6 Kiri)
-  stagingSlots: [
-    { x: -43, z: -156.5, rotY: Math.PI },
-    { x: -54, z: -156.5, rotY: Math.PI },
-    { x: -65, z: -156.5, rotY: Math.PI },
-    { x: -76, z: -156.5, rotY: Math.PI },
-    { x: -87, z: -156.5, rotY: Math.PI },
-    { x: -98, z: -156.5, rotY: Math.PI },
-  ],
+  controlBldg:    { x: -165.00, z: -47.00,  rotY: Math.PI / 2 },
+  controlCenter:  { x: -183.00, z: -90.00,  rotY: Math.PI / 2 }, // OB Control Center 8 lt (42×20 m + Parkir Depan & Samping) menghadap +X ke jalan utama X=-152
+  gatehouse:      { x: -18.00,  z: -182.00, rotY: -Math.PI / 2 }, // 6 lajur (3 Keluar Kiri +X, 3 Masuk Kanan -X); rotY=-90° agar +X lokal -> +Z Utara & palang setelah pos!
+  stagingSlots: [], // Area antre diubah jadi jalan aspal penuh Z=-152 menuju W_in agar truk antre bergilir
   highMastLights: [],
 };
 
@@ -216,25 +261,36 @@ export function buildSmoothPath(waypoints, stepsPerCorner = 12) {
 //   - Z = -126 : jalur aspal rata menempel langsung melalui kolong RP_pit_2 (+220) & RP_pit (+178) arah Timur (-X)
 export const ROAD_WAYPOINTS = {
   IN_GP: [
-    [-21.4, -206], [-21.4, -166, 12], [-118, -166, 14], [-118, -134, 14], [-42, -134],
+    [-21.4, -206], [-21.4, -166, 9], [-152, -166, 9], [-152, -134, 9], [-42, -134],
   ],
   IN_BYPASS: [
-    [-21.4, -206], [-21.4, -166, 12], [-104, -166, 12], [-104, -134, 12], [-42, -134],
+    [-21.4, -206], [-21.4, -152, 9], [-152, -152, 9], [-152, -134, 9], [-42, -134],
   ],
   A_APRON: [
-    [-42, -134], [-28, -134, 12], [-28, -110, 12], [-152, -110, 16], [-152, -8.0, 18], [96, -8.0, 18], [96, -152],
+    [-42, -134], [-28, -134, 9], [-28, -110, 7.5], [-152, -110, 9], [-152, -8.0, 9], [96, -8.0, 9], [96, -152],
   ],
   B_HOPPER: [
-    [-42, -134], [124, -134, 14], [124, -46, 14], [96, -46, 14], [96, -152],
+    [-42, -134], [124, -134, 9], [124, -46, 9], [96, -46, 9], [96, -152],
   ],
   C_RP: [
-    [-42, -134], [160, -134, 12], [174, -152, 12], [248, -152, 13], [248, -126, 13], [148, -126, 13], [148, -152],
+    [-42, -134], [156, -134, 7], [169, -126, 7], [244, -126, 8], [254, -136, 7], [254, -152, 7], [148, -152],
+  ],
+  C_RP_BYPASS: [
+    [-42, -134], [254, -134, 7], [254, -152, 7], [148, -152],
   ],
   D_BAGGING: [
-    [-42, -134], [-28, -134, 12], [-28, -110, 12], [-134, -110, 14], [-152, -98, 14], [-152, -46, 16], [96, -46, 16], [96, -152],
+    [-42, -134], [-28, -134, 9], [-28, -110, 7.5], [-152, -110, 9], [-152, -46, 9], [96, -46, 9], [96, -152],
+  ],
+  // Cabang 1 arah baru melalui Area Tengah Multipurpose (Transit Shed 64×30 m & Open Material Yard → pulang lewat X=+96)
+  E_MATERIAL: [
+    [-42, -134], [-6, -134, 8], [-6, -106, 7.5], [96, -106, 9], [96, -152],
+  ],
+  // Jalan 2 arah akses Dermaga Barat: ujung utara B_HOPPER (+124, -46) -> utara Gudang Datar (Z=-33,5) -> bundaran putar balik Dermaga Barat (+237, +268,5)
+  F_WEST_PIER: [
+    [124, -46], [124, -33.5, 6], [234.5, -33.5, 8], [234.5, 256],
   ],
   OUT: [
-    [148, -152], [2, -152, 14], [-14.6, -168, 14], [-14.6, -206],
+    [148, -152], [2, -152, 9], [-14.6, -168, 9], [-14.6, -206],
   ],
 };
 
@@ -320,7 +376,8 @@ export const WORLD_QUICK_VIEWS = [
   { id: 'apron',     label: '4. Apron Utama & Eco-Hopper Truk',       cam: [-165, 58, -75],  target: [10, 10, -6] },
   { id: 'ship',      label: '5. Sisi Palka & Eco-Hopper',             cam: [-92, 34, -48],   target: [-5, 12, 6] },
   { id: 'silo',      label: '6. Kompleks Silo 2×4, SH Atret & RP',    cam: [95, 62, -185],   target: [198, 14, -88] },
-  { id: 'warehouse', label: '7. Gudang Datar & Bagging',              cam: [-185, 38, -148], target: [-108, 8, -86] },
-  { id: 'gate',      label: '8. Gerbang GH & Antrian Truk',           cam: [-78, 36, -242],  target: [-56, 5, -168] },
-  { id: 'weigh',     label: '9. Sampling GP, Timbang & CB',           cam: [-125, 36, -205], target: [-32, 6, -144] },
+  { id: 'material',  label: '7. Area Tengah · Transit Shed & Yard',   cam: [-58, 52, -162],  target: [32, 6, -82] },
+  { id: 'warehouse', label: '8. Gudang Timur · Curah Kasar & Hub',    cam: [-185, 38, -148], target: [-108, 8, -76] },
+  { id: 'gate',      label: '9. Gerbang GH & Antrian Truk',           cam: [-78, 36, -242],  target: [-56, 5, -168] },
+  { id: 'weigh',     label: '10. Sampling GP, Timbang & CB',          cam: [-125, 36, -205], target: [-32, 6, -144] },
 ];

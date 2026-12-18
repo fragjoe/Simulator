@@ -852,3 +852,14 @@ Atas permintaan user untuk membangun gedung kantor staf pekerja pelabuhan dengan
   - **Sweeper & Pemadam (COE):** menaikkan lantai kabin COE di atas puncak ban depan (`0,82 m` & `0,90 m`), memajukan `sweeperWaterTank` `28 cm` ke depan ban belakang, dan menaikkan `sweeperRearFenderStay` ke atas spakbor.
 - **Penataan Ulang Proporsi Kursi (`cab-parts.js` & 4 modul bodi):** setiap baris kursi diatur ulang posisinya agar sejajar tepat di tengah jendela pintu masing-masing, jarak sandaran ke setir `0,42–0,56 m`, ruang kepala lega di bawah plafon, plus tambahan kursi petugas medis di Ambulans.
 - **Verifikasi:** menambahkan cek matematis otomatis `doorStripeHits = 0` & `tyreHits = 0` di `tools/qc/aset/port-vehicle.mjs` → **8/8 preset LULUS** (`seamX 0`, `tyreX 0`, `gap 0,000 m`, `0` peringatan sensor, Viewer WebGPU `0` error JS), 6 foto close-up verifikasi (`out/qc/visual/pv-rev4/`), & `cek-dokumen.mjs` (`0` error). **Menunggu QC visual user.**
+
+
+### §146. Promosi 6 Temuan `Baru` (`TR`, Trotoar, Jalan, Blueprint, & `PV`) ke Aturan Tetap `R-*` (18 Desember 2026)
+
+- 👤 Atas persetujuan user (*"ya promosikan"*), seluruh 6 temuan berstatus `Baru` di `catatan/temuan.md` (baris 49–54) resmi dipromosikan ke `skills/inti/_bersama/aturan-anti-slop.md` dan disinkronkan ke `daftar-cek-qc.md` & `skills/inti/bangun-aset/SKILL.md`:
+  - **`R-FORM-01` & `R-MESH-02`:** vegetasi prosedural pakai *alpha-cutout sprig* (`LeafBatcher`, `minY >= 0`) + cek *outward winding* batang; profil ban `lathe` monoton mulai `rimR - 0,012 m` bebas tembus pandang; larangan `lineTo` mikro `< bevel` sebelum `Shape.absarc`.
+  - **`R-FORM-02` & `R-MESH-02`:** trotoar/jalur menerus pakai *stitch → sweep* (miter 45° kaki `> lebar profil`), `vol > 0`, & tes 2 arah (`topUp > 100 && topDown === 0`).
+  - **`R-SURF-02` & `R-LOOK-01`:** penutup celah simpang jalan `road_seam_seal` + *simplify collinear* sebelum garis putus-putus; pemotongan otomatis list pintu kendaraan (`cutXs`, `seamX = 0`) + batas garis pintu di lengkung roda; `emissiveIntensity 0,65–0,85` strobo merah/biru di WebGPU ACESFilmic.
+  - **`R-COORD-01`:** pisahkan badan jalan 2D aktual (`WORLD_ROAD_GEOMS`) dari garis rute Blueprint (`ROAD_WAYPOINTS`) & wajib sinkron tiap revisi jalan 3D.
+  - **`R-DETAIL-01` & `R-COLL-03`:** dinding samping kendaraan 1 `THREE.Shape` utuh berlubang jendela (`holes`) + kabin berongga dalam (`floorY` 45–70 cm di bawah kaca, kursi pedestal + *armrest*, lorong *wheelhouse* / lantai COE di atas ban) + uji benturan `bodi ↔ ban` (`tyreX = 0`).
+- **Verifikasi:** `node tools/qc/cek-dokumen.mjs` lulus (`0` error, `0` peringatan, `0` temuan `Baru` tersisa), langsung di-commit dan di-push ke `origin/main`.

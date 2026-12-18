@@ -117,7 +117,7 @@ catatan/                         HISTORI.md, HISTORI-arsip-01-55.md, glosarium.m
 
 **Alat bantu QC:** 🔄 **Mode Edit Viewer** (§93): langkah 1 (View/Edit, pohon bagian, gizmo, tarik sisi, panel angka, batal/ulang, Salin prompt), langkah 3 (pengaman melayang/tembus), & perapihan UI selaras mode View (dock toggle, folder lipat, info statistik, bar sembunyi/isolasi, teks ringkas) selesai & lulus uji headless; berikutnya versi 2 (manusia patokan, overlay foto, sapu joint, ukur jarak). **Menunggu QC visual user.**
 
-**Skill inti alur aset** (`pencatat-referensi`, `spesifikasi-aset`, `bangun-aset`, `qc-anti-slop`) sudah stabil & disinkronkan tiap promosi aturan dari `catatan/temuan.md` (terakhir §120: perluasan `R-MESH-01/02`, `R-FORM-01`, `R-MATE-01`, `R-KIN-02`, `R-DETAIL-01`, `R-BULK-01`, `R-SMOOTH-01`, `R-COLL-02`). (§64, §84–86, §99, §105, §113, §120)
+**Skill inti alur aset** (`pencatat-referensi`, `spesifikasi-aset`, `bangun-aset`, `qc-anti-slop`) sudah stabil & disinkronkan tiap promosi aturan dari `catatan/temuan.md` (terakhir §146: 6 temuan `TR/trotoar/jalan/Blueprint/PV` dipromosikan ke `R-FORM-01/02`, `R-SURF-02`, `R-MESH-02`, `R-COORD-01`, `R-LOOK-01`, `R-DETAIL-01`, `R-COLL-03`). (§64, §84–86, §99, §105, §113, §120, §146)
 
 ## 8. Prinsip inti yang sudah dipelajari (ringkas)
 - **Gerak digerakkan angka:** joint + waktu `t`; skenario hanya mengubah angka. Render video offline frame demi frame, harus deterministik (seed, tanpa `Date.now`). (§24, §26)

@@ -107,6 +107,7 @@ const ITEM_META = {
   W_out:       { label: 'Jembatan Timbang Keluar',  cat: 'Gudang & Gerbang' },
   CB_main:     { label: 'Gedung Kontrol (CB)',      cat: 'Gudang & Gerbang' },
   OB_control:  { label: 'Gedung Control Center (8 Lt)', cat: 'Gudang & Gerbang' },
+  PD_flagpole: { label: 'Tiang Bendera Plasa (3 Tiang)', cat: 'Gudang & Gerbang' },
   // Truk & Armada Darat
   T_1:         { label: 'Truk Curah 1 (T1)',        cat: 'Truk & Armada' },
   T_2:         { label: 'Truk Curah 2 (T2)',        cat: 'Truk & Armada' },

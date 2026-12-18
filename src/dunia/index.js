@@ -9,6 +9,7 @@ import { buildDaratan } from './daratan.js';
 import { buildJaringanCurah } from './jaringan-curah.js';
 import { buildGudangGerbang } from './gudang-gerbang.js';
 import { buildArmadaKapal } from './armada-kapal.js';
+import { buildDekorasi } from './dekorasi.js';
 import { LAYOUT_PRESETS, WORLD_QUICK_VIEWS, Y_DECK, RAIL, Z_FENDER, ROAD_WAYPOINTS, buildSmoothPath } from './layout.js';
 
 export { LAYOUT_PRESETS, WORLD_QUICK_VIEWS, Y_DECK, RAIL, Z_FENDER };
@@ -99,6 +100,10 @@ export function createDryBulkWorld(opts = {}) {
   const armada = buildArmadaKapal(assets, { shipClass, cargoType, showLaybyShip });
   root.add(armada.group);
 
+  // 6B. Penghijauan (TR) & Dekorasi/Perlengkapan Pelabuhan (PD)
+  const dekorasi = buildDekorasi(assets);
+  root.add(dekorasi.group);
+
   // 7. Penanda opsional Alur Truk 3D (toggle dari UI tanpa membangun ulang Dunia)
   const routeOverlay = buildRouteOverlay();
   routeOverlay.group.visible = Boolean(opts.showRoutes);
@@ -176,6 +181,7 @@ export function createDryBulkWorld(opts = {}) {
     jaringan.update(t, dt);
     gudang.update(t, dt);
     armada.update(t, dt);
+    dekorasi.update(t, dt);
   }
 
   function dispose() {
@@ -193,7 +199,7 @@ export function createDryBulkWorld(opts = {}) {
   return {
     root,
     assets,
-    modules: { perairan, dermaga, daratan, jaringan, gudang, armada },
+    modules: { perairan, dermaga, daratan, jaringan, gudang, armada, dekorasi },
     lighting,
     applyPreset,
     setTide,

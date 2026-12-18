@@ -53,6 +53,7 @@ Setiap aset yang didaftarkan di `REGISTRY` (`src/viewer/viewer.js`) memiliki kod
 | `TR` | Port Vegetation (*6 jenis tumbuhan & pohon jalan/kantor + pot/planter*) | `properti/port-vegetation` |
 | `PD` | Port Decor (*17 variasi dekorasi jalan, cone/barikade, K3 & fasilitas kantor*) | `properti/port-decor` |
 | `SW` | Sidewalk (*trotoar & kanstin jalan 4 bentuk + guiding block, drainase & pohon*) | `infrastruktur/sidewalk` |
+| `PV` | Port Vehicle (*kendaraan staf, patroli ISPS/K3, shuttle, road sweeper & pemadam ringan*) | `kendaraan/port-vehicle` |
 
 ## 3. Penamaan Bagian (`mesh.name`) & Kode QC
 

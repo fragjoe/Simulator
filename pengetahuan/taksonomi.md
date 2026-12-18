@@ -41,6 +41,7 @@
 | `PB` | `kapal/pilot-boat` | Kapal pandu (*pilot boat*) | Selesai teknis — menunggu QC visual (Standar 15 m Damen 1505 / Kompak 13 m / Lepas Pantai 17 m) |
 | `HT` | `kapal/harbor-tug` | Kapal tunda pelabuhan (*ASD harbor tug*) | Selesai teknis — menunggu QC visual (ASD 2810 60 t / ASD 2411 50 t / ASD 2813 80 t) |
 | `VT` | `infrastruktur/vts-tower` | Menara radar VTS | Selesai teknis — menunggu QC visual (VTS Utama 27 m / Sedang 22 m / Pelabuhan Besar 32 m) |
+| `PV` | `kendaraan/port-vehicle` | Kendaraan staf, patroli & servis | Selesai teknis — menunggu QC visual (Pikap 4×4, SUV Kantor, Van Shuttle/Ambulans, Road Sweeper, Pemadam Ringan) |
 
 ---
 
@@ -98,6 +99,7 @@
 | `WL` | **Wheel Loader Curah** | Loader artikulasi ±40° + *Z-bar* + *grain bucket* | Kelas 19 t (**CAT 950 / Komatsu WA380-8**), ban `23.5R25`, bucket `3,5–5,0 m³`, tinggi pin `3,75–4,65 m` |
 | `FL` | **Forklift Pelabuhan** | *Counterbalance* diesel 3 / 5 / 7 t + mast 2-tingkat | **Hyster H5.0FT / Toyota 8FD50**, angkat `4,0–5,0 m`, garpu geser `0,36–1,15 m`, palet karung `50 kg` / FIBC `1 t` |
 | `FT` | **Truk Flatbed & Palet Karung** | Rigid 6×4 / 4×2 & Semi-Trailer 40 ft + *drop-side* lipat | **Hino 500 6×4** (`9,5 m`, 12 palet), **Semi-Trailer 40 ft** (`16,5 m`, 20–22 palet), **Rigid 4×2** (`7,5 m`, 8 palet) |
+| `PV` | **Kendaraan Staf, Patroli & Servis** | 5 tipe dalam 1 tab: Double Cabin 4×4, SUV Kantor, Van Shuttle/Ambulans, Road Sweeper, Pemadam Ringan | **Hilux/Triton** (`5,32 m`), **Innova/Fortuner** (`4,76 m`), **HiAce** (`5,40 m`), **Dulevo/CityCat** (`5,10 m`), **Hino 300 Fire** (`6,25 m`) |
 | `CB` | **Gedung Kontrol 2 Lantai** | Ruang kontrol & SCADA maritim panoramik | `12×8×8,2 m` (varian Kompak/Besar), kaca observasi 2 arah (`+Z` dermaga & `-Z` silo), tangga baja luar, panel & AC atap |
 | `VT` | **Menara Radar VTS** | Menara kontrol alur pelayaran & radar X-band | Standar **IALA V-128 / ICAO**: tinggi struktur `22 / 27 / 32 m` (puncak `26–37 m`), ruang kontrol kaca 360° miring `14°`, balkon keliling, radar X-band `3,6–4,4 m` |
 

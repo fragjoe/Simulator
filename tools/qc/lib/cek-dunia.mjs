@@ -374,8 +374,8 @@ export async function runWorldQc({ port = 5173 } = {}) {
         check(res.laybyMinZ > 340.0, `Kapal tunggu (Anchorage) bebas di luar breakwater (minZ=${res.laybyMinZ}m)`);
         check(res.serviceMinZ > 0.5, `Kapal layanan bebas dinding dermaga Z=0 (minZ=${res.serviceMinZ}m)`);
         const sc = res.screenCheck;
-        const coordOk = sc.vt.x < sc.wh.x && sc.s1.x < sc.wh.x && sc.wOut.x < sc.wIn.x && sc.ghOut.x < sc.ghIn.x && sc.ship.y > sc.gh.y;
-        check(coordOk, `R-COORD-01 Anti-Mirror 2D=3D (VT=${sc.vt.x}<WH=${sc.wh.x}, W_out=${sc.wOut.x}<W_in=${sc.wIn.x}, LautY=${sc.ship.y}>GateY=${sc.gh.y})`);
+        const coordOk = sc.vt.x > sc.wh.x && sc.s1.x < sc.wh.x && sc.wOut.x < sc.wIn.x && sc.ghOut.x < sc.ghIn.x && sc.ship.y > sc.gh.y;
+        check(coordOk, `R-COORD-01 Anti-Mirror 2D=3D (VT=${sc.vt.x}>WH=${sc.wh.x}, S1=${sc.s1.x}<WH=${sc.wh.x}, W_out=${sc.wOut.x}<W_in=${sc.wIn.x}, LautY=${sc.ship.y}>GateY=${sc.gh.y})`);
         check(res.sh1OutY >= 4.4, `Kolong Silo Corong SH1 >= 4,4 m (kolong=${res.sh1OutY}m)`);
         check(res.galInY >= 6.4 && Math.abs(res.galFootMinY - 3.5) < 0.05, `Galeri Layang V >= 6,4 m & tapak menapak Y=3,50 m (tinggi=${res.galInY}m, minY=${res.galFootMinY}m)`);
         check(res.elevMateErr < 0.05, `Bucket Elevator 1-arah menempel socket conveyor atap (err=${res.elevMateErr}m)`);
@@ -390,7 +390,7 @@ export async function runWorldQc({ port = 5173 } = {}) {
         check(res.presetChecks.P5.transVis === true && res.presetChecks.P5.fcZ === 49, `P5 Transshipment: FC di Z=+49 m & Tongkang N tampil`);
         check(res.presetChecks.P6.uX === 255.5 && res.presetChecks.P6.lX === 213.5, `P6 Hujan: U & L parkir aman di ujung rel`);
         const wt = res.weTest;
-        check(wt.itemsCount >= 40 && wt.selOk && wt.promptOk && wt.undoRedoOk && wt.exitedOk, `Mode Edit Pelabuhan: ${wt.itemsCount} objek, geser/putar, prompt, undo/redo OK`);
+        check(wt.itemsCount >= 40 && wt.selOk && wt.promptOk && wt.undoRedoOk && wt.exitedOk, `Mode Edit Pelabuhan: ${wt.itemsCount} objek, geser/putar, prompt, undo/redo OK (sel=${wt.selOk}, prompt=${wt.promptOk}, undoRedo=${wt.undoRedoOk}, exit=${wt.exitedOk})`);
         check(res.returnOk, `Kembali ke Viewer single-asset (ecoHopper) & dispose bersih`);
         console.log(`  Performa 30 frame: AO OFF = ${res.perfAoOff.ms} ms (${res.perfAoOff.fps} fps) | AO ON = ${res.perfAoOn.ms} ms (${res.perfAoOn.fps} fps)`);
       } finally {

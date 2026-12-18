@@ -787,3 +787,68 @@ Atas permintaan user untuk membangun gedung kantor staf pekerja pelabuhan dengan
 - **Tekstur Aspal Halus & Marka Lembut (`jalan.js`, `jalan-marka.js`):** aspal disetel ke abu-abu industri sedang halus (`base ≈ 104`, `color: 0xffffff`, variasi halus & `bumpScale: 0,005` — tidak hitam pekat dan tidak kasar/berkerikil), sedangkan seluruh garis & simbol marka diperlunak (putih `#c5c9cd` `opacity 0,72`, kuning oker `#c8a957` `opacity 0,76`, `depthWrite: false`) agar menyatu natural dengan aspal; seluruh standar visual & geometri dicatat permanen di `pengetahuan/standar-jalan-trotoar.md`.
 - **Sinkronisasi Peta 2D (`blueprint.html`):** memisahkan penggambaran badan jalan 2D aktual (`WORLD_ROAD_GEOMS`, akses 6 lajur kotak, Plasa Gerbang, Jalan Tembus, loop putar balik timur, & bundaran utara Dermaga Barat) dari garis rute warna-warni `ROAD_WAYPOINTS`, menghapus label usang *Staging Yard*, serta menyamakan koordinat `W_in`/`W_in_2` & radius simulasi truk (`14 → 9 m`).
 - **Verifikasi:** audit geometri & *raycast* (`curb/deck/edging` `1.298` segitiga atas `vol > 0`, `topDown = 0`, `ON_ROAD_OVERLAP = 0`), verifikasi visual (`rev-01..10`, `blueprint-check.png`), `blueprint.html` (`0` error JS), `qc.mjs viewer` (WebGPU r187, `0` error JS), & `cek-dokumen.mjs` (`0` error).
+
+
+### §141. Pemasangan Penghijauan (`TR`) & Dekorasi Pelabuhan (`PD`) di Dunia + Sinkronisasi Cek `R-COORD-01` (18 Desember 2026)
+
+- 👤 Atas persetujuan user (Langkah 1) untuk menghidupkan Dunia Terminal Curah Kering dengan aset `TR` & `PD` yang sudah lulus QC sekaligus merapikan 1 cek QC Dunia yang masih merah:
+- **Modul Baru `src/dunia/dekorasi.js` (seluruhnya `InstancedMesh` kecuali Tiang Bendera berkibar):**
+  - Seluruh penempatan mengikuti `pengetahuan/standar-jalan-trotoar.md` (dek trotoar `Y = 3,700 m` mundur `≥ 0,45 m` dari kanstin; pelat/plasa/apron `Y = 3,500 m`; bebas jembatan timbang, ATRET, Receiving Pit, *loading dock*, & rel crane).
+  - **Penghijauan `TR` (6 spesies, 71 pohon/bak taman):** *Palem Raja* di boulevard gerbang 6 lajur (`GH_main`), *Tabebuya Kuning* & *Semak Pucuk Merah* di area kantor/kendali (`OB_control`, `CB_main`, `VT_main`), *Trembesi* sabuk hijau tepi timur, *Ketapang Kencana* di koridor selatan/median/loop timur, serta *Glodokan Tiang* sepanjang pagar keliling `Z = -179,5`.
+  - **Dekorasi & K3 `PD` (12 variasi, 89 instans + 1 live):** *Lampu Jalan LED* (1 lengan di trotoar koridor utama & 2 lengan di median tengah), *Plang Petunjuk Zona*, *Cermin Tikungan Cembung*, *Water Barrier* luar gerbang, *Pos Pelampung Dermaga (`Lifebuoy`)* sepanjang tepi Dermaga Utama & Dermaga Barat, *Hidran & Lemari Selang Pemadam*, *Spill Kit & APAR*, *Plang Titik Kumpul & Papan K3*, *Shelter Pekerja*, *Tempat Sampah Pilah*, *Gardu Listrik*, serta *Tiang Bendera Plasa (3 tiang berkibar)* (`PD_flagpole`, masuk Mode Edit `world-editor.js`).
+- **Perbaikan QC Dunia (`tools/qc/lib/cek-dunia.mjs`):** menyinkronkan cek `R-COORD-01` untuk `VT_main` (`sc.vt.x > sc.wh.x` karena `VT_main` berada di sisi timur `X = -165` di sebelah `CB_main`, sedangkan `S_warehouse` di barat `X = +152`).
+- **Verifikasi:** `node tools/qc/qc.mjs dunia` lulus **100% (0 kegagalan)** di **WebGPU** (`352` objek, `6.548` mesh, `9.002.764` tris, `0` error/warning/NaN/overlap, `R-COORD-01` PASS, Mode Edit `100` objek OK, `AO ON 2,85 ms / 350,9 fps`) & **WebGL2** (`0` kegagalan), serta `cek-dokumen.mjs` lulus `0` error. **Menunggu QC visual user.**
+
+
+### §142. Aset Baru `PV` — Kendaraan Staf, Patroli & Servis Pelabuhan dalam 1 Tab (`port-vehicle`, 18 Desember 2026)
+
+- 👤 Atas arahan user (*brainstorm* kendaraan kantor, staf, patroli, & servis tanpa sepeda motor, lalu perintah *"kerjakan 1 tab aset kendaraan"*):
+- **Arsitektur Modular (7 file `151–368` baris di `src/assets/kendaraan/port-vehicle/`, `REF-046`, `spek/port-vehicle.md`):**
+  - `chassis.js`: sasis tangga `ibeam`, gardan, suspensi, & roda `InstancedMesh` ber-`Box3` beku (`R-SCALE-01`, belok `±35°` bebas rel sasis `R-COLL-03`, ban ganda belakang khusus pemadam).
+  - `cab-parts.js`: interior kabin berongga setir kanan RHD (`R-DETAIL-01`), kaca miring & trapesium rapat pilar A, spion, wiper, *lightbar* strobo atap, & lampu depan/belakang.
+  - `pickup-suv.js`: **Pikap Double Cabin 4×4** (`5,32 m`, *tailgate* berengsel; paket *Patroli ISPS/K3* ber-*rollbar*, bendera tinggi *buggy whip*, kerucut K3 & *lightbar*; paket *Teknisi* ber-*toolbox* & rak tangga) + **SUV / MPV Kantor** (`4,76 m`, pas petak parkir `OB` `2,5×5,0 m`, pintu bagasi *liftgate* berengsel atas).
+  - `crew-van.js`: **Minibus / Van Shuttle Pekerja & Ambulans K3** (`5,40 m`, pintu geser samping di rel pemandu `R-KIN-02`, AC atap untuk *Shuttle* / brankar, lemari medis & palang merah untuk *Ambulans*).
+  - `sweeper.js`: **Road Sweeper Curah Kering** (`5,10 m`, kabin panoramik, 2 sikat piringan putar depan-samping, mulut & selang hisap kurva `tube`, serta *hopper* jungkit + pintu buang belakang + silinder hidrolik teleskopik `R-KIN-02`).
+  - `fire-rescue.js`: **Mobil Pemadam Ringan Terminal** (`6,25 m`, 4 pintu *roller shutter* aluminium gulung naik memperlihatkan pompa/selang/APAR, tangga belakang, kopling hidran, & meriam air/busa atap 2 sumbu `turretYaw` + `workAction`).
+  - `index.js`: 8 preset siap pilih, 5 joint (`steerAngle`, `wheelRoll`, `accessOpen`, `workAction`, `turretYaw`), 1 socket (`wheelCenter` tipe `truck_lane`), & `demo(t)` deterministik.
+- **Pelajaran Geometri (`R-MESH-02`):** menghilangkan segmen garis bantu `1,6 mm` sebelum `Shape.absarc` pada lengkung spakbor mencegah segitiga bevel degenerat (`zeroN = 18 → 0`).
+- **Verifikasi:** `node tools/qc/qc.mjs PV` (8 preset, maks `29,6k` tris, `52` mesh, `gap 0,000 m`, `0` peringatan sensor, `0M/1m`), `node tools/qc/qc.mjs aset port-vehicle` (**8/8 preset LULUS**), `node tools/qc/qc.mjs viewer` (WebGPU r187, `0` error JS), & `cek-dokumen.mjs` (`0` error). **Menunggu QC visual user.**
+
+
+### §143. Revisi Detail, Proporsi `PV:fireCabLower`, Interior Anti-Tenggelam & Penutup Celah Seluruh 5 Tipe `PV` (18 Desember 2026)
+
+- 👤 Atas QC visual user (*"perbaiki lagi semuanya detail dan gap gap nya setiap kendaraan, khususnya juga PV:fireCabLower tinggi dan kursi tenggelam"*):
+- **Interior RHD Anti-Tenggelam di Semua 5 Tipe (`cab-parts.js`):** menaikkan dek interior gelap (`cabInteriorFloor`) tepat di atas garis ambang kaca `beltY + 0,015 m` sehingga dasbor, tudung panel instrumen, konsol tengah, setir kanan RHD, spion dalam, dan seluruh sandaran kursi + *headrest* tampil utuh di balik kaca transparan (0 tenggelam ke bodi bawah).
+- **Perbaikan Khusus Pemadam Ringan (`fire-rescue.js`):**
+  - Menurunkan `PV:fireCabLower` dari `beltY 1,38 m → 1,20 m` & menyamakan puncak atap kabin dengan tangki (`2,46 m`), menambah pijakan masuk kabin kisi & pegangan tangan krom.
+  - Menutup celah kabin ↔ tangki dengan kotak *intake* & knalpot tegak; mengecilkan `fireBayRecess` kompartemen belakang (`1,16 → 0,60 m`) agar 0 tembus dinding belakang & 0 celah vertikal hitam; menambah panel dinding luar rata `fireWheelArchPanel` + spakbor karet roda belakang ganda.
+  - Memindahkan strip keselamatan kuning ke atas lengkung roda (`y = 1,04 m`) & pita atas tangki (`y = 2,28 m`) sehingga 0 memotong lengkung roda/shutter; menambah flens dasar meriam air, kopling hidran ganda, panel kontrol belakang, & menaikkan *beacon* belakang ke tepi atap merah.
+- **Perbaikan Detail & Celah 4 Tipe Lain (`pickup-suv.js`, `crew-van.js`, `sweeper.js`, `index.js`):**
+  - **Pikap 4×4:** segel celah kabin-bak, *bullbar* depan patroli, tutup bibir bak karet, lampu rem atap, strip keselamatan terpisah di atas lengkung roda (`y = 0,96 m`).
+  - **SUV Kantor:** koreksi tanda sudut pilar D & kaca bagasi belakang (`dSlopeAng` negatif + grup `suvRearWinTilt` agar rapat 100% ke atap), lis krom & wiper belakang, antena *shark-fin*, dan *cladding* bawah pintu.
+  - **Van Shuttle / Ambulans:** kaca pintu geser diratakan sejajar kaca samping (`-0,045 m`), strip biru/merah ikut menempel & bergeser bersama pintu geser, rel & pijakan masuk kisi di balik pintu geser, serta belah pintu & lampu rem atap belakang.
+  - **Road Sweeper:** menurunkan `beltY` kabin panoramik (`1,24 → 1,12 m`), menutup celah kabin-hopper dengan modul *powerpack* & knalpot tegak, *subframe* + pipa semprot air depan, kepet lumpur roda belakang, gasket pintu buang karet, & strip aksen gelap kontras terhadap kuning K3.
+  - **Material & Fasia Bersama:** bumper depan/belakang rapat ber-lampu kabut, emblem gril, lampu belakang 3-lensa (rem/sein/mundur), serta penyesuaian `emissiveIntensity` strobo (`0,72`) agar merah pemadam tetap merah pekat di ACESFilmic WebGPU.
+- **Verifikasi:** `qc.mjs PV` (8/8 preset, maks `35,1k` tris, `56` mesh, `gap 0,000 m`, `0` peringatan sensor, `0M/1m`), `qc.mjs aset port-vehicle` (**8/8 LULUS**), `qc.mjs viewer` (WebGPU r187, `0` error JS), verifikasi visual seluruh 5 tipe (`out/qc/visual/pv-rev2/`), & `cek-dokumen.mjs` (`0` error). **Menunggu QC visual user.**
+
+
+### §144. Revisi Menyeluruh `PV`: Ban Pejal Rapat Velg, Dinding Samping 1-Bagian Berlubang Jendela, & Kabin Berongga Dalam (`WL`/`T`, 18 Desember 2026)
+
+- 👤 Atas 3 foto close-up QC visual user (ban tembus pandang, kebutuhan kabin berongga dalam seperti `WL` agar muat manusia, pilar A menonjol/tidak rata, & pintu pemadam terlalu besar):
+- **Ban Pejal 100% Rapat Velg (`chassis.js`):** mengganti profil `lathe` ban dengan profil monoton standar `T` (`bulk-truck`, mulai dari `rimR - 0,012 m`, *outward-wound*) sehingga 0 sisi transparan/tembus pandang dan 0 celah antara karet ban & velg.
+- **Dinding Samping 1-Bagian Berlubang Jendela (`addSeamlessSideShell` di `cab-parts.js`):** seluruh 5 tipe kendaraan dibangun dari 1 pelat dinding samping utuh (`THREE.Shape` + lubang jendela `holes` CW, `wallT = 0,11 m`, bevel `0,022 m`) sehingga pilar A/B/C/D, panel bawah pintu, dan rangka atap menyatu rata tanpa balok pilar tempelan/tonjolan (mengatasi Foto #3). Ruang mesin Pikap/SUV dipotong lengkung roda `absarc` agar ruang roda depan terbuka 100%; garis pintu (`addDoorOutline`) otomatis berhenti di tepi lengkung roda.
+- **Kabin Berongga Dalam Seperti `WL` (`buildDeepCabinInterior` di `cab-parts.js`):** menurunkan lantai kabin `55–70 cm` di bawah garis ambang kaca (`floorY` `0,50–0,78 m`), memasang dasbor menggantung di atas ruang kaki, kolom setir & tuas gigi turun ke lantai, serta kursi bertiang pedestal lengkap dengan sandaran tangan (*armrest*) dan ruang kepala lega di bawah plafon. Khusus `crewVan`, lubang pintu geser sisi kanan dipotong tembus penuh (`y = 0,42..2,02 m`) ke kabin dalam.
+- **Proporsi Pintu & Jendela Realistis:** pintu kabin Pemadam (`fire-rescue.js`) dirampingkan ke lebar `1,20 m` (kaca pintu `0,76 m`) + pilar B + jendela kuarter belakang selaras `T` (`bulk-truck`); dinding bodi tangki pemadam 1-bagian berlubang 2 kompartemen *roller shutter*.
+- **Verifikasi:** `qc.mjs PV` (8/8 preset, maks `54,0k` tris, `58` mesh, `gap 0,000 m`, `0` peringatan sensor, `0M/1m`), `qc.mjs aset port-vehicle` (**8/8 LULUS**), `qc.mjs viewer` (WebGPU r187, `0` error JS), verifikasi 8 foto close-up & penuh (`out/qc/visual/pv-rev3/`), & `cek-dokumen.mjs` (`0` error). **Menunggu QC visual user.**
+
+
+### §145. Pemisahan Garis Pintu ↔ List Samping, Bebas Benturan Ban Ambulans/Sweeper, & Penataan Ulang Kursi `PV` (18 Desember 2026)
+
+- 👤 Atas arahan QC visual user (*"cek tabrakan garis pintu dengan list pastikan clear, di ambulan ban depan masih ada tabrakan dengan objek, atur ulang letak kursi agar proporsional"*):
+- **Pemotongan Otomatis List di Garis Pintu (`addSideStripe` di `cab-parts.js`):** setiap list warna (`safetyStripe`) kini otomatis terpotong bersih (`cutGap = 2,8 cm`, termasuk di tepi ujung) pada setiap koordinat `cutXs` garis pintu (`doorSeam`) di seluruh 5 tipe kendaraan (`seamX = 0` di 8/8 preset).
+- **Bebas Benturan Ban 100% (`crew-van.js`, `pickup-suv.js`, `sweeper.js`, `fire-rescue.js`):**
+  - **Ambulans / Van:** memotong hidung depan `vanFrontNose` mengikuti lengkung roda depan, menyempitkan lantai lorong & *firewall* bawah di antara rumah roda (`narrowW = 0,72 m`), menambah penutup *wheelhouse* atas di `y = 0,82 m`, serta memposisikan brankar & lemari medis bebas dari roda belakang.
+  - **SUV / Pikap:** menarik batas *firewall* di belakang ban depan & menambah dek bagasi SUV di atas rumah roda belakang (`y = 0,80 m`).
+  - **Sweeper & Pemadam (COE):** menaikkan lantai kabin COE di atas puncak ban depan (`0,82 m` & `0,90 m`), memajukan `sweeperWaterTank` `28 cm` ke depan ban belakang, dan menaikkan `sweeperRearFenderStay` ke atas spakbor.
+- **Penataan Ulang Proporsi Kursi (`cab-parts.js` & 4 modul bodi):** setiap baris kursi diatur ulang posisinya agar sejajar tepat di tengah jendela pintu masing-masing, jarak sandaran ke setir `0,42–0,56 m`, ruang kepala lega di bawah plafon, plus tambahan kursi petugas medis di Ambulans.
+- **Verifikasi:** menambahkan cek matematis otomatis `doorStripeHits = 0` & `tyreHits = 0` di `tools/qc/aset/port-vehicle.mjs` → **8/8 preset LULUS** (`seamX 0`, `tyreX 0`, `gap 0,000 m`, `0` peringatan sensor, Viewer WebGPU `0` error JS), 6 foto close-up verifikasi (`out/qc/visual/pv-rev4/`), & `cek-dokumen.mjs` (`0` error). **Menunggu QC visual user.**

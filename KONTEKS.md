@@ -57,13 +57,13 @@ serve.py                         server lokal tanpa cache + live reload + POST /
 src/viewer/                      viewer.js (environment outdoor, GTAO, Animation player, preset JSON/localStorage, sidebar kiri berkategori + cari + hide, kompas Utara dinamis di View & Edit), qc.js (klik via mergedParts, tembus lapis 1/N, hover 3D, V/Shift+V), editor.js (Mode Edit: koreksi bagian tanpa merge → Salin prompt untuk AI, §93), world-editor.js (Mode Edit tata letak Dunia), ui.css
 src/core/                        materials.js (tekstur prosedural deterministik: cat, pelat las, baja, karet, kisi grating, beton), helpers.js (BEVEL, BEVEL_PRESET, rbox, lathe, tube, pipeBetween, ibeam, gussetPlate, roundedEar, applyBoxUV, extrude terkompensasi, mergeStaticByMaterial ber-peta bagian mergedParts, mergeStaticUpright untuk grup miring, …), asset.js, anim.js, rng.js
 src/komponen/                    ladder.js, fasteners.js, sea.js, bulk-cargo.js, catenary.js
-src/dunia/                       Dunia Terminal Curah Kering Baru (11 modul: layout, optimasi, perairan, dermaga, daratan, jalan, trotoar, jalan-marka, jaringan-curah, gudang-gerbang, armada-kapal)
+src/dunia/                       Dunia Terminal Curah Kering Baru (12 modul: layout, optimasi, perairan, dermaga, daratan, jalan, trotoar, jalan-marka, jaringan-curah, gudang-gerbang, armada-kapal, dekorasi)
 src/assets/custom-presets.json   preset kustom yang disimpan user dari Viewer
 src/assets/muatan/               container/ (C), material-stack/ (MS)
 src/assets/tambat/               bollard/ (B), fender/ (F), nav-buoy/ (NB)
 src/assets/infrastruktur/        quay/ (D), breakwater/ (P), weighbridge/ (W), control-building/ (CB), vts-tower/ (VT), port-office/ (OB), sidewalk/ (SW)
 src/assets/alat/                 eco-hopper/ (H), grab-crane/ (G), ship-unloader/ (U), shiploader/ (L), grain-probe/ (GP), bagging-unit/ (BU)
-src/assets/kendaraan/            bulk-truck/ (T), wheel-loader/ (WL), forklift/ (FL), flatbed-truck/ (FT)
+src/assets/kendaraan/            bulk-truck/ (T), wheel-loader/ (WL), forklift/ (FL), flatbed-truck/ (FT), port-vehicle/ (PV)
 src/assets/kapal/                bulk-carrier/ (K), barge/ (N), tugboat/ (A), floating-crane/ (FC), pilot-boat/ (PB), harbor-tug/ (HT), jahre-viking/ (JV)
 src/assets/angkut/               enclosed-conveyor/ (V), bucket-elevator/ (E), transfer-tower/ (X), receiving-pit/ (RP)
 src/assets/properti/             high-mast-light/ (M), rail-buffer/ (R), gatehouse/ (GH), port-vegetation/ (TR), port-decor/ (PD)
@@ -84,7 +84,7 @@ catatan/                         HISTORI.md, HISTORI-arsip-01-55.md, glosarium.m
 
 ## 6. Masalah yang diketahui (belum diperbaiki)
 
-- **Dunia (`src/dunia/`):** overlap `S1..S4 ↔ RP_pit` tuntas (`0` overlap, §121); utang aset lama (`C, B, F, P`) lulus audit (§81) & menunggu QC visual user; cek lama `R-COORD-01` (`VT < WH`) di `cek-dunia.mjs` masih gagal karena `VT_main` sudah dipindah ke sisi kanan pelabuhan (belum disinkronkan).
+- **Dunia (`src/dunia/`):** overlap `S1..S4 ↔ RP_pit` & cek `R-COORD-01` (`VT > WH`) tuntas (`0` kegagalan WebGPU & WebGL2, §121, §141); utang aset lama (`C, B, F, P`) lulus audit (§81) & menunggu QC visual user.
 
 ## 7. Urutan langkah berikutnya (disetujui sebagai rencana, tiap langkah tetap menunggu instruksi user)
 
@@ -110,9 +110,9 @@ catatan/                         HISTORI.md, HISTORI-arsip-01-55.md, glosarium.m
 16. ✅ **`W` Jembatan Timbang** (`18,3/24,4 m`, ramp 5%) & **`L` Shiploader** (`800/1.400 TPH`, rel `12 m`): QC Playwright, `cek-faceting` & `cek-box3` lulus 100%. **Menunggu QC visual user.** (§96–97)
 17. ✅ **`A` Kapal Tunda** (`1.200/2.000/3.200 HP`, tipe towing, tali `towLineOut` ke `N.towPoint`): QC Playwright, `cek-faceting` (`0` Major) & `cek-box3` lulus 100%. **Menunggu QC visual user.** (§100)
 18. ✅ **3 Aset Properti (`X` Transfer Tower, `M` High-Mast Light, `R` Rail Buffer):** selesai teknis (`0` Major/`0` Minor, Box3 gap `0,000 m`); `X` (§115) dipecah 4 modul `≤ 225` baris + lulus QC visual 8 sudut. **Menunggu QC visual user.** (§101, §115)
-19. 🔄 **Dunia Curah Kering (Baru · WebGPU):** Dermaga Barat + Silo (`2× E`, 9 menara, `F_WEST_PIER` + bundaran), Area Tengah (`WH_transit`, `MS`, `C`, `G2`), Zona Timur (`S`, `WL`, `WH_hub`, `BU`, putar balik timur), Zona Kendali (`VT`, `CB`, `OB`), trotoar kontinu `SW` (`0` sambungan), jalan 2 lajur sudut asli + 25 zebra cross & aspal halus. **Menunggu QC visual user.** (§108–140)
+19. 🔄 **Dunia Curah Kering (Baru · WebGPU):** Dermaga Barat + Silo (`2× E`, 9 menara, `F_WEST_PIER`), Area Tengah (`WH`, `MS`, `C`, `G2`), Zona Timur (`S`, `WL`, `WH_hub`, `BU`), Zona Kendali (`VT`, `CB`, `OB`), trotoar kontinu `SW`, jalan 2 lajur + 25 zebra cross + aspal halus, & penghijauan `TR` + dekorasi `PD` (`352` objek, QC WebGPU & WebGL2 100% PASS). **Menunggu QC visual user.** (§108–141)
 20. ✅ **7 Aset Tambahan Batch A (`RP, WL, GP, GH`) & Batch B (`CB, BU, FC`) — total 27 aset di Viewer:** seluruhnya lulus 100% QC browser Orca, `faceting` (`0` Major), `box3` (`0,000 m`), & `cek-dokumen`; `WL` (§112) & `RP` (§113) selesai revisi bentuk, QC visual, & simulasi tanah (`0` Major/`0` Minor). **Menunggu putusan visual user.** (§103, §112–113)
-21. ✅ **Pelengkap (`FL..VT`), Portacaba (`MS, WH`), Kantor (`OB`), Tumbuhan (`TR`), Dekorasi (`PD`) & Trotoar (`SW`) — 40 aset:** `FL..PD` (§104–134) & **`SW` Trotoar & Kanstin** (4 bentuk + parameter lengkap, 6 preset, `0M/0m`, `gap 0 m`, §135) lulus 100% QC Orca. **Menunggu QC visual user.**
+21. ✅ **Pelengkap (`FL..VT`), Portacaba (`MS, WH`), Kantor (`OB`), Tumbuhan (`TR`), Dekorasi (`PD`), Trotoar (`SW`), & Kendaraan Staf/Servis (`PV`) — 41 aset:** `FL..SW` (§104–135) & **`PV`** (5 tipe bodi/8 preset: Pikap 4×4, SUV Kantor, Van Shuttle/Ambulans, Road Sweeper, Pemadam Ringan; `0M/1m`, `gap 0 m`, §142) lulus 100% QC Orca. **Menunggu QC visual user.**
 22. **JV · Kapal Tanker Jahre Viking** (REF-042, §129–130) memiliki empat preset, muatan 0–100%, radar, dua derek dan jangkar. QC rutin 37/37 dan uji JV lulus. [QC visual](out/qc/visual/jv/laporan.html) masih menemukan masalah tangga serta perbedaan detail dek. Uji coba img2threejs khusus JV. QC Dunia masih gagal pada urutan VTS dan gudang di kedua backend.
 
 **Alat bantu QC:** 🔄 **Mode Edit Viewer** (§93): langkah 1 (View/Edit, pohon bagian, gizmo, tarik sisi, panel angka, batal/ulang, Salin prompt), langkah 3 (pengaman melayang/tembus), & perapihan UI selaras mode View (dock toggle, folder lipat, info statistik, bar sembunyi/isolasi, teks ringkas) selesai & lulus uji headless; berikutnya versi 2 (manusia patokan, overlay foto, sapu joint, ukur jarak). **Menunggu QC visual user.**

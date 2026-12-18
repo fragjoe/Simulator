@@ -51,6 +51,7 @@ import portOffice from '../assets/infrastruktur/port-office/index.js';
 import portVegetation from '../assets/properti/port-vegetation/index.js';
 import portDecor from '../assets/properti/port-decor/index.js';
 import sidewalk from '../assets/infrastruktur/sidewalk/index.js';
+import portVehicle from '../assets/kendaraan/port-vehicle/index.js';
 import { createDryBulkWorld, LAYOUT_PRESETS, WORLD_QUICK_VIEWS } from '../dunia/index.js';
 
 const REGISTRY = [
@@ -59,7 +60,7 @@ const REGISTRY = [
   barge, weighbridge, shipUnloader, shiploader, tugboat, highMastLight, railBuffer,
   receivingPit, wheelLoader, grainProbe, gatehouse,
   controlBuilding, baggingUnit, floatingCrane, forklift, flatbedTruck, navBuoy,
-  pilotBoat, harborTug, vtsTower, materialStack, logisticsWarehouse, portOffice, portVegetation, portDecor, sidewalk,
+  pilotBoat, harborTug, vtsTower, materialStack, logisticsWarehouse, portOffice, portVegetation, portDecor, sidewalk, portVehicle,
 ];
 
 // ---------- Renderer, scene, cahaya ----------
@@ -844,7 +845,7 @@ function applyDisplay() {
 const LIST_GROUPS = [
   { id: 'kapal', label: 'Kapal', icon: 'ship', ids: ['bulkCarrier', 'jahreViking', 'barge', 'tugboat'] },
   { id: 'alat', label: 'Alat Bongkar Muat', icon: 'crane', ids: ['ecoHopper', 'grabCrane', 'shipUnloader', 'shiploader'] },
-  { id: 'angkut', label: 'Angkut & Simpan', icon: 'building-warehouse', ids: ['enclosedConveyor', 'bucketElevator', 'transferTower', 'grainSilo', 'logisticsWarehouse', 'bulkTruck'] },
+  { id: 'angkut', label: 'Angkut & Simpan', icon: 'building-warehouse', ids: ['enclosedConveyor', 'bucketElevator', 'transferTower', 'grainSilo', 'logisticsWarehouse', 'bulkTruck', 'portVehicle'] },
   { id: 'dermaga', label: 'Dermaga & Tambat', icon: 'anchor', ids: ['quay', 'breakwater', 'weighbridge', 'bollard', 'fender'] },
   { id: 'properti', label: 'Properti', icon: 'bulb', ids: ['highMastLight', 'railBuffer', 'portVegetation', 'portDecor', 'sidewalk'] },
   { id: 'muatan', label: 'Muatan', icon: 'box', ids: ['container', 'materialStack'] },

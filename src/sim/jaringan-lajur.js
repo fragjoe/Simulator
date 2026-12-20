@@ -222,25 +222,39 @@ function laneTargets(dense, { extraZones = [], vehicle = 'rigid', exactW = true,
 // §167 sakelar: truk rigid pakai lajur kiri sebelum belok kiri. Uji banding cek-lalin (Ramai muat s7 / bongkar s11): aktif
 //   1056 t · 95 & 445 t · 402 sampel berhenti di kotak; mati 1094 t · 24 & 461 t · 153 → bawaan MATI sampai diputuskan user.
 //   Patroli tetap memakai lajur kiri sebelum belok kiri di simpang (PATROL_LANE_OK).
-export const TRUCK_LANE_PICK = false;
-const JUNCTION_BOXES = Object.values(ROAD_NODES).filter((q) => q.box).map((q) => q.box);
+// §170 👤 user: "boleh" → AKTIF (diuji ulang bersama slot tujuan §169).
+export const TRUCK_LANE_PICK = true;
+const JUNCTION_LIST = Object.entries(ROAD_NODES).filter(([, q]) => q.box).map(([id, q]) => ({ id, box: q.box }));
 export const LANE_GAP = 45;  // ❓ m: ruas minimum antara belok kiri & belok kanan berikutnya agar lajur kiri dipakai
 export const LANE_LOOK = 70; // ❓ m: pindah lajur selesai jauh sebelum simpang (perataan offset ±20 m)
-function lanePicker(dense, laneOk) {
+// §170 simpang tempat truk gandeng (swingWide, tidak pernah pilih lajur) belok KIRI dari lajur kanan: trailernya menyapu lajur
+//   kiri sebelum kotak → tidak ada kendaraan yang antre belok kiri di lajur kiri di simpang ini (aturan lajur sama untuk semua;
+//   cek-lalin muat s11: patroli lajur kiri berhenti miring di X-152 menunggu e134, trailer T-18 menyapunya → 602 sampel
+//   tumpang-tindih). Daftar dicocokkan otomatis dengan rute truk gandeng di tools/qc/lalin/cek-lalin.mjs (articLeft).
+export const ARTIC_LEFT_JUNCTIONS = new Set(['eSel', 'e134', 'j96R']);
+// daftar tikungan lintasan rapat: j = indeks awal |κ| > 1/25, q = akhir (|κ| ≤ 1/60), sign = arah jumlah sudut (≥ 0,8 rad),
+//   atJ = id kotak simpang di tengah tikungan (null = tikungan biasa tanpa pengatur giliran: sudut apron, X254)
+export function junctionTurns(dense) {
   const curv = signedCurv(dense);
   const n = dense.length;
-  // daftar tikungan: j = indeks awal |κ| > 1/25, q = akhir (|κ| ≤ 1/60), sign = arah jumlah sudut (≥ 0,8 rad)
   const turns = [];
   for (let i = 0; i < n; i++) {
     if (Math.abs(curv[i]) <= 1 / 25) continue;
     let a = i; while (a > 0 && Math.abs(curv[a - 1]) > 1 / 60) a--;
     let q = i; let sum = 0; for (let k = a; k < n && Math.abs(curv[k]) > 1 / 60; k++) { sum += curv[k]; q = k; }
-    // tikungan di dalam kotak simpang (ada pesanan giliran) — tikungan biasa (sudut apron, X254) tanpa pengatur giliran
+    const near = (m, b) => m[0] > b[0] - 2 && m[0] < b[1] + 2 && m[1] > b[2] - 2 && m[1] < b[3] + 2;
     const m = dense[Math.round((i + q) / 2)];
-    const atJ = JUNCTION_BOXES.some((b) => m[0] > b[0] - 2 && m[0] < b[1] + 2 && m[1] > b[2] - 2 && m[1] < b[3] + 2);
-    if (Math.abs(sum) >= 0.8) turns.push({ j: i, q, sign: Math.sign(sum), atJ });
+    const jn = JUNCTION_LIST.find(({ box }) => near(m, box));
+    // ids = semua kotak yang disentuh busur tikungan (dua simpang rapat bisa menyatu jadi satu busur: eSel → e134)
+    const ids = JUNCTION_LIST.filter(({ box }) => dense.slice(a, q + 1).some((p) => near(p, box))).map(({ id }) => id);
+    if (Math.abs(sum) >= 0.8) turns.push({ j: i, q, sign: Math.sign(sum), atJ: jn ? jn.id : null, ids });
     i = q;
   }
+  return turns;
+}
+function lanePicker(dense, laneOk) {
+  const n = dense.length;
+  const turns = junctionTurns(dense);
   // §167: belok kiri yang disusul belok KANAN < LANE_GAP m → tetap lajur kanan (pindah lajur di ruas pendek tepat sebelum
   //   simpang berikutnya memotong antrean & memicu saling tunggu di j96: Z-106 → X96 → Z-134)
   //   …dan hanya di kotak simpang: di sudut tanpa pesanan giliran, belok kiri dari lajur kiri (melebar +0,6) bersebelahan
@@ -249,7 +263,7 @@ function lanePicker(dense, laneOk) {
   const left = new Array(turns.length).fill(false);
   for (let k = turns.length - 1; k >= 0; k--) {
     const t = turns[k]; const nx = turns[k + 1];
-    left[k] = t.sign < 0 && t.atJ && (!nx || nx.j - t.q >= LANE_GAP || left[k + 1]);
+    left[k] = t.sign < 0 && t.atJ && !t.ids.some((id) => ARTIC_LEFT_JUNCTIONS.has(id)) && (!nx || nx.j - t.q >= LANE_GAP || left[k + 1]);
   }
   const nextTurn = new Array(n).fill(-1);
   for (let i = n - 1, k = turns.length; i >= 0; i--) { // tikungan pertama dengan j ≥ i

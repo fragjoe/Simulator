@@ -12,7 +12,10 @@ export const SLOT_AREAS = {
   R1: { budget: 170, label: 'hopper' },
   // ❓ RP: rpLane sampai RP2 ±60 m + trunk Z-134 sebelum j96 ±80 m = 140 m, dikurangi celah tunggu sebelum kotak j96/j124 &
   //   garis tunggu jRpIn (uji §169 muat s7: 140 m → ekor antre di kotak jTengah) → 110 m
-  R3: { budget: 110, label: 'RP' },
+  //   §170: kepala antrean nyata di depan j96 (x ±88: j96+j124+jRpIn dipesan sekaligus, butuh ruang keluar di jalan RP 1 lajur)
+  //   → ruang Z-134 j96 → jTengah ±86 m + 1 truk dilayani; pilih lajur truk menaikkan laju datang → ekor sampai kotak jTengah
+  //   (cek-lalin muat s7/s11) → 95 m
+  R3: { budget: 95, label: 'RP' },
 };
 export const HOLD = { budget: 100, label: 'kantong X-198' }; // ❓ m: lajur jalan putar dari titik tunggu (x -159) ke tepi eSel ±110 m
 export const SLOT_GAP = 2.5; // m jarak antar badan dalam anggaran (≈ jarak diam antre 2 m + longgar)

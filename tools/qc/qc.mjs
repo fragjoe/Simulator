@@ -8,12 +8,14 @@
 //   node tools/qc/qc.mjs dunia              → QC Dunia Curah Kering (WebGPU + WebGL2, R-COORD-01, 7 preset, FPS) di browser Orca
 //   node tools/qc/qc.mjs viewer             → Cek UI Viewer (init, backend GPU, daftar aset, 0 console error) di browser Orca
 //   node tools/qc/qc.mjs dokumen            → Cek kesehatan dokumen & aturan R-*
+//   node tools/qc/qc.mjs lalin [penuh]      → QC lalu lintas simulasi per aturan LL-xx (cepat ±6 mnt / penuh ±40 mnt, §170)
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { launchOrcaBrowser } from './lib/orca-browser.mjs';
 import { runWorldQc } from './lib/cek-dunia.mjs';
 import { runVisualQc } from './lib/cek-visual.mjs';
+import { runTrafficQc } from './lib/cek-lalin.mjs';
 
 const ROOT = process.cwd();
 
@@ -195,7 +197,8 @@ async function main() {
   dunia                QC Dunia Curah Kering (WebGPU + WebGL2) di browser Orca
   viewer               Cek UI Viewer + backend GPU + console error di browser Orca
   visual <kode> [part] (Opsional/atas permintaan) Potret 6 sudut + zoom (+ fokus part) ke out/qc/visual/<kode>/
-  dokumen              Cek kesehatan dokumen & aturan R-*`);
+  dokumen              Cek kesehatan dokumen & aturan R-*
+  lalin [penuh]        QC lalu lintas simulasi per aturan LL-xx (cepat: 2 run saat memperbaiki; penuh: regresi akhir)`);
     return;
   }
 
@@ -205,6 +208,7 @@ async function main() {
   else if (cmd === 'viewer') ok = await runViewerQc();
   else if (cmd === 'visual') ok = await runVisualQc(args[1], args.slice(2));
   else if (cmd === 'dokumen') ok = runDocQc();
+  else if (cmd === 'lalin') ok = await runTrafficQc(args[1] === 'penuh' ? 'penuh' : 'cepat', { T: Number(args[2]) || 900 });
   else if (cmd === 'aset') ok = runAssetDeepQc(args[1], args.slice(2));
   else if (cmd === 'box3') ok = await runRoutine('box3', args.slice(1));
   else if (cmd === 'faceting') ok = await runRoutine('faceting', args.slice(1));

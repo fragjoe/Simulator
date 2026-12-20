@@ -9,6 +9,7 @@
 //   Simpang berdekatan (jarak < panjang badan + 3 m) dipesan sekaligus sebagai satu rantai.
 import { ROAD_NODES, CONFLICT_ZONES } from './peta-jalan.js';
 import { poseAt } from './pengemudi.js';
+import { IDM_S0_CROSS } from './lalu-lintas-konflik.js';
 
 export const JUNCTIONS = [...Object.entries(ROAD_NODES), ...Object.entries(CONFLICT_ZONES)].filter(([, n]) => n.box)
   .map(([id, n]) => ({ id, label: n.label, box: n.box, maneuver: n.kind === 'maneuver' }));
@@ -17,7 +18,10 @@ export const JUNCTION_RULES = {
   followCos: 0.82,   // arah masuk mirip (≤ 35°, kendaraan bisa masih menyelesaikan belokan) & titik masuk ≤ 1,8 m → beriringan
   followDist: 1.8,
   crossGap: 0.6,
-  creepV: 2.0,       // ❓ kecepatan antrean merayap (m/s) — kendaraan di depan selambat ini dianggap berhenti (ruang keluar)     // ❓ jarak bebas antar lintasan (selain setengah lebar kedua kendaraan)
+  creepV: 2.0,       // ❓ kecepatan antrean merayap (m/s) — kendaraan di depan selambat ini dianggap berhenti (ruang keluar)
+  // §170 cadangan ruang keluar bila ada kendaraan di depan (sampel badan tiap 1 m, geser lajur, berhenti merayap): patroli masuk
+  //   n106 di belakang T-49 yang lalu berhenti sebelum j96 → ekor patroli 1–2 m di kotak (cek-lalin Ramai suasana s7). ❓ 2 m
+  exitMargin: 2.0,
 };
 const JUNCTIONS_BY_ID = new Map(JUNCTIONS.map((j) => [j.id, j]));
 // titik henti layanan; checker (hopper/RP, alts) yang belum final bisa berpindah ke lubang terdekat → anggap yang terdekat
@@ -146,9 +150,16 @@ export function createJunctions({ agents }) {
       if (!ok) for (const sub of c.subs) for (const e of holders.get(sub.id)) if (e.a === b && Math.hypot(e.sub.xe - sub.xe, e.sub.ze - sub.ze) > 2.5) ok = true;
       if (!ok) return false;
     }
-    const mine = bodyLen(prof) + R.exitGap;
     const next = chains[c.idx + 1];
     const segA = c.s1 + off; const segB = next ? next.s0 + off : Infinity;
+    // §170 berhenti di belakang kendaraan selagi masih menikung (keluar kotak langsung belok lagi, mis. jRpIn → jalan RP) →
+    //   jarak diam IDM_S0_CROSS 4 m, bukan exitGap 2 m (patroli masuk jRpIn di belakang T-28, ekor tertinggal di kotak, muat s11)
+    const trk = leg.track; const hAt = (s) => { poseAt(trk, leg.loop ? ((s % trk.len) + trk.len) % trk.len : Math.min(Math.max(0, s), trk.len), probe); return probe.h; };
+    const sF = segA + bodyLen(prof);
+    const mine = bodyLen(prof) + R.exitGap; // ke garis simpang berikutnya (ruas pendek tetap)
+    // di belakang kendaraan yang ekornya nanti di sLead: arah sendiri saat berhenti (titik acuan = gandar belakang, moncong
+    //   exitGap di belakang ekor itu) vs arah lintasan di ekor itu — beda > 20° → IDM memakai jarak diam silang (4 m)
+    const needQ = (sLead) => bodyLen(prof) + (Math.cos(hAt(sLead - R.exitGap - leadOf(prof)) - hAt(sLead + 1)) < 0.94 ? IDM_S0_CROSS : R.exitGap);
     // pemegang yang keluar ke lajur yang sama akan memakai ruang keluar lebih dulu
     const last = c.subs[c.subs.length - 1]; let ahead = 0; const counted = new Set([a]); const LOOK = 90;
     for (const e of holders.get(last.id)) {
@@ -195,9 +206,10 @@ export function createJunctions({ agents }) {
       if (halt(b)) break;
       used += bodyLen(b.veh.prof) + R.exitGap;
     }
-    if (avail < mine) return false;
-    if (segB - segA <= LOOK) return (segB - segA) - used >= mine;
-    return (Math.min(LOOK, tr.len - segA) - used) >= mine || used === ahead;
+    if (Number.isFinite(avail) && avail < needQ(segA + avail) + R.exitMargin) return false;
+    const need = used > 0 ? needQ(sF + 10) + R.exitMargin : mine; // ada kendaraan di depan (termasuk pemegang searah) → berhenti di belakangnya
+    if (segB - segA <= LOOK) return (segB - segA) - used >= need;
+    return (Math.min(LOOK, tr.len - segA) - used) >= need || used === ahead;
   }
   function canEnter(a, leg, c, off, since, chains) {
     const man = isManeuver(a, c);

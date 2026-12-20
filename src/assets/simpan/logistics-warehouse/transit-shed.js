@@ -138,13 +138,25 @@ export function buildTransitShed(spec, mats, root) {
     roughness: 0.18, metalness: 0.05, transparent: true, opacity: 0.64,
   });
 
-  // --- 1. Pelat lantai beton + apron truk dua sisi (±Z, menempel bersih di tepi pelat tanpa tumpang tindih!) ---
-  const apronD = 4.5;
+  // --- 1. Pelat lantai beton gedung (tanpa pelat apron tambahan agar menyatu langsung dengan beton lapangan) ---
   staticG.add(at(nm('buildingFootSlab', rbox(lenX + 1.0, plinthH, widZ + 1.0, M.concrete, BEVEL_PRESET.concrete)),
     0, plinthH * 0.5, 0));
-  for (const sd of [-1, 1]) {
-    staticG.add(at(nm('truckApron', rbox(lenX + 2.4, 0.06, apronD, M.concreteDk, BEVEL_PRESET.concrete)),
-      0, 0.03, sd * (halfZ + 0.50 + apronD * 0.5)));
+  // Ramp kendaraan di depan setiap pintu kargo, 2 sisi (§164 gudang tembus: truk masuk pintu selatan → keluar pintu utara)
+  //   ❓ asumsi kemiringan 10 % (naik 0,34 m dalam 3,4 m), lebar = pintu + 2 × 0,3 m; mulai di tepi pelat lantai (+0,5 m)
+  const RAMP_L = 3.4;
+  const rampW = doorW + 0.6;
+  const rampShape = new THREE.Shape();
+  rampShape.moveTo(0, 0);
+  rampShape.lineTo(RAMP_L, 0);
+  rampShape.lineTo(0, plinthH);
+  rampShape.closePath();
+  for (const dx of doorXs) {
+    for (const sd of [-1, 1]) {
+      const ramp = nm('doorRamp', extrude(rampShape, rampW, M.concrete, { bevel: 0.01, curveSegments: 1, bevelSegments: 1 }));
+      ramp.geometry.translate(0, 0, -rampW * 0.5);
+      ramp.geometry.rotateY(-sd * Math.PI * 0.5);
+      staticG.add(at(ramp, dx, 0, sd * (halfZ + 0.5)));
+    }
   }
   const inW = lenX - wallT * 2 - 0.04;
   const inD = widZ - wallT * 2 - 0.04;
@@ -482,9 +494,9 @@ export function buildTransitShed(spec, mats, root) {
 
       for (const sx of [-3.65, 3.65]) {
         staticG.add(at(nm('safetyBollardBase', cyl(0.22, 0.22, 0.08, M.darkSteel, 14)),
-          dx + sx, 0.06 + 0.04, wz + sd * 0.80));
+          dx + sx, 0.04, wz + sd * 0.80));
         staticG.add(at(nm('safetyBollard', cyl(0.14, 0.14, 0.96, M.safetyYel, 16)),
-          dx + sx, 0.14 + 0.48, wz + sd * 0.80));
+          dx + sx, 0.08 + 0.48, wz + sd * 0.80));
       }
 
       // Pintu roller shutter baja galvanis gelap 3D berusuk rapat + T-bar kuning bawah (khas Gudang Transit)

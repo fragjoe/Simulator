@@ -4,7 +4,7 @@
 // 2. Semua ban menapak tepat y = 0 ± 0.02 m, 0 normal nol/NaN, anggaran performa (<= 50k tris, <= 100 mesh).
 // 3. Uji belok ban depan ±35° bebas menembus sasis utama & lengkung roda (R-COLL-03).
 // 4. Tipper: silinder hidrolik 4 tingkat bersarang eksak di 0°/24°/48°, tailgate tegak, & bak bebas kabin/ban (R-KIN-02).
-// 5. Hopper Trailer: articulation ±35° bebas menabrak kabin & spakbor traktor, landing gear 2 fase tepat y = 0 & terlipat >= 0,40 m.
+// 5. Hopper Trailer: articulation ±70° (batas ARTIC_MAX, simulasi belok tajam) bebas menabrak kabin & spakbor traktor, landing gear 2 fase tepat y = 0 & terlipat >= 0,40 m.
 // 5b. Sendi ramp: bogie tandem ±6° (ban tetap ≥ 2 cm di bawah spakbor lengkung) & angguk trailer (batas joint) bebas tabrak.
 // 6. Aliran tuang biji & siklus demo(t) 100 langkah bebas tembus lantai y = 0 + integrasi UI Viewer.
 import { launchOrcaBrowser, isUrlReachable } from '../lib/orca-browser.mjs';
@@ -388,11 +388,11 @@ async function run() {
           pourLogicOk,
         });
       } else {
-        // 5a. Uji articulation ±35° bebas menabrak kabin & spakbor traktor (cek per kaki landing gear, bukan AABB gabungan!)
+        // 5a. Uji articulation s.d. ±70° (ARTIC_MAX) bebas menabrak kabin & spakbor traktor (cek per kaki landing gear, bukan AABB gabungan!)
         const mudBs = findPartBoxes('rearMudguard');
         let artCabHits = 0;
         let artMudHits = 0;
-        for (const deg of [-35, 0, 35]) {
+        for (const deg of [-70, -50, -35, 0, 35, 50, 70]) {
           a.set('articulation', deg);
           a.root.updateMatrixWorld(true);
           const frontWallBox = unionBoxes(findPartBoxes('hopperFrontWall'));

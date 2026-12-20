@@ -31,6 +31,7 @@ function addFooting(group, x, z, isTall, customPadH = null) {
 export function computeSupportXs(spec) {
   const { spanLength, configuration, tailX, headX, tailEnclosed, headEnclosed } = spec;
   if (configuration === 'roof') return []; // ditopang pelana atap silo, tanpa kaki menembus silo
+  if (spec.supportXs) return spec.supportXs.slice();
   const firstX = tailEnclosed ? tailX + 3.33 : tailX + 1.15;
   const lastX = headEnclosed ? headX - 2.65 : headX - 1.15;
   if (lastX <= firstX + 0.8) return [(firstX + lastX) / 2];

@@ -9,7 +9,7 @@ import GUI from 'lil-gui';
 import { setupQc, onBuild, updateQc, pickInfoAt, pickStackInfoAt, pickPanelText, tipOn, ic } from './qc.js';
 import { createRng } from '../core/rng.js';
 import { setupEditor, editorOnBuild, updateEditor, isEditing, exitEdit, syncModeSwitch, editorDebug } from './editor.js';
-import { setupWorldEditor, enterWorldEdit, exitWorldEdit, isWorldEditing, worldEditorOnBuild, updateWorldEditor, worldEditorDebug } from './world-editor.js';
+import { setupWorldEditor, enterWorldEdit, exitWorldEdit, isWorldEditing, worldEditorOnBuild, worldEditorBeforeClear, updateWorldEditor, worldEditorDebug } from './world-editor.js';
 
 import container from '../assets/muatan/container/index.js';
 import bollard from '../assets/tambat/bollard/index.js';
@@ -52,7 +52,9 @@ import portVegetation from '../assets/properti/port-vegetation/index.js';
 import portDecor from '../assets/properti/port-decor/index.js';
 import sidewalk from '../assets/infrastruktur/sidewalk/index.js';
 import portVehicle from '../assets/kendaraan/port-vehicle/index.js';
+import guardPost from '../assets/properti/guard-post/index.js';
 import { createDryBulkWorld, LAYOUT_PRESETS, WORLD_QUICK_VIEWS } from '../dunia/index.js';
+import { setupSimUi } from './sim-ui.js';
 
 const REGISTRY = [
   container, bollard, fender, quay, breakwater, ecoHopper, grabCrane, bulkTruck,
@@ -60,7 +62,7 @@ const REGISTRY = [
   barge, weighbridge, shipUnloader, shiploader, tugboat, highMastLight, railBuffer,
   receivingPit, wheelLoader, grainProbe, gatehouse,
   controlBuilding, baggingUnit, floatingCrane, forklift, flatbedTruck, navBuoy,
-  pilotBoat, harborTug, vtsTower, materialStack, logisticsWarehouse, portOffice, portVegetation, portDecor, sidewalk, portVehicle,
+  pilotBoat, harborTug, vtsTower, materialStack, logisticsWarehouse, portOffice, portVegetation, portDecor, sidewalk, portVehicle, guardPost,
 ];
 
 // ---------- Renderer, scene, cahaya ----------
@@ -202,6 +204,11 @@ scene.add(ground);
 const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.05, 2000);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
+controls.dampingFactor = 0.09;
+controls.zoomToCursor = true;
+controls.zoomSpeed = 1.2;
+controls.rotateSpeed = 0.85;
+controls.panSpeed = 1.0;
 controls.autoRotateSpeed = 0.6;
 
 // Pipeline post-processing TSL: GTAO (bayangan sudut kontak halus) + Denoise, fallback aman bila gagal.
@@ -272,11 +279,10 @@ const state = {
   water: true,
   pivots: false,
   sockets: false,
-  worldPreset: 'P1',
+  worldPreset: 'base',
   worldShipClass: 'Panamax',
   worldCargoType: 'Gandum',
   worldCutawaySilo3: false,
-  worldShowLayby: true,
   worldShowRoutes: false,
   worldTide: 0,
 };
@@ -393,7 +399,6 @@ function saveSession() {
         preset: state.worldPreset,
         shipClass: state.worldShipClass,
         cargoType: state.worldCargoType,
-        showLayby: state.worldShowLayby,
       },
       paramsById,
       display: {
@@ -442,7 +447,6 @@ function loadSession() {
       if (data.world.preset && LAYOUT_PRESETS[data.world.preset]) state.worldPreset = data.world.preset;
       if (['Panamax', 'Supramax', 'Handysize', 'Barge'].includes(data.world.shipClass)) state.worldShipClass = data.world.shipClass;
       if (['Gandum', 'Jagung'].includes(data.world.cargoType)) state.worldCargoType = data.world.cargoType;
-      if (typeof data.world.showLayby === 'boolean') state.worldShowLayby = data.world.showLayby;
     }
 
     if (data.paramsById && typeof data.paramsById === 'object') {
@@ -507,6 +511,8 @@ function restoreCamera(cam) {
 
 let actives = []; // [{ def, asset }]
 let activeWorld = null;
+let simUi = null;
+let pendingTraffic = null; // null = pakai pilihan user (default: lalu lintas menyala)
 let worldKey = '';
 let worldElapsed = 0;
 const helpers = new THREE.Group();
@@ -519,12 +525,13 @@ function worldSignature() {
     shipClass: state.worldShipClass,
     cargoType: state.worldCargoType,
     cutawaySilo3: state.worldCutawaySilo3,
-    showLayby: state.worldShowLayby,
   });
 }
 
 function clearWorld() {
   if (!activeWorld) return;
+  simUi?.detach();
+  worldEditorBeforeClear();
   activeWorld.lighting?.restoreScene?.(scene);
   scene.remove(activeWorld.root);
   activeWorld.dispose?.();
@@ -570,7 +577,15 @@ function clearScene() {
   markers.length = 0; // penanda ikut terbuang bersama aset lama
 }
 
+function applyControlsProfile(worldMode) {
+  controls.screenSpacePanning = !worldMode;
+  controls.minDistance = worldMode ? 4 : 0.15;
+  controls.maxDistance = worldMode ? 1600 : 2000;
+  controls.maxPolarAngle = worldMode ? Math.PI * 0.49 : Math.PI;
+}
+
 function applyRenderProfile(worldMode) {
+  applyControlsProfile(worldMode);
   // #3: Pixel ratio 1.0 khusus mode Dunia (hindari supersampling 2x HiDPI), 1-2x untuk 1 aset/Galeri
   const targetPR = worldMode ? 1 : Math.min(devicePixelRatio, 2);
   if (Math.abs(renderer.getPixelRatio() - targetPR) > 0.01) {
@@ -603,12 +618,13 @@ function build({ reframe = true, forceWorldRebuild = false } = {}) {
         shipClass: state.worldShipClass,
         cargoType: state.worldCargoType,
         cutawaySilo3: state.worldCutawaySilo3,
-        showLaybyShip: state.worldShowLayby,
         showRoutes: state.worldShowRoutes,
       });
       scene.add(activeWorld.root);
       activeWorld.lighting?.applyToScene?.(scene, sun, hemi);
       worldKey = sig;
+      simUi?.attach(activeWorld, { traffic: pendingTraffic ?? undefined });
+      pendingTraffic = null;
     } else {
       activeWorld.applyPreset(state.worldPreset);
     }
@@ -847,7 +863,7 @@ const LIST_GROUPS = [
   { id: 'alat', label: 'Alat Bongkar Muat', icon: 'crane', ids: ['ecoHopper', 'grabCrane', 'shipUnloader', 'shiploader'] },
   { id: 'angkut', label: 'Angkut & Simpan', icon: 'building-warehouse', ids: ['enclosedConveyor', 'bucketElevator', 'transferTower', 'grainSilo', 'logisticsWarehouse', 'bulkTruck', 'portVehicle'] },
   { id: 'dermaga', label: 'Dermaga & Tambat', icon: 'anchor', ids: ['quay', 'breakwater', 'weighbridge', 'bollard', 'fender'] },
-  { id: 'properti', label: 'Properti', icon: 'bulb', ids: ['highMastLight', 'railBuffer', 'portVegetation', 'portDecor', 'sidewalk'] },
+  { id: 'properti', label: 'Properti', icon: 'bulb', ids: ['highMastLight', 'railBuffer', 'guardPost', 'portVegetation', 'portDecor', 'sidewalk'] },
   { id: 'muatan', label: 'Muatan', icon: 'box', ids: ['container', 'materialStack'] },
 ];
 const list = document.getElementById('list');
@@ -917,7 +933,7 @@ function renderListItems() {
     for (const p of Object.values(LAYOUT_PRESETS)) {
       const b = document.createElement('button');
       b.type = 'button';
-      b.innerHTML = `<span class="list-lbl">${p.label.replace(/^P\d\s·\s/, '')}</span><span class="list-code">${p.id}</span>`;
+      b.innerHTML = `<span class="list-lbl">${p.label}</span><span class="list-code">Dunia</span>`;
       b.className = `ui-btn list-item${state.mode === 'Dunia' && state.worldPreset === p.id ? ' on' : ''}`;
       b.onclick = () => {
         if (isMobile()) {
@@ -928,7 +944,6 @@ function renderListItems() {
         const wasWorld = state.mode === 'Dunia';
         state.mode = 'Dunia';
         state.worldPreset = p.id;
-        state.worldShipClass = p.shipClass;
         buildList();
         build({ reframe: !wasWorld });
       };
@@ -1198,13 +1213,7 @@ function buildGui() {
 
   if (isWorldMode()) {
     const fw = tf(gui.addFolder(''), 'world', 'Terminal Curah Kering', 'pengaturan tata letak, kapal, & parkir alat');
-    const presetOpts = Object.fromEntries(Object.values(LAYOUT_PRESETS).map((p) => [p.label, p.id]));
-    fw.add(state, 'worldPreset', presetOpts).name('Preset Posisi').onChange((val) => {
-      const p = LAYOUT_PRESETS[val];
-      if (p) state.worldShipClass = p.shipClass;
-      buildList();
-      build({ reframe: false });
-    });
+    // (Preset Posisi P1–P7 dihapus 👤 §160: satu keadaan dasar, kapal & alat bergerak lewat pemicu Simulasi)
     fw.add(state, 'worldShipClass', ['Panamax', 'Supramax', 'Handysize', 'Barge']).name('Kelas Kapal').onChange(() => {
       build({ reframe: false, forceWorldRebuild: true });
     });
@@ -1212,9 +1221,6 @@ function buildGui() {
       build({ reframe: false, forceWorldRebuild: true });
     });
     fw.add(state, 'worldCutawaySilo3').name('Belah Silo 3').onChange(() => {
-      build({ reframe: false, forceWorldRebuild: true });
-    });
-    fw.add(state, 'worldShowLayby').name('Kapal Parkir Barat').onChange(() => {
       build({ reframe: false, forceWorldRebuild: true });
     });
     fw.add(state, 'worldShowRoutes').name('Alur Truk 3D').onChange((v) => {
@@ -1226,6 +1232,8 @@ function buildGui() {
       refreshWorldShadow();
     });
     t(fw.add({ edit: () => enterWorldEdit() }, 'edit'), 'pencil', 'edit tata letak', 'geser/putar objek pelabuhan lalu salin pergeseran ke chat');
+
+    simUi?.buildGui(gui, tf, t);
 
     const fc = tf(gui.addFolder(''), 'camera', 'Sudut Cepat', 'pindah sudut pandang terminal');
     for (const qv of WORLD_QUICK_VIEWS) {
@@ -1507,9 +1515,70 @@ function updateInfo() {
   tipOn(info.querySelector('.g'), `Mesin render: ${backendName} (Three r${THREE.REVISION})`);
 }
 
+// ---------- Navigasi kamera keyboard (Mode View: WASD geser, QE menoleh, Shift cepat) ----------
+const NAV_CODES = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyQ', 'KeyE', 'ShiftLeft', 'ShiftRight']);
+const navKeys = new Set();
+const _navUp = new THREE.Vector3(0, 1, 0);
+const _navFwd = new THREE.Vector3();
+const _navRight = new THREE.Vector3();
+const _navDelta = new THREE.Vector3();
+const _navOff = new THREE.Vector3();
+
+const isTypingTarget = (t) => t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+
+addEventListener('keydown', (e) => {
+  if (!NAV_CODES.has(e.code)) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target) || isEditing()) return;
+  navKeys.add(e.code);
+});
+addEventListener('keyup', (e) => {
+  if (NAV_CODES.has(e.code)) navKeys.delete(e.code);
+});
+addEventListener('blur', () => navKeys.clear());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) navKeys.clear();
+});
+
+function updateCameraNav(dt) {
+  if (!navKeys.size || isEditing()) return;
+  const fwdSign = (navKeys.has('KeyW') ? 1 : 0) - (navKeys.has('KeyS') ? 1 : 0);
+  const rightSign = (navKeys.has('KeyD') ? 1 : 0) - (navKeys.has('KeyA') ? 1 : 0);
+  const yawSign = (navKeys.has('KeyQ') ? 1 : 0) - (navKeys.has('KeyE') ? 1 : 0);
+  if (!fwdSign && !rightSign && !yawSign) return;
+
+  const fast = navKeys.has('ShiftLeft') || navKeys.has('ShiftRight');
+  if (fwdSign || rightSign) {
+    _navFwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    _navFwd.y = 0;
+    if (_navFwd.lengthSq() < 1e-6) {
+      _navFwd.set(0, 1, 0).applyQuaternion(camera.quaternion);
+      _navFwd.y = 0;
+    }
+    _navFwd.normalize();
+    _navRight.crossVectors(_navFwd, _navUp).normalize();
+    _navDelta.set(0, 0, 0).addScaledVector(_navFwd, fwdSign).addScaledVector(_navRight, rightSign).normalize();
+    const dist = Math.max(0.5, camera.position.distanceTo(controls.target));
+    const speed = Math.min(Math.max(dist * 0.75, 1.5), isWorldMode() ? 220 : 120) * (fast ? 2.5 : 1);
+    _navDelta.multiplyScalar(speed * dt);
+    camera.position.add(_navDelta);
+    controls.target.add(_navDelta);
+    if (isWorldMode()) {
+      if (controls.target.y < 0) controls.target.y = 0;
+      if (camera.position.y < 0.5) camera.position.y = 0.5;
+    }
+  }
+  if (yawSign) {
+    const yawSpeed = 1.35 * (fast ? 1.5 : 1);
+    _navOff.copy(camera.position).sub(controls.target).applyAxisAngle(_navUp, yawSign * yawSpeed * dt);
+    camera.position.copy(controls.target).add(_navOff);
+  }
+  scheduleSave(400);
+}
+
 // ---------- Loop ----------
 let lastTickMs = performance.now();
 let elapsedSec = 0;
+let detailCullFrame = 0;
 function tick(now = performance.now()) {
   const dt = Math.min(Math.max(0, (now - lastTickMs) / 1000), 0.1);
   lastTickMs = now;
@@ -1525,6 +1594,13 @@ function tick(now = performance.now()) {
     if (activeWorld && state.play) {
       worldElapsed += dt * state.speed;
       activeWorld.update?.(worldElapsed, dt);
+    }
+    // simulasi lalu lintas & kapal berjalan sendiri (tidak tergantung tombol 'Ombak & Radar')
+    if (activeWorld && !isWorldEditing()) simUi?.update(dt);
+    // culling detail jarak jauh (hemat draw call); mati saat mengedit Dunia agar semua bagian bisa dipilih
+    if (activeWorld?.updateDetailCull && (++detailCullFrame % 3 === 0)) {
+      const pxFactor = (renderer.domElement.clientHeight || 1080) / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+      activeWorld.updateDetailCull(camera, pxFactor, isWorldEditing());
     }
   } else {
     const scrubbed = state.phase !== state._lastPhase;
@@ -1548,6 +1624,7 @@ function tick(now = performance.now()) {
   updateQc();
   updateEditor();
   updateWorldEditor();
+  updateCameraNav(dt);
   controls.autoRotate = state.autoRotate;
   controls.update();
   syncWorldCameraNear();
@@ -1584,8 +1661,15 @@ setupEditor({
     build({ reframe: false });
   },
 });
+simUi = setupSimUi({
+  camera, controls, renderer,
+  refreshShadow: () => refreshWorldShadow(),
+  isBlocked: () => isWorldEditing() || isEditing(),
+});
 setupWorldEditor({
   renderer, camera, controls, scene, state,
+  registry: REGISTRY,
+  getPresets: (def) => ({ ...(def.presets || {}), ...(customPresets[def.id] || {}) }),
   getWorld: () => activeWorld,
   refreshShadow: () => refreshWorldShadow(),
   onModeChange: (on) => {
@@ -1630,6 +1714,7 @@ window.__viewer = {
   compass: { get state() { return { ...compassState }; }, faceNorth, update: () => updateCompass(true) },
   editor: editorDebug,
   worldEditor: worldEditorDebug,
+  get simUi() { return simUi; },
   loadWorld(opts = {}) {
     if (isEditing()) exitEdit({ rebuild: false });
     if (isWorldEditing()) exitWorldEdit();
@@ -1641,11 +1726,14 @@ window.__viewer = {
     }
     if (opts.cargoType) state.worldCargoType = opts.cargoType;
     if (typeof opts.cutawaySilo3 === 'boolean') state.worldCutawaySilo3 = opts.cutawaySilo3;
-    if (typeof opts.showLayby === 'boolean') state.worldShowLayby = opts.showLayby;
     state.mode = 'Dunia';
     state.play = opts.play ?? false;
+    // QC memanggil loadWorld: lalu lintas mati kecuali diminta (agar cek dunia tetap statis)
+    pendingTraffic = opts.traffic ?? false;
+    if (activeWorld && !opts.forceRebuild) simUi?.attach(activeWorld, { traffic: pendingTraffic });
     buildList();
     build({ reframe: true, forceWorldRebuild: Boolean(opts.forceRebuild) });
+    pendingTraffic = null;
     renderFrame();
     return activeWorld;
   },

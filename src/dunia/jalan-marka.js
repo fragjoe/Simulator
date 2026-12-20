@@ -345,8 +345,33 @@ export function buildMarkingsGroup({
     polygonOffsetFactor: -5,
     polygonOffsetUnits: -5,
   });
+  // Kuning keselamatan tegas khusus di atas permukaan beton dermaga terang (agar tidak pucat di beton abu-abu)
+  const apronYellowMat = new THREE.MeshStandardMaterial({
+    color: 0xd8a31e,
+    transparent: true,
+    opacity: 0.90,
+    depthWrite: false,
+    roughness: 0.86,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
+  });
+  const symApronYellowMat = new THREE.MeshStandardMaterial({
+    color: 0xd8a31e,
+    map: atlasTex,
+    transparent: true,
+    opacity: 0.90,
+    alphaTest: 0.04,
+    depthWrite: false,
+    roughness: 0.86,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: -5,
+    polygonOffsetUnits: -5,
+  });
 
-  const disposables = [whiteMarkMat, yellowMarkMat, symWhiteMat, symYellowMat];
+  const disposables = [whiteMarkMat, yellowMarkMat, symWhiteMat, symYellowMat, apronYellowMat, symApronYellowMat];
   if (atlasTex) disposables.push(atlasTex);
 
   const mergeAndAdd = (geos, mat, name) => {
@@ -378,22 +403,26 @@ export function buildMarkingsGroup({
   mergeAndAdd(whiteLineGeos, whiteMarkMat, 'roadMark_linesWhite');
 
   const yellowLineGeos = [];
+  const apronYellowLineGeos = [];
   for (const line of yellowLines) {
-    const g = buildLineRibbonGeo(line.pts, line.w ?? 0.16, yMark);
-    if (g) yellowLineGeos.push(g);
+    const g = buildLineRibbonGeo(line.pts, line.w ?? 0.16, line.y ?? yMark);
+    if (g) (line.onConcrete ? apronYellowLineGeos : yellowLineGeos).push(g);
   }
   for (const dl of dashedYellowLines) {
-    yellowLineGeos.push(...buildDashedLineGeos(dl.pts, dl.w ?? 0.16, yMark, dl.dash ?? 1.0, dl.gap ?? 0.9));
+    const arr = buildDashedLineGeos(dl.pts, dl.w ?? 0.16, dl.y ?? yMark, dl.dash ?? 1.0, dl.gap ?? 0.9);
+    (dl.onConcrete ? apronYellowLineGeos : yellowLineGeos).push(...arr);
   }
   for (const sl of stopLines) {
     if (sl.color !== 'yellow') continue;
-    const g = buildOrientedQuadGeo(sl.x, sl.z, sl.fx, sl.fz, sl.w, sl.thickness ?? 0.36, yMark);
-    yellowLineGeos.push(g);
+    const g = buildOrientedQuadGeo(sl.x, sl.z, sl.fx, sl.fz, sl.w, sl.thickness ?? 0.36, sl.y ?? yMark);
+    (sl.onConcrete ? apronYellowLineGeos : yellowLineGeos).push(g);
   }
   mergeAndAdd(yellowLineGeos, yellowMarkMat, 'roadMark_linesYellow');
+  mergeAndAdd(apronYellowLineGeos, apronYellowMat, 'roadMark_apronLinesYellow');
 
   // 2. Zebra Cross (bilah putih tebal 0,40 m, celah 0,40 m, panjang 3,0 m) + garis batas
   const zebraGeos = [];
+  const zebraYellowGeos = [];
   for (const zc of zebraCrossings) {
     const fl = Math.hypot(zc.fx, zc.fz) || 1;
     const dfx = zc.fx / fl;
@@ -406,20 +435,23 @@ export function buildMarkingsGroup({
     const spanW = zc.spanWidth;
     const count = Math.max(3, Math.floor(spanW / pitch));
     const totalSpan = (count - 1) * pitch;
+    const zY = zc.y ?? yMark;
     for (let i = 0; i < count; i++) {
       const off = -totalSpan / 2 + i * pitch;
-      zebraGeos.push(buildOrientedQuadGeo(
+      const q = buildOrientedQuadGeo(
         zc.x + rx * off,
         zc.z + rz * off,
         dfx,
         dfz,
         barW,
         barLen,
-        yMark,
-      ));
+        zY,
+      );
+      (zc.color === 'apronYellow' ? zebraYellowGeos : zebraGeos).push(q);
     }
   }
   mergeAndAdd(zebraGeos, whiteMarkMat, 'roadMark_zebra');
+  mergeAndAdd(zebraYellowGeos, apronYellowMat, 'roadMark_zebraYellow');
 
   // 3. Zona Arsir Kuning (hatched chevron/gore)
   const hatchGeos = [];
@@ -453,6 +485,7 @@ export function buildMarkingsGroup({
   // 4. Panah Arah Jalan & Simbol Teks (STOP / MAX 20 / ATRET)
   const symWhiteGeos = [];
   const symYellowGeos = [];
+  const symApronYellowGeos = [];
   for (const s of arrowsAndSymbols) {
     const rect = getAtlasRect(s.type);
     const q = buildOrientedQuadGeo(
@@ -462,14 +495,16 @@ export function buildMarkingsGroup({
       s.fz,
       s.w ?? 2.2,
       s.l ?? 4.8,
-      yMark + 0.001,
+      (s.y ?? yMark) + 0.001,
       rect,
     );
-    if (s.color === 'yellow') symYellowGeos.push(q);
+    if (s.onConcrete) symApronYellowGeos.push(q);
+    else if (s.color === 'yellow') symYellowGeos.push(q);
     else symWhiteGeos.push(q);
   }
   mergeAndAdd(symWhiteGeos, symWhiteMat, 'roadMark_symbolsWhite');
   mergeAndAdd(symYellowGeos, symYellowMat, 'roadMark_symbolsYellow');
+  mergeAndAdd(symApronYellowGeos, symApronYellowMat, 'roadMark_symbolsApronYellow');
 
   // 5. Marka Petak Manuver ATRET SH1..SH4 & 6 Slot Antrian (Staging Yard)
   const bayYellowGeos = [];

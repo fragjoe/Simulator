@@ -9,6 +9,10 @@ const CURB_H = 0.16;
 const SIDEWALK_H = 0.145;
 const EDGING_W = 0.08;
 const SW_STD = 1.70; // lebar standar seragam di seluruh jaringan internal agar 0 lompatan sambungan
+const RAMP_LEN = 1.30; // panjang landai alami di setiap ujung putus trotoar (kemiringan ~1:7)
+const RAMP_STEPS = 4;  // subdivisi transisi kurva lembut di pangkal atas & kaki landai
+const Y_BOTTOM = -0.055; // turun menapak penuh hingga pelat beton daratan Y_DECK (Y_ROAD - 0,055)
+const Y_TIP = -0.043;    // bibir tipis 1,2 cm di atas Y_DECK pada ujung landai (anti-patah & anti-degenerate)
 
 // Profil kanstin chamfer standar SW: off=0 di muka bawah tepi aspal, off=+CURB_W di sisi trotoar
 const CURB_PROFILE = [
@@ -144,11 +148,65 @@ function stitchSegmentsToChains(rawSegments) {
   });
 }
 
+// Sisipkan titik transisi landai halus di kedua ujung rantai terbuka (!closedLoop) tanpa menambah panjang keluar.
+function prepareRampedPts(pts, closedLoop) {
+  if (closedLoop || pts.length < 2) return pts.map((p) => ({ ...p, ramp: 1 }));
+  const totalU = pts[pts.length - 1].u;
+  if (totalU < 0.4) return pts.map((p) => ({ ...p, ramp: 1 }));
+
+  const rampLen = Math.min(RAMP_LEN, totalU * 0.35);
+  const targets = [];
+  for (let k = 1; k <= RAMP_STEPS; k++) {
+    const d = (rampLen * k) / RAMP_STEPS;
+    targets.push(d, totalU - d);
+  }
+
+  const allU = pts.map((p) => p.u);
+  for (const tu of targets) {
+    if (tu > 0.03 && tu < totalU - 0.03 && !allU.some((u) => Math.abs(u - tu) < 0.03)) {
+      allU.push(tu);
+    }
+  }
+  allU.sort((a, b) => a - b);
+
+  let seg = 0;
+  return allU.map((u) => {
+    while (seg < pts.length - 2 && pts[seg + 1].u < u - 1e-6) seg++;
+    const a = pts[seg];
+    const b = pts[seg + 1];
+    const span = Math.max(1e-6, b.u - a.u);
+    const f = Math.max(0, Math.min(1, (u - a.u) / span));
+    const dEdge = Math.min(u, totalU - u);
+    let ramp = 1;
+    if (dEdge < rampLen) {
+      const t = Math.max(0, dEdge / rampLen);
+      const smooth = t * t * (3 - 2 * t);
+      ramp = 0.60 * t + 0.40 * smooth;
+    }
+    return {
+      x: a.x + (b.x - a.x) * f,
+      z: a.z + (b.z - a.z) * f,
+      nx: a.nx + (b.nx - a.nx) * f,
+      nz: a.nz + (b.nz - a.nz) * f,
+      u,
+      ramp,
+    };
+  });
+}
+
 // Sapu profil 2D [(offOut, yRel), ...] sepanjang rantai kontinu dengan outward winding CCW.
-function sweepChainGeo(pts, profile, yBase, { uvScaleU = 1.60, uvWorldXZ = false, closedLoop = false } = {}) {
+function sweepChainGeo(rawPts, profile, yBase, { uvScaleU = 1.60, uvWorldXZ = false, closedLoop = false } = {}) {
+  const pts = prepareRampedPts(rawPts, closedLoop);
   const nP = pts.length;
   const nPr = profile.length;
   if (nP < 2 || nPr < 3) return null;
+
+  const maxProfY = Math.max(...profile.map((p) => p[1]), 1e-4);
+  const evalY = (yRel, ramp) => {
+    if (yRel <= 0) return Y_BOTTOM;
+    const yAtTip = Y_BOTTOM + (Y_TIP - Y_BOTTOM) * (yRel / maxProfY);
+    return yAtTip + (yRel - yAtTip) * ramp;
+  };
 
   const perim = [0];
   for (let j = 1; j < nPr; j++) {
@@ -165,12 +223,13 @@ function sweepChainGeo(pts, profile, yBase, { uvScaleU = 1.60, uvWorldXZ = false
   for (let i = 0; i < nP; i++) {
     const pt = pts[i];
     const uCoord = pt.u / uvScaleU;
+    const ramp = pt.ramp ?? 1;
     for (let j = 0; j < segPairs; j++) {
       for (const k of [j, j + 1]) {
         const [off, yRel] = profile[k];
         const px = pt.x + pt.nx * off;
         const pz = pt.z + pt.nz * off;
-        rawPos.push(px, yBase + yRel, pz);
+        rawPos.push(px, yBase + evalY(yRel, ramp), pz);
         if (uvWorldXZ) rawUv.push(px / uvScaleU, pz / uvScaleU);
         else rawUv.push(uCoord, perim[k] / totalPerim);
       }
@@ -199,11 +258,12 @@ function sweepChainGeo(pts, profile, yBase, { uvScaleU = 1.60, uvWorldXZ = false
   if (!closedLoop) {
     const addEndCap = (atEnd) => {
       const pt = pts[atEnd ? nP - 1 : 0];
+      const ramp = pt.ramp ?? 1;
       const baseIdx = rawPos.length / 3;
       let cx = 0, cy = 0;
       for (let k = 0; k < nPr - 1; k++) {
         cx += profile[k][0];
-        cy += profile[k][1];
+        cy += evalY(profile[k][1], ramp);
       }
       cx /= (nPr - 1);
       cy /= (nPr - 1);
@@ -211,8 +271,9 @@ function sweepChainGeo(pts, profile, yBase, { uvScaleU = 1.60, uvWorldXZ = false
       rawUv.push(0.5, 0.5);
       for (let k = 0; k < nPr - 1; k++) {
         const [off, yRel] = profile[k];
-        rawPos.push(pt.x + pt.nx * off, yBase + yRel, pt.z + pt.nz * off);
-        rawUv.push(off, yRel);
+        const yr = evalY(yRel, ramp);
+        rawPos.push(pt.x + pt.nx * off, yBase + yr, pt.z + pt.nz * off);
+        rawUv.push(off, yr);
       }
       const m = nPr - 1;
       const rev = atEnd ? flip : !flip;
@@ -358,7 +419,8 @@ export function buildWorldSidewalks({ yBase, fillets }) {
   addStraight([-13.2, -144.8], [-13.2, -141.2], SW_STD, [1, 0], { withDrains: false });
 
   addStraight([0.5, -156.4], [13.2, -156.4], SW_STD, [0, -1], { withDrains: false });
-  addStraight([63.0, -156.4], [247.0, -156.4], SW_STD, [0, -1]);
+  addStraight([63.0, -156.4], [216.6, -156.4], SW_STD, [0, -1]);
+  addStraight([223.2, -156.4], [247.0, -156.4], SW_STD, [0, -1]);
 
   addStraight([-90.0, -170.4], [-35.0, -170.4], SW_STD, [0, -1]);
 
@@ -391,8 +453,10 @@ export function buildWorldSidewalks({ yBase, fillets }) {
   addArc(247.0, -145.0, 2.6, 0, -Math.PI * 0.5, SW_STD, { outFromCenter: false, steps: 10 });
   addArc(247.0, -145.0, 11.4, -Math.PI * 0.5, 0, SW_STD, { outFromCenter: true, steps: 12 });
   addStraight([258.4, -145.0], [258.4, -141.0], SW_STD, [1, 0], { withDrains: false });
-  addArc(247.0, -141.0, 11.4, 0, Math.PI * 0.5, SW_STD, { outFromCenter: true, steps: 12 });
-  addStraight([245.0, -129.6], [247.0, -129.6], SW_STD, [0, 1], { withDrains: false });
+  // Sudut luar U-turn NE (busur r 11,4) diganti potongan serong beraspal: jalur keluar RP2 truk (C_RP 244,-126 → 254,-136)
+  //   memotong sudut ini; kanstin baru sejajar serong, 4,2 m dari sumbu (aspal pengisi = jalan.js rpCornerCut)
+  addStraight([246.4, -122.4], [258.4, -134.4], SW_STD, [0.7071, 0.7071], { withDrains: false });
+  addStraight([258.4, -134.4], [258.4, -141.0], SW_STD, [1, 0], { withDrains: false });
 
   // =========================================================================
   // 4. ZONA TIMUR (LOOP PUTAR BALIK X=-198), KANTOR OB_control, & PULAU Z=-110/-134
@@ -413,21 +477,26 @@ export function buildWorldSidewalks({ yBase, fillets }) {
   addStraight([-190.0, -170.4], [-156.4, -170.4], SW_STD, [0, -1]);
 
   addStraight([-156.4, -125.6], [-156.4, -110.0], SW_STD, [-1, 0]);
-  addStraight([-156.4, -68.0], [-156.4, -34.0], SW_STD, [-1, 0]);
+  addStraight([-156.4, -68.0], [-156.4, -37.8], SW_STD, [-1, 0]);
 
-  const rW2E = 7.5; // sudut pelabuhan tegas (1:1 buildSmoothPath)
-  const w2eCx = -28.0 - rW2E;
-  const w2eCz = -110.0 - rW2E;
   addStraight([-143.6, -129.6], [-37.4, -129.6], SW_STD, [0, 1]);
   addStraight([-147.6, -125.6], [-147.6, -118.4], SW_STD, [1, 0], { withDrains: false });
-  addStraight([-143.6, -114.4], [w2eCx, -114.4], SW_STD, [0, -1]);
-  addArc(w2eCx, w2eCz, rW2E - 4.4, Math.PI * 0.5, 0, SW_STD, { outFromCenter: false, steps: 12 });
-  addStraight([-32.4, -124.6], [-32.4, w2eCz], SW_STD, [-1, 0], { withDrains: false });
+  // Pelebaran tikungan dalam (corner widening) r 3,1 → 8 m: trailer truk gandeng memotong sisi dalam saat
+  //   belok kiri ke barat (uji sapuan src/sim). Aspal pengisi = fillet jalan.js k(-32,4; -114,4) r 8. 📐 off-tracking semi-trailer
+  const rW2Ein = 8.0;
+  addStraight([-143.6, -114.4], [-32.4 - rW2Ein, -114.4], SW_STD, [0, -1]);
+  // lengkung dalam r 8 dibuat otomatis dari daftar fillet jalan.js (k −32,4; −114,4) — jangan digandakan (R-MESH-02)
+  addStraight([-32.4, -124.6], [-32.4, -114.4 - rW2Ein], SW_STD, [-1, 0], { withDrains: false });
 
-  addStraight([-23.6, -125.6], [-23.6, w2eCz], SW_STD, [1, 0], { withDrains: false });
-  addArc(w2eCx, w2eCz, rW2E + 4.4, 0, Math.PI * 0.5, SW_STD, { outFromCenter: true, steps: 14 });
+  // §164 gudang tembus: busur luar tikungan diganti sisi lurus → mulut lurus ke pintu 3 WH Lebar (X-28,5) terbuka
+  addStraight([-23.6, -125.6], [-23.6, -105.6], SW_STD, [1, 0], { withDrains: false });
   // Menyambung penuh dari fillet utara J1 (-143,6) hingga lengkung Z=-110 & ke utara menuju J4 (shortcut diagonal dihapus!)
-  addStraight([-143.6, -105.6], [w2eCx, -105.6], SW_STD, [0, 1]);
+  // Celah teluk bongkar-muat Bagging Unit (X=-141..-80): truk R4 keluar lajur ke Z=-100,5 (src/sim DOCK_BAYS)
+  addStraight([-143.6, -105.6], [-141.0, -105.6], SW_STD, [0, 1], { withDrains: false });
+  // §164 celah mulut pintu selatan WH Lebar 1 (X-70,5) & 2 (X-49,5): truk belok kiri dari Z-110 (sapuan −4,5/+6,5 m)
+  addStraight([-80.0, -105.6], [-76.0, -105.6], SW_STD, [0, 1]);
+  addStraight([-64.0, -105.6], [-55.0, -105.6], SW_STD, [0, 1]);
+  addStraight([-43.0, -105.6], [-33.0, -105.6], SW_STD, [0, 1]);
   addStraight([-147.6, -101.6], [-147.6, -55.2], SW_STD, [1, 0]);
 
   // =========================================================================
@@ -437,9 +506,11 @@ export function buildWorldSidewalks({ yBase, fillets }) {
   const matCx = -6.0 + rMat;
   const matCz = -106.0 - rMat;
   addStraight([-19.6, -129.6], [-14.2, -129.6], SW_STD, [0, 1], { withDrains: false });
-  addStraight([-10.2, -125.6], [-10.2, matCz], SW_STD, [-1, 0], { withDrains: false });
-  addArc(matCx, matCz, rMat + 4.2, Math.PI, Math.PI * 0.5, SW_STD, { outFromCenter: true, steps: 14 });
-  addStraight([matCx, -101.8], [87.6, -101.8], SW_STD, [0, 1]);
+  // §164 gudang tembus: busur luar tikungan diganti sisi lurus → mulut lurus ke pintu 4 WH Lebar (X-7,5) terbuka
+  addStraight([-10.2, -125.6], [-10.2, -101.8], SW_STD, [-1, 0], { withDrains: false });
+  // Celah teluk bongkar-muat pintu selatan WH Transit (X=+16..+82): truk R6 ke Z=-96 (src/sim DOCK_BAYS)
+  addStraight([matCx, -101.8], [16.0, -101.8], SW_STD, [0, 1], { withDrains: false });
+  addStraight([82.0, -101.8], [87.6, -101.8], SW_STD, [0, 1], { withDrains: false });
 
   // Kantong Material & Kontainer
   addStraight([-1.8, -125.1], [-1.8, matCz], SW_STD, [1, 0], { withDrains: false });
@@ -451,7 +522,11 @@ export function buildWorldSidewalks({ yBase, fillets }) {
   addStraight([91.6, -97.8], [91.6, -55.2], SW_STD, [-1, 0]);
 
   addStraight([-142.6, -50.2], [-110.0, -50.2], SW_STD, [0, -1]);
-  addStraight([20.0, -50.2], [86.6, -50.2], SW_STD, [0, -1]);
+  // §164 celah mulut pintu utara WH Sedang (X 35,6 / 53,5 / 71,4): truk keluar belok kiri ke Z-46 (sapuan −4/+6 m)
+  addStraight([20.0, -50.2], [31.5, -50.2], SW_STD, [0, -1]);
+  addStraight([41.5, -50.2], [49.5, -50.2], SW_STD, [0, -1]);
+  addStraight([59.5, -50.2], [67.5, -50.2], SW_STD, [0, -1]);
+  addStraight([77.5, -50.2], [86.6, -50.2], SW_STD, [0, -1]);
   addStraight([-143.6, -41.8], [87.6, -41.8], SW_STD, [0, 1]);
 
   addStraight([100.4, -129.6], [100.4, -55.2], SW_STD, [1, 0]);

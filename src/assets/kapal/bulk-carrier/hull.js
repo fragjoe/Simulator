@@ -1636,6 +1636,13 @@ function buildMooringGear(spec, holds, mats, bowChockSockets = [], { lifeboatTyp
       bolGrp.position.set(cp.x, cp.y, zBol);
       bolGrp.rotation.y = yaw;
       g.add(bolGrp);
+      // Socket kedua tiang bitt sisi Port (-Z) untuk lilitan angka-8 tali tambat (tali: chock → bitt), di permukaan dek
+      if (side < 0) {
+        const bn = cp.name.replace('chock', 'bitt');
+        for (const [suf, bx] of [['a', -0.42], ['b', 0.42]]) {
+          socketCoords[`${bn}_${suf}`] = { x: cp.x + bx * Math.cos(yaw), y: cp.y, z: zBol - bx * Math.sin(yaw) };
+        }
+      }
     }
     if (cp.isBow && bowChockSockets.length > 0) {
       const sock = bowChockSockets[Math.min(cp.bowIdx ?? 0, bowChockSockets.length - 1)];
@@ -1654,6 +1661,7 @@ function buildMooringGear(spec, holds, mats, bowChockSockets = [], { lifeboatTyp
   const sideStations = crossDeckXs.length >= 6
     ? [crossDeckXs[0], crossDeckXs[2], crossDeckXs[3], crossDeckXs[5]] // Panamax: 4 stasiun simetris sepanjang pinggir dek
     : crossDeckXs; // Supramax & Handysize: semua 4 sela antar-palka
+  let towStation = 0;
   for (const sx of sideStations) {
     const u = THREE.MathUtils.clamp((sx + loa / 2) / loa, 0.05, 0.95);
     const p0 = hullPoint(spec, Math.max(0.01, u - 0.008), 1.0);
@@ -1682,7 +1690,12 @@ function buildMooringGear(spec, holds, mats, bowChockSockets = [], { lifeboatTyp
       chSide.add(nm('mooringChock', at(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.36, 0.24), M.castIron), +0.34, 0.30, 0)));
       chSide.add(nm('mooringChock', at(new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.12, 0.24), M.castIron), 0, 0.50, 0)));
       g.add(chSide);
+      // 👤 tali tunda: lewat chock samping (celah di bawah palang atas) lalu ke bollard kembar di sampingnya
+      const tag = side > 0 ? 's' : 'p';
+      socketCoords[`towBitt_${tag}${towStation}`] = { x: sx, y: depth + 0.45, z: side * (zEdge - 0.92) };
+      socketCoords[`towChock_${tag}${towStation}`] = { x: xCh, y: depth + 0.28, z: side * (zChEdge - 0.50) };
     }
+    towStation += 1;
   }
 
   // 2 unit winch tambat buritan detail setara haluan (R-FORM-01 & R-MATE-01: 3 rangka, 2 drum gulungan tali merah-cokelat, poros menerus ke warping head, motor, panel kontrol, & 2 roda rem!)

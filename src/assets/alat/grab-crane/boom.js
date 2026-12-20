@@ -185,10 +185,10 @@ export function buildSuperstructureAndBoom(spec, mats, hoistRig) {
     }
   }
 
-  // Pintu akses rumah mesin di sisi kiri (-Z)
-  superStatic.add(nm('machineryDoorFrame', at(rbox(1.02, 2.12, 0.10, M.darkSteel, BEVEL_PRESET.plate), 0.95, 2.24, -houseW * 0.5 - 0.02)));
-  superStatic.add(nm('machineryDoorLeaf', at(rbox(0.86, 1.96, 0.06, mats.house, BEVEL_PRESET.plate), 0.95, 2.24, -houseW * 0.5 - 0.04)));
-  superStatic.add(nm('machineryDoorHandle', at(rbox(0.05, 0.22, 0.08, M.steel, { bevel: 0.004, seg: 1 }), 1.28, 2.18, -houseW * 0.5 - 0.09)));
+  // Pintu akses rumah mesin di sisi kiri (-Z) — pisahkan muka luar kusen & daun pintu (anti z-fighting R-SURF-02)
+  superStatic.add(nm('machineryDoorFrame', at(rbox(1.02, 2.12, 0.08, M.darkSteel, BEVEL_PRESET.plate), 0.95, 2.24, -houseW * 0.5 - 0.015)));
+  superStatic.add(nm('machineryDoorLeaf', at(rbox(0.86, 1.96, 0.05, mats.house, BEVEL_PRESET.plate), 0.95, 2.24, -houseW * 0.5 - 0.055)));
+  superStatic.add(nm('machineryDoorHandle', at(rbox(0.05, 0.22, 0.08, M.steel, { bevel: 0.004, seg: 1 }), 1.28, 2.18, -houseW * 0.5 - 0.10)));
 
   // Drum winch hoist utama di belakang tangga menara & di depan radiator (100% bebas tembus menara & tangga!)
   const winchX = Math.max(radMidX + 1.65, -4.75); // LHM 550: -4.65 m, LHM 420: -4.40 m (bersih di belakang sangkar tangga -3.81 m!)

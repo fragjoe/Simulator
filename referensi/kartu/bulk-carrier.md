@@ -129,3 +129,9 @@ REF-011  bulk-carriers-by-size-dwt-classification
   dipakai di  : pengetahuan/domain/curah-kering.md, pengetahuan/taksonomi.md, spek/bulk-carrier.md (referensi pelengkap kelas kapal)
   belum jelas : infografis tidak mencantumkan LOA/Beam/Draft, jumlah palka, maupun perbedaan crane dek (semua ilustrasi kapal di gambar digambar seragam tanpa crane; untuk dimensi & crane dek tetap mengacu ke REF-003 & REF-004 📐).
 ```
+
+## Tali tambat simulasi (§161)
+- 📐 Tali tambat Panamax Ø 64–72 mm (nilon/poliester, pedoman OCIMF MEG) → dipakai Ø 70 mm; tali tunda Ø ±80 mm.
+- 👤 Warna putih krem (`M.mooringRope` `#e6dcc3`).
+- Jalur logis: gulungan dek → lilitan angka-8 di 2 tiang bitt (`bitt_*_a/b`) → chock (`chock_*`) → bentang melendut → mata tali (eye) di leher bollard dermaga.
+- ❓ Urutan pasang (tali depan & buritan dulu, lalu spring), sudut sebar 22 m / −6 m, lendutan 12 % → 1,2 % bentang.

@@ -149,7 +149,7 @@ export default {
       rubber: M.rubber,
       grating: M.grating,
       safetyYel: M.safetyYel,
-      hawser: paint('#e8d468', 0.84),
+      hawser: paint('#e6dcc3', 0.9),
       ropeAccent: paint('#d96b27', 0.86),
       bronze: new THREE.MeshStandardMaterial({ color: 0xb88f4c, roughness: 0.28, metalness: 0.90 }),
       brass: new THREE.MeshStandardMaterial({ color: 0xd4aa42, roughness: 0.26, metalness: 0.88 }),
@@ -275,7 +275,7 @@ export default {
     // --- 4 Socket Wajib (spek/harbor-tug.md §8, di koordinat dunia melalui body) ---
     const yBowPush = spec.freeboard + spec.bowRise + 0.45;
     a.addSocket('bowPush', R, spec.loa / 2 + 0.45, yBowPush, 0, { type: 'push_contact' });
-    a.addSocket('bowTowFairlead', body, deck.positions.xStaple + 0.12, deck.positions.yStapleTop, 0, { type: 'tow_line' });
+    a.addSocket('bowTowFairlead', body, deck.positions.xStaple + 0.10, deck.positions.yLeadTop, 0, { type: 'tow_line' });
     a.addSocket('aftTowHook', body, deck.positions.xAftHook, deck.positions.yAftHook, 0, { type: 'tow_line' });
     a.addSocket('portHullContact', R, 0, spec.freeboard, -spec.beam / 2 - 0.18, { type: 'hull_fender' });
 

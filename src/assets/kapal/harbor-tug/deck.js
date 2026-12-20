@@ -125,13 +125,13 @@ export function buildDeckGear(spec, hull, mats) {
       g.add(brace);
     }
 
-    // Tali pendek terpasang dari drum winch menuju towing staple
+    // Tali pendek dari drum winch, naik melewati PUNCAK lengkungan towing staple (tempat tali tunda sim bersambung)
     const leadPts = [
       new THREE.Vector3(xWinch + drumR * 0.75, axleY + drumR * 0.35, 0),
-      new THREE.Vector3((xWinch + xStaple) * 0.5, yStapleDeck + stapleH * 0.75, 0),
-      new THREE.Vector3(xStaple + 0.12, yStapleDeck + stapleH * 0.72, 0),
+      new THREE.Vector3((xWinch + xStaple) * 0.5, yStapleDeck + stapleH + 0.16, 0),
+      new THREE.Vector3(xStaple + 0.10, yStapleDeck + stapleH + 0.26, 0),
     ];
-    g.add(nm('towingStaple', tube(new THREE.CatmullRomCurve3(leadPts), 0.052, mats.hawser, 16, 10)));
+    g.add(nm('towingStaple', tube(new THREE.CatmullRomCurve3(leadPts), 0.05, mats.hawser, 16, 10)));
   }
 
   // -------------------------------------------------------------------------
@@ -213,6 +213,7 @@ export function buildDeckGear(spec, hull, mats) {
     positions: {
       xStaple,
       yStapleTop: yStapleDeck + stapleH,
+      yLeadTop: yStapleDeck + stapleH + 0.26,
       xAftHook: xAftHook - 0.72,
       yAftHook: yAftDeck + 0.94,
     },

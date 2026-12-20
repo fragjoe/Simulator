@@ -333,7 +333,8 @@ export function buildJaringanCurah(assets, { cargoType = 'Gandum', cutawaySilo3 
   });
   alignSocketXZ(vReclaimToLoad, 'feedIn', STRUCTURES.xReclaimNorth);
 
-  const vLoadToWest = addConveyor('V_load_to_west', { ...galPreset, configuration: 'gallery', galleryY: 8.15, spanLength: 29.76, walkway: false, tailEnclosed: true, headEnclosed: true }, {
+  // Kaki galeri digeser keluar badan jalan F_WEST_PIER (X=+230,3..+238,7): kolong bebas 12 m (lokal x = 229,4 − X dunia)
+  const vLoadToWest = addConveyor('V_load_to_west', { ...galPreset, configuration: 'gallery', galleryY: 8.15, spanLength: 29.76, walkway: false, tailEnclosed: true, headEnclosed: true, supportXs: [-10.9, 0.6, 6.2, 11.58] }, {
     x: 229.40, y: Y_DECK, z: STRUCTURES.xLoad.z, rotY: Math.PI, castShadow: true,
   });
   alignSocketXZ(vLoadToWest, 'feedIn', STRUCTURES.xLoad);

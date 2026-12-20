@@ -68,27 +68,29 @@ export const EQUIP_POSES = {
     park: { x: WEST_UNLOAD_RAIL.centerX, z: 250, rotY: Math.PI / 2, slew: 90, luff: 26, kick: -15, tele: 0 }, // Parkir utara Sisi Luar Dermaga Barat (+255,5)
     work: { x: WEST_UNLOAD_RAIL.centerX, z: 160, rotY: Math.PI / 2, slew: 0,  luff: 10, kick: 0,   tele: 2.0 }, // Kerja bongkar kapal di Sisi Luar Barat (+265, boom ke +X)
   },
+  // 2× MHC (G kuning lama + G2 eks-biru, keduanya capit curah) parkir di halaman apron timur depan Menara VTS (👤 ditandai
+  //   user, bebas jalur apron X=-152 & lalu lintas). Berbaris sejajar X menghadap barat: G2 di depan (berangkat duluan
+  //   karena posisi kerjanya lebih jauh), G di belakang. Saat tidak dipakai alat kembali ke sini (dermaga bebas untuk kegiatan lain).
+  //   Jalan ke dermaga: koridor Z=-21 (di luar lajur truk Z=-8), menyeberang jalan apron X=-152 dengan mengalah.
   G: {
-    park: { x: 31.00,  z: -28.00, rotY: -Math.PI / 2, slew: 0, luff: 62, outrigger: 0 }, // Parkir Mobile Apron Barat
-    work: { x: -32,    z: -24,    rotY: 0,            slew: 0, luff: 46, outrigger: 1 },
+    park: { x: -198.6, z: -18.0, rotY: 0, slew: 0, luff: 62, outrigger: 0, hoist: 5, grabOpen: 0 }, // tapak x −209,0..−188,2 · z −26,3..−13,2
+    work: { x: -32,    z: -24,   rotY: 0, slew: 0, luff: 46, outrigger: 1 }, // palka 4 → H2
   },
-  // MHC ke-2 mode Blok Kait 144 t khusus bongkar-muat material/breakbulk di depan Transit Shed & Open Yard
   G2: {
-    park: { x: 62.00,  z: -22.50, rotY: 0,            slew: -20, luff: 56, outrigger: 1 },
-    work: { x: 62.00,  z: -22.50, rotY: 0,            slew: -10, luff: 48, outrigger: 1 },
+    park: { x: -177.2, z: -18.0, rotY: 0, slew: 0, luff: 62, outrigger: 0, hoist: 5, grabOpen: 0 }, // bebas Menara VTS (z ≥ −28,1) 📐 ukur
+    work: { x: 52,     z: -24,   rotY: 0, slew: 0, luff: 46, outrigger: 1 }, // palka 2 → H1 ❓ cermin G terhadap pasangan hopper
   },
+  // Eco-hopper parkir di kotak bergaris kuning apron barat (134; -17,5; 44×16 m) 👤 ditandai user. Berjalan berkemudi
+  //   ke jalur truk Z=-8 lalu lurus ke posisi kerja ❓ (asumsi: hopper ban bisa dikemudikan/ditarik saat pindah).
+  //   Urutan di jalur sama dengan posisi kerja: H2 di depan (timur/-X), H1 di belakang (barat/+X).
   H1: {
-    park:      { x: 112.00, z: -63.00, rotY: 0 },
-    workTruck: { x: 25,     z: -8.0,   rotY: 0 }, // Tepat di bawah crane dek #2 Supramax (+25,15) pada jalur truk Z=-8
-    workBarge: { x: -45,    z: -8.0,   rotY: 0 }, // Mode P3 Tongkang (G+H1 -> Truk langsung di jalur Z=-8, dalam jangkauan boom G!)
+    park:      { x: 146.0,  z: -17.5,  rotY: 0 },
+    workTruck: { x: 25,     z: -8.0,   rotY: 0 }, // jalur truk Z=-8 (bawah corong, dalam jangkauan G2)
+    workBarge: { x: -45,    z: -8.0,   rotY: 0 }, // Tongkang (dalam jangkauan boom G)
   },
   H2: {
-    park:      { x: 112.00, z: -79.00, rotY: 0 },
-    workTruck: { x: -5,     z: -8.0,   rotY: 0 }, // Tepat di bawah crane dek #3 Supramax (-4,85) pada jalur truk Z=-8
-  },
-  FC: {
-    park: { x: -175, z: 52, rotY: 0, spud: 0 }, // Parkir kolam timur (bebas SHIP_main & kapal layanan tambatan timur)
-    work: { x: -20,  z: 49, rotY: 0, spud: 1 },
+    park:      { x: 122.0,  z: -17.5,  rotY: 0 },
+    workTruck: { x: -5,     z: -8.0,   rotY: 0 }, // jalur truk Z=-8 (dalam jangkauan G)
   },
 };
 
@@ -149,10 +151,10 @@ export const STRUCTURES = {
     { id: 'BU2', x: -110.00, z: -92.00, rotY: Math.PI / 2, bigBag: true  },
   ],
   forklifts: [
-    { id: 'FL1', x: -124.50, z: -98.50, rotY: -Math.PI / 2, preset: '5 Ton Pelabuhan' },
-    { id: 'FL2', x: -115.00, z: -100.50, rotY: -Math.PI / 2, preset: '5 Ton Pelabuhan' },
+    { id: 'FL1', x: -131.00, z: -95.00, rotY: 0, preset: '5 Ton Pelabuhan' },  // digeser dari teluk truk R4 (Z=-100,5)
+    { id: 'FL2', x: -137.00, z: -95.00, rotY: 0, preset: '5 Ton Pelabuhan' },
     { id: 'FL3', x: -100.50, z: -81.00, rotY: 0,            preset: '7 Ton Apron' },     // Open Material Yard Padat Celah Timur
-    { id: 'FL4', x: 43.00,   z: -97.00, rotY: Math.PI / 2,  preset: '5 Ton Pelabuhan' }, // Pintu selatan WH Transit Shed
+    { id: 'FL4', x: 26.00,   z: -92.80, rotY: 0,            preset: '5 Ton Pelabuhan' }, // Pintu selatan WH Transit Shed (bebas teluk truk R6 Z=-96)
   ],
 
   // Zona Tengah Multipurpose (X = -109..+91, Z = -51..-129): Transit Shed 64×30 m (6 Pintu) + Transit Shed Lebar 100×40 m (8 Pintu) + Material Yard Padat + Kontainer (C)
@@ -179,8 +181,9 @@ export const STRUCTURES = {
     { id: 'MS_blocks_1',   kind: 'blocks',       layers: 4, seed: 1, x: -97.50, z: -73.00,  rotY: 0 },
     { id: 'MS_blocks_2',   kind: 'blocks',       layers: 4, seed: 2, x: -103.50, z: -73.00, rotY: 0 },
     // Palet transit di apron selatan WH_transit & depan WH_hub Timur
-    { id: 'MS_wrap_1',     kind: 'palletWrap',   layers: 3, seed: 1, x:  34.00, z: -96.50,  rotY: 0 },
-    { id: 'MS_boxes_1',    kind: 'palletBoxes',  layers: 3, seed: 2, x:  37.00, z: -96.50,  rotY: 0 },
+    // §164: digeser dari depan pintu selatan WH Transit 1 (X 35,6) ke sisi timur pintu 3 (bebas lorong truk tembus ±4 m)
+    { id: 'MS_wrap_1',     kind: 'palletWrap',   layers: 3, seed: 1, x:  78.00, z: -96.50,  rotY: 0 },
+    { id: 'MS_boxes_1',    kind: 'palletBoxes',  layers: 3, seed: 2, x:  81.00, z: -96.50,  rotY: 0 },
     { id: 'MS_wrap_east',  kind: 'palletWrap',   layers: 3, seed: 3, x: -129.00, z: -87.50, rotY: 0 },
   ],
   containers: [
@@ -193,11 +196,13 @@ export const STRUCTURES = {
     { id: 'C_6', preset: "ISO 20' Standar",   color: 'Merah',  x: 55.50, z: -123.50, yOff: 2.591, rotY: 0 },
   ],
   grainProbe:     null, // Dihapus sementara sesuai arahan user (diganti 2× jembatan timbang masuk)
-  weighbridgeIn:  { x: -118.00, z: -152.00, rotY: Math.PI },      // Jalur antre aspal Z=-152,00 (arah ke Timur -X menuju koridor X=-152)
-  weighbridgeIn2: { x: -118.00, z: -166.00, rotY: Math.PI },      // Jalur masuk selatan Z=-166,00 (arah ke Timur -X menuju koridor X=-152)
-  weighbridgeOut: { x: 38.00,   z: -152.00, rotY: Math.PI },      // Dek tepat segaris jalan Z=-152,00 (0,00 m offset!)
+  weighbridgeIn:  { x: -118.00, z: -154.71, rotY: Math.PI },      // Jalur antre aspal Z=-154,71 (geser lajur khusus timbang, 👤 user)
+  weighbridgeIn2: { x: -118.00, z: -168.46, rotY: Math.PI },      // Jalur masuk selatan Z=-168,46 (geser lajur khusus timbang, 👤 user)
+  weighbridgeOut: { x: 38.00,   z: -154.47, rotY: Math.PI },      // Jalur keluar Z=-154,47 (geser lajur khusus timbang, 👤 user)
   controlBldg:    { x: -165.00, z: -47.00,  rotY: Math.PI / 2 },
   controlCenter:  { x: -183.00, z: -90.00,  rotY: Math.PI / 2 }, // OB Control Center 8 lt (42×20 m + Parkir Depan & Samping) menghadap +X ke jalan utama X=-152
+  modularOffice:  { x: 219.89,  z: -177.44, rotY: 0 },           // OB Modular Portacabin 3 lt (20×8 m + Parkir Depan) menghadap +Z ke koridor selatan Z=-152
+  opsOffice:      { x: 189.75,  z: -166.90, rotY: 0 },           // OB Operasional Lapangan 4 lt (34×16 m, tanpa parkir) di samping timur OB_modular
   gatehouse:      { x: -18.00,  z: -182.00, rotY: -Math.PI / 2 }, // 6 lajur (3 Keluar Kiri +X, 3 Masuk Kanan -X); rotY=-90° agar +X lokal -> +Z Utara & palang setelah pos!
   stagingSlots: [], // Area antre diubah jadi jalan aspal penuh Z=-152 menuju W_in agar truk antre bergilir
   highMastLights: [],
@@ -294,76 +299,15 @@ export const ROAD_WAYPOINTS = {
   ],
 };
 
-// 7 Preset Tata Letak Alat & Kapal
+// Tata letak dunia: SATU keadaan dasar (👤 §160): dermaga kosong, semua alat di parkir. Kapal & alat hanya bergerak
+//   lewat pemicu skenario (Kapal + Bongkar / Kapal + Muat / Selesaikan & Berangkat). Hujan nanti jadi tombol pemicu.
 export const LAYOUT_PRESETS = {
-  P1: {
-    id: 'P1',
-    label: 'P1 · Bongkar Panamax (U Dermaga Barat)',
-    shipClass: 'Panamax',
-    activeEquip: ['U'],
-    hopperMode: 'park',
-    transshipment: false,
-    unloadShip: true,
-    rain: false,
-  },
-  P2: {
-    id: 'P2',
-    label: 'P2 · Supramax Geared (H→Truk)',
-    shipClass: 'Supramax',
-    activeEquip: ['H1', 'H2'],
-    hopperMode: 'truck',
-    transshipment: false,
-    rain: false,
-  },
-  P3: {
-    id: 'P3',
-    label: 'P3 · Bongkar Tongkang (G+H→Truk)',
-    shipClass: 'Barge',
-    activeEquip: ['G', 'H1'],
-    hopperMode: 'barge',
-    transshipment: false,
-    rain: false,
-  },
-  P4: {
-    id: 'P4',
-    label: 'P4 · Muat Ekspor (L Dermaga Barat)',
-    shipClass: 'Panamax',
-    activeEquip: ['L'],
-    hopperMode: 'park',
-    transshipment: false,
-    mainShipVisible: false,
-    loadShip: true,
-    rain: false,
-  },
-  P5: {
-    id: 'P5',
-    label: 'P5 · Transshipment (FC)',
-    shipClass: 'Panamax',
-    activeEquip: ['U', 'FC'],
-    hopperMode: 'park',
-    transshipment: true,
-    unloadShip: true,
-    rain: false,
-  },
-  P6: {
-    id: 'P6',
-    label: 'P6 · Darurat Hujan (Parkir)',
+  base: {
+    id: 'base',
+    label: 'Terminal Curah Kering',
     shipClass: 'Panamax',
     activeEquip: [],
     hopperMode: 'park',
-    transshipment: false,
-    rain: true,
-  },
-  P7: {
-    id: 'P7',
-    label: 'P7 · Simultan Bongkar + Muat (U+L)',
-    shipClass: 'Panamax',
-    activeEquip: ['U', 'L'],
-    hopperMode: 'park',
-    transshipment: false,
-    mainShipVisible: true,
-    loadShip: true,
-    unloadShip: true,
     rain: false,
   },
 };

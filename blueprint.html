@@ -619,6 +619,50 @@
     .lg-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
     .lg-sw { width: 12px; height: 4px; border-radius: 2px; display: inline-block; }
 
+    /* Panel Rencana Simulasi (draf rencana animasi kendaraan & skenario) */
+    .plan-panel {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: min(520px, calc(100% - 24px));
+      max-height: calc(100% - 24px);
+      overflow: auto;
+      background: rgba(8, 18, 31, 0.97);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 10px 14px 14px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #cbd5e1;
+      display: none;
+      z-index: 30;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    }
+    .plan-panel.visible { display: block; }
+    .plan-panel h2 { font-size: 14px; margin: 2px 0 4px; color: #f8fafc; display: flex; justify-content: space-between; align-items: center; }
+    .plan-panel h3 { font-size: 12.5px; margin: 14px 0 6px; color: #e6f0fa; border-bottom: 1px solid var(--border); padding-bottom: 3px; }
+    .plan-panel table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    .plan-panel th, .plan-panel td { border-bottom: 1px solid rgba(45, 81, 124, 0.35); padding: 3px 4px; text-align: left; vertical-align: top; }
+    .plan-panel th { color: #94a3b8; font-weight: 600; }
+    .plan-panel tr.clickable { cursor: pointer; }
+    .plan-panel tr.clickable:hover td { background: rgba(56, 189, 248, 0.08); }
+    .plan-panel ul { margin: 2px 0 0 16px; padding: 0; }
+    .plan-panel .muted { color: #94a3b8; font-size: 11px; }
+    .plan-tag { display: inline-block; font-size: 10px; padding: 0 6px; border-radius: 3px; margin-right: 4px; font-weight: 700; }
+    .plan-tag.ok { background: #14532d; color: #86efac; }
+    .plan-tag.wip { background: #713f12; color: #fde68a; }
+    .plan-tag.todo { background: #1e293b; color: #94a3b8; }
+    .plan-tag.q { background: #4c1d95; color: #ddd6fe; }
+    .plan-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0 2px; }
+    .plan-tabs button { background: #12243a; color: #cbd5e1; border: 1px solid var(--border); border-radius: 4px; font-size: 11px; padding: 2px 8px; cursor: pointer; }
+    .plan-tabs button.active { background: #f59e0b; color: #0b1829; border-color: #f59e0b; font-weight: 700; }
+    .tl-bar { display: flex; gap: 2px; margin: 6px 0 2px; }
+    .tl-chip { flex: var(--w) 1 0; min-width: 0; background: #1e3a5f; border: 1px solid #2d517c; border-radius: 4px; padding: 3px 2px; font-size: 10px; cursor: pointer; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #e2e8f0; }
+    .tl-chip.loop { background: repeating-linear-gradient(45deg, #1e3a5f, #1e3a5f 6px, #24476f 6px, #24476f 12px); }
+    .tl-chip.active { background: #f59e0b; color: #0b1829; border-color: #fbbf24; font-weight: 700; }
+    .ui-mock { position: relative; height: 150px; border: 1px solid var(--border); border-radius: 6px; background: #0b1829; margin-top: 6px; font-size: 9.5px; overflow: hidden; }
+    .ui-mock .m { position: absolute; border: 1px dashed #3b6a9a; border-radius: 4px; padding: 2px 4px; color: #cbd5e1; background: rgba(18, 36, 58, 0.85); }
+
     /* Info Card (Hover / Click) */
     .info-card {
       position: absolute;
@@ -716,6 +760,7 @@
         <div class="sep"></div>
         <button class="btn btn-icon" id="zoomOutBtn" title="Perkecil">−</button>
         <button class="btn btn-icon" id="zoomInBtn" title="Perbesar">+</button>
+        <button class="btn" id="planToggleBtn" title="Lihat seluruh rencana simulasi kendaraan & skenario">📋 Rencana Simulasi</button>
         <a class="btn" href="./index.html" title="Kembali ke tampilan 3D">3D Viewer ↗</a>
       </div>
     </header>
@@ -773,6 +818,11 @@
       </section>
 
       <section class="card">
+        <div class="card-title"><span>Peta Lajur (Draf Konfirmasi)</span></div>
+        <div id="laneInfo" style="font-size:11px;line-height:1.5;color:#cbd5e1"></div>
+      </section>
+
+      <section class="card">
         <div class="card-title"><span>4. Layer Tampilan</span></div>
         <div class="layer-list" id="layerList"></div>
       </section>
@@ -780,6 +830,7 @@
 
     <main>
       <canvas id="bpCanvas"></canvas>
+      <div class="plan-panel" id="planPanel"></div>
 
       <div class="legend-strip">
         <span class="lg-item"><span class="lg-sw" style="background:#38bdf8"></span>Masuk (Atas Silo / RP / U)</span>
@@ -838,8 +889,17 @@
       Y_DECK, SEA_DEPTH, Z_FENDER,
       RAIL, WEST_RAIL, WEST_UNLOAD_RAIL,
       BERTH, ZONES, EQUIP_POSES, STRUCTURES,
-      SH_ATRET_BAYS, ROAD_WAYPOINTS, buildSmoothPath,
+      SH_ATRET_BAYS, ROAD_WAYPOINTS, buildSmoothPath, WORLD_QUICK_VIEWS,
     } from './src/dunia/layout.js';
+    // Satu sumber jaringan lajur (dipakai juga oleh simulasi 3D src/sim/)
+    import {
+      LANE_OFF, LANE_SPEED, LANE_ROADS, GATE_LANES_IN, GATE_LANES_OUT, offsetPts, densePts,
+      W_BYPASS_ZONES, buildLanePath, PATROL_SEG_A, PATROL_BULB, PATROL_SEG_B, PATROL_RP, PATROL_SEG_C,
+      PATROL_PTS, STAFF_ROUTES as SIM_STAFF_ROUTES, W_LANE_INFO, laneifyRoute,
+      buildProcedurePath as simProcedurePath, buildAtretSegments as simAtretSegments,
+    } from './src/sim/jaringan-lajur.js';
+    // Peta jalan navigasi (graf) §164 — simpang (zona konflik), ruas berarah, tujuan/slot
+    import { ROAD_NODES, ROAD_EDGES, DESTINATIONS, CONFLICT_ZONES } from './src/sim/peta-jalan.js';
 
     // =========================================================================
     // 1. KOORDINAT & PROYEKSI R-COORD-01 (ANTI-MIRROR 2D <-> 3D)
@@ -951,6 +1011,252 @@
       SMOOTH_ROADS[k] = buildSmoothPath(wps, 14);
     }
 
+    // =========================================================================
+    // 2B. PETA LAJUR · ATURAN LAJUR KANAN (👤 user: "gunakan lajur kanan, tidak harus seperti Indonesia")
+    //     Kanan pengemudi dari arah gerak (fx, fz) menurut R-COORD-01 = (-fz, +fx):
+    //     menghadap +Z → kanan = -X; menghadap -X → kanan = -Z.
+    //     Definisi lajur/rute diimpor dari src/sim/jaringan-lajur.js (sama dengan simulasi 3D).
+    // =========================================================================
+    const LANE_DEMO_X = 4;  // pengali demo Blueprint (× waktu nyata) agar satu putaran patroli tidak terlalu lama
+
+    // Mobil staf: rute dari modul + sampel padat untuk animasi Blueprint
+    const STAFF_ROUTES = SIM_STAFF_ROUTES.map((r) => ({ ...r, dense: resamplePolyline(r.pts, 0.5) }));
+
+    const PATROL_SAMPLED = resamplePolyline(PATROL_PTS, 1.0);
+
+    // Audit: titik pusat kendaraan harus ≥ 1,0 m (½ lebar mobil) di dalam tepi aspal / plasa / bundaran / apron
+    function laneOffRoad(pts, { allowTail = 0 } = {}) {
+      const bad = [];
+      const n = pts.length - allowTail;
+      for (let i = 0; i < n; i++) {
+        const [x, z] = pts[i];
+        let ok = false;
+        // Mulut simpang: ≥ 2 ruas berdekatan (fillet kanstin 3,5–5 m di jalan.js belum ada di WORLD_ROAD_GEOMS)
+        let near = 0;
+        for (const rg of WORLD_ROAD_GEOMS) {
+          for (let k = 1; k < rg.pts.length; k++) {
+            const [x1, z1] = rg.pts[k - 1], [x2, z2] = rg.pts[k];
+            if (distPointToSeg(x, z, x1, z1, x2, z2) <= rg.w * 0.5 + 4.0) { near++; break; }
+          }
+        }
+        if (near >= 2) ok = true;
+        for (const rg of WORLD_ROAD_GEOMS) {
+          for (let k = 1; k < rg.pts.length && !ok; k++) {
+            const [x1, z1] = rg.pts[k - 1], [x2, z2] = rg.pts[k];
+            if (distPointToSeg(x, z, x1, z1, x2, z2) <= rg.w * 0.5 - 1.0) ok = true;
+          }
+          if (ok) break;
+        }
+        if (!ok && x >= -30.5 && x <= -5.5 && z >= -214 && z <= -147.6) ok = true;        // akses GH + plasa gerbang
+        if (!ok && Math.hypot(x - 237.0, z - 268.5) <= 8.2 - 1.0) ok = true;              // bundaran Dermaga Barat
+        if (!ok && z >= 255 && z <= 263 && x >= 231.3 && x <= 237.7 + (z - 256) * 0.64) ok = true; // leher bundaran (garis singgung barat (238,7, 256)→(243,9, 264,1), −1 m)
+        if (!ok && x >= -151 && x <= 95 && z >= -11.85 && z <= -4.15) ok = true;          // apron beton 7,7 m
+        if (!ok && x >= 148 && x <= 169 && z >= -131.0 && z <= -122.4) ok = true;          // transisi masuk RP1 (+ serong masuk dari tepi utara trunk)
+        if (!ok && x >= 229 && x <= 245 && z >= -129.6 && z <= -122.4) ok = true;          // transisi keluar RP2
+        if (!ok && x >= 245 && x <= 258.4 && z >= -141 && x + z <= 124.0 - 1.0) ok = true; // potongan sudut serong U-turn NE
+        if (!ok && x >= -141 && x <= -80 && z >= -106.6 && z <= -96) ok = true;             // teluk Bagging Unit R4 (src/sim DOCK_BAYS)
+        if (!ok && x >= 16 && x <= 82 && z >= -106 && z <= -92) ok = true;                 // teluk pintu selatan WH Transit R6
+        if (!ok && x >= -160 && x <= -147.6 && z >= -99 && z <= -95.9) ok = true;           // mulut parkir OB Control (sisi selatan pos SP_9)
+        if (!ok && x >= -149.9 && x <= -147.6 && z >= -114.4 && z <= -96) ok = true;        // lajur kiri X=-152 (mobil staf mendekat ke parkir)
+        if (!ok) bad.push([+x.toFixed(1), +z.toFixed(1)]);
+      }
+      return bad;
+    }
+    const LANE_AUDIT = {
+      patrolOffRoad: laneOffRoad(PATROL_PTS),
+      staffOffRoad: STAFF_ROUTES.map((r) => ({ id: r.id, bad: laneOffRoad(densePts(r.pts, 1.0).filter(([, z]) => z > -213), { allowTail: 18 }) })),
+    };
+
+    function poseOnDense(sampled, s) {
+      const { dense, totalLen } = sampled;
+      const t = Math.max(0, Math.min(totalLen, s));
+      let lo = 0, hi = dense.length - 1;
+      while (lo < hi - 1) {
+        const mid = (lo + hi) >> 1;
+        if (dense[mid].s <= t) lo = mid; else hi = mid;
+      }
+      const a = dense[lo], b = dense[hi];
+      const k = b.s > a.s ? (t - a.s) / (b.s - a.s) : 0;
+      const ia = Math.max(0, lo - 2), ib = Math.min(dense.length - 1, hi + 2);
+      return {
+        x: a.x + (b.x - a.x) * k,
+        z: a.z + (b.z - a.z) * k,
+        ang: Math.atan2(dense[ib].z - dense[ia].z, dense[ib].x - dense[ia].x),
+      };
+    }
+
+    // W_LANE_INFO (lajur kanan/kiri tiap W) diimpor dari src/sim/jaringan-lajur.js
+
+    // Truk: garis tengah rute → lajur kanan; tepat di atas W memakai offset W aktual; 1 lajur di tengah RP (Z=-126)
+
+    // =========================================================================
+    // 2C. RENCANA SIMULASI (sudah diwujudkan di Dunia 3D: src/sim/ + src/viewer/sim-ui.js)
+    //     Semua durasi, kapasitas & bobot bertanda ❓ adalah asumsi awal yang menunggu konfirmasi user.
+    // =========================================================================
+    const PLAN_STEPS = [
+      { st: 'ok',   t: 'Peta lajur (lajur kanan), jembatan timbang, patroli ×2 & mobil staf ×3 di Blueprint' },
+      { st: 'ok',   t: 'Konfirmasi user: peta lajur, office dekat tower (OB Modular), RP 1 lajur' },
+      { st: 'ok',   t: 'Tahap 0 · Profil kendaraan: hopper gandeng, tipper, pickup patroli, SUV staf (src/sim/kendaraan-profil.js)' },
+      { st: 'ok',   t: 'Tahap 1 · Jaringan lajur 1 modul bersama Blueprint & Dunia 3D (src/sim/jaringan-lajur.js)' },
+      { st: 'ok',   t: 'Tahap 2 · Pengemudi: jejak dipanggang, setir dari lengkung, gandengan tractrix, transisi halus' },
+      { st: 'ok',   t: 'Tahap 3 · Pemutar di Dunia 3D: setir, gandengan, putaran roda, naik-turun jembatan timbang' },
+      { st: 'ok',   t: 'Tahap 4 · ATRET Tipper SH1–4 (berhenti → mundur ke bay → keluar)' },
+      { st: 'ok',   t: 'Tahap 5 · Lapis SUASANA: patroli, mobil staf, truk acak ber-seed, antrean & jaga jarak (IDM)' },
+      { st: 'ok',   t: 'Tahap 6 · Lapis SKENARIO: sandar kapal (PB, HT, tali tambat) → bongkar / muat via RP' },
+      { st: 'ok',   t: 'Tahap 7 · UI Viewer: folder Simulasi, garis waktu fase, kamera Bebas/Ikuti/Sinematik, kartu kendaraan' },
+      { st: 'ok',   t: 'Tahap 8 · Mode PAMERAN (loop otomatis A ↔ B)' },
+      { st: 'todo', t: 'Lanjutan: lampu rem/mundur/sein, flatbed, bayangan kendaraan bergerak, gerak alat bertahap' },
+    ];
+
+    const PLAN_DECISIONS = [
+      'Aturan lajur KANAN (tidak mengikuti lajur kiri Indonesia); lajur kiri = lajur bebas/menyalip',
+      'Belum ada figur manusia di adegan',
+      'Patroli ×2 keliling seluruh jalan internal kecuali keluar gerbang, termasuk Dermaga Barat; diberi jarak (½ putaran)',
+      'Mobil staf 2–3 (bisa diatur), sekali datang dari gerbang ke parkir: OB Control & office dekat tower',
+      'Rute R1–R6 di Blueprint = prosedur kunjungan truk (alasan truk datang)',
+      'Kedatangan truk acak tapi terlihat ramai; tetap lewat gerbang & jembatan timbang sesuai alur',
+      'Trigger skenario: kedatangan kapal → sandar (pandu + tunda) → bongkar; atau sandar → muat via Receiving Pit',
+    ];
+
+    const PLAN_QUESTIONS = [
+      'Jembatan timbang: posisi W sekarang di lajur KANAN arah gerak → truk lurus melewati W tanpa pindah lajur. Sudah sesuai maksud "sesuaikan kiri"?',
+      '"Office dekat tower" = OB Modular (X=+220)? Atau Gedung Kontrol CB dekat menara VTS (belum ada parkir)?',
+      'Jalan RP Z=-126 (7,2 m, lubang di tengah) dibuat 1 lajur antre?',
+      'Pemakai UI: dioperasikan saat presentasi, dibiarkan otomatis (Mode Pameran), atau keduanya?',
+      'Durasi tampil sandar (fase 1–6) ±3 menit pada 1×?',
+      'Setelah bongkar: kapal pergi (siklus penuh) atau bongkar terus sampai tombol "Selesaikan & Berangkat"?',
+      'Alur bongkar: ikut preset (P2/P3 → H langsung ke truk, P1 → U → silo → truk ambil di SH)?',
+      'Urutan sandar sudah sesuai pengalaman? Perlu putar di kolam putar dulu?',
+      'Jumlah maksimal kendaraan: Normal 8 truk + 2 patroli, Ramai 16 truk?',
+      'Truk keluar gerbang: siklus tertutup di luar peta atau muncul/hilang di titik luar pandangan?',
+    ];
+
+    // Prosedur kunjungan truk (bobot % per mode ❓ asumsi; tiap kolom total 100)
+    const PLAN_PROCEDURES = [
+      { id: 'R1', name: 'Bongkar kapal via Eco-Hopper apron (H1/H2 → truk)', cargo: 'kosong → isi', w: [0, 60, 0], truck: 'Truk gandeng 16 m', focus: [10, -8, 3.2] },
+      { id: 'R2', name: 'Ambil curah dari silo SH1–4 (ATRET)', cargo: 'kosong → isi', w: [25, 30, 0], truck: 'Tipper 6×4 9,3 m', focus: [134, -80, 3.4] },
+      { id: 'R3', name: 'Antar curah ekspor ke Receiving Pit RP1/RP2', cargo: 'isi → kosong', w: [15, 0, 70], truck: 'Truk gandeng 16 m', focus: [199, -126, 3.6] },
+      { id: 'R4', name: 'Gudang Timur, Hub WH & Bagging Unit', cargo: 'muat/bongkar', w: [30, 10, 15], truck: 'Truk gandeng / flatbed', focus: [-152, -80, 2.6] },
+      { id: 'R6', name: 'Transit Shed & Open Material Yard', cargo: 'muat/bongkar', w: [30, 0, 15], truck: 'Flatbed / truk gandeng', focus: [40, -106, 2.8] },
+    ];
+
+    // Titik layanan: kapasitas 1 kendaraan per titik → antrean terbentuk sendiri (durasi tampil ❓)
+    const SERVICE_POINTS = [
+      { id: 'GH', label: 'Palang gerbang GH (3 lajur masuk)', x: -24.75, z: -182, cap: '1 / lajur', dur: '5–8 dtk' },
+      { id: 'W_in', label: 'Jembatan timbang masuk (tara)', x: STRUCTURES.weighbridgeIn.x, z: STRUCTURES.weighbridgeIn.z, cap: '1', dur: '10 dtk' },
+      { id: 'W_in_2', label: 'Jembatan timbang masuk 2', x: STRUCTURES.weighbridgeIn2.x, z: STRUCTURES.weighbridgeIn2.z, cap: '1', dur: '10 dtk' },
+      { id: 'H1', label: 'Lajur di bawah Eco-Hopper H1', x: EQUIP_POSES.H1.workTruck.x, z: EQUIP_POSES.H1.workTruck.z, cap: '1', dur: '30–60 dtk' },
+      { id: 'H2', label: 'Lajur di bawah Eco-Hopper H2', x: EQUIP_POSES.H2.workTruck.x, z: EQUIP_POSES.H2.workTruck.z, cap: '1', dur: '30–60 dtk' },
+      ...SH_ATRET_BAYS.map((b) => ({ id: b.id, label: `Petak atret ${b.id}`, x: b.bayX, z: b.z, cap: '1', dur: '40 dtk' })),
+      { id: 'RP1', label: 'Lubang bongkar RP1', x: 178, z: -126, cap: '1', dur: '30 dtk' },
+      { id: 'RP2', label: 'Lubang bongkar RP2', x: 220, z: -126, cap: '1', dur: '30 dtk' },
+      { id: 'GD', label: 'Dok Gudang Timur / BU', x: -152, z: -80, cap: '2', dur: '45 dtk' },
+      { id: 'TS', label: 'Pintu Transit Shed', x: 53.5, z: -106, cap: '2', dur: '45 dtk' },
+      { id: 'W_out', label: 'Jembatan timbang keluar (bruto)', x: STRUCTURES.weighbridgeOut.x, z: STRUCTURES.weighbridgeOut.z, cap: '1', dur: '10 dtk' },
+    ];
+
+    // Ruang antre (lajur kanan sebelum W): kapasitas ≈ panjang / (16 m truk + 4 m jarak) ❓
+    const QUEUE_ZONES = [
+      { id: 'Antre W_in', x0: -34, x1: -109, z: -152 - LANE_OFF },
+      { id: 'Antre W_in_2', x0: -34, x1: -109, z: -166 - LANE_OFF },
+      { id: 'Antre W_out', x0: 95, x1: 47, z: -152 - LANE_OFF },
+    ].map((q) => ({ ...q, len: Math.abs(q.x1 - q.x0), cap: Math.floor(Math.abs(q.x1 - q.x0) / 20) }));
+
+    // Fase skenario (durasi tampil 1× ❓ & jam simulasi "asli" ❓ untuk kompresi waktu)
+    const PHASES = [
+      { n: 1, t: 'Kapal mendekat di alur', dur: 40, clock: '05:30' },
+      { n: 2, t: 'Kapal pandu (PB) merapat, pandu naik', dur: 30, clock: '06:00' },
+      { n: 3, t: '2 kapal tunda (HT) bergabung', dur: 25, clock: '06:20' },
+      { n: 4, t: 'Manuver / putar & didorong ke fender', dur: 60, clock: '06:45' },
+      { n: 5, t: 'Tali tambat ke bollard satu per satu', dur: 20, clock: '07:25' },
+      { n: 6, t: 'Tunda & pandu lepas, pulang', dur: 15, clock: '07:40' },
+      { n: 7, t: 'Alat bergerak ke posisi kerja', dur: 15, clock: '07:50' },
+      { n: 8, t: 'BONGKAR / MUAT berjalan (loop) + truk ramai', dur: 70, clock: '08:00 →', loop: true },
+      { n: 9, t: 'Lepas tambat & berangkat (opsional)', dur: 45, clock: 'selesai' },
+    ];
+
+    const PB_HOME = [-129, Z_FENDER + 2.4];
+    const HT_HOME = [[-158, Z_FENDER + 5.85], [-194, Z_FENDER + 5.85]];
+    const SCENARIOS = {
+      A: {
+        label: 'A · Sandar + Bongkar (Dermaga Utama, H1/H2 → truk R1)',
+        color: '#38bdf8',
+        ship: buildSmoothPath([[10, 560], [10, 330], [10, 175]], 10),
+        push: [[10, 175], [0, Z_FENDER + 16.13 + 8]],
+        turn: { x: 10, z: 175, r: 150 },
+        marks: {
+          1: [10, 520], 2: [24, 470], 3: [10, 300], 4: [10, 175], 5: [60, 40], 6: [-70, 90],
+          7: [10, -8], 8: [10, -40], 9: [40, 260],
+        },
+        detail: { 7: 'H1 (+25) & H2 (-5) ke Z=-8', 8: 'Truk R1 antre di bawah H1/H2' },
+      },
+      B: {
+        label: 'B · Sandar + Muat Ekspor (Dermaga Barat sisi dalam, truk R3 → RP → L)',
+        color: '#fb923c',
+        ship: buildSmoothPath([[10, 560], [10, 330], [110, 245, 70], [150, 165]], 10),
+        push: [[150, 165], [210 - Z_FENDER - 16.13 - 6, 160]],
+        turn: null,
+        marks: {
+          1: [10, 520], 2: [24, 470], 3: [10, 300], 4: [115, 230], 5: [193, 110], 6: [120, 300],
+          7: [EQUIP_POSES.L.work.x, EQUIP_POSES.L.work.z], 8: [199, -126], 9: [60, 330],
+        },
+        detail: { 7: 'Shiploader L ke posisi kerja', 8: 'Truk R3 bongkar di RP1/RP2 → conveyor → L' },
+      },
+    };
+    const PB_PATH = buildSmoothPath([[PB_HOME[0], PB_HOME[1] + 6], [-40, 60, 25], [20, 300, 40], [24, 470]], 10);
+    const HT_PATHS = [
+      buildSmoothPath([[HT_HOME[0][0], HT_HOME[0][1] + 8], [-80, 90, 30], [-6, 292]], 10),
+      buildSmoothPath([[HT_HOME[1][0], HT_HOME[1][1] + 8], [-110, 130, 30], [26, 292]], 10),
+    ];
+
+    const CAMERA_MODES = [
+      ['Bebas', 'Orbit / terbang bebas seperti sekarang'],
+      ['Ikuti', 'Klik truk / kapal → kamera mengikuti + kartu info (mis. T-07 · Antre timbang · 28 t)'],
+      ['Sinematik otomatis', 'Kamera pindah sendiri ke aksi fase aktif; begitu mouse digerakkan → bebas, ada tombol "Lanjut sinematik"'],
+      ['Sudut cepat', `${WORLD_QUICK_VIEWS.length} sudut kamera yang sudah ada (ikon kamera di peta)`],
+    ];
+
+    const VEHICLE_KINDS = [
+      ['Kemudi depan, badan kaku', 'PV patroli/staf, Tipper 6×4 (T), Flatbed (FT)', 'Model sepeda biasa'],
+      ['Kemudi belakang', 'Forklift (FL)', 'Ekor menyapu ke luar saat belok'],
+      ['Badan menekuk di tengah', 'Wheel Loader (WL)', 'Belok dengan menekuk sasis'],
+      ['Kepala + trailer', 'Bulk Hopper (T), flatbed gandeng?', 'Sudut gandengan dari rumus trailer'],
+    ];
+
+    const JOINT_CONTRACT = [
+      ['steerAngle', 'semua kendaraan', 'sudah seragam ✓'],
+      ['wheelRoll (m)', 'T memakai wheelTravel, lainnya wheelRoll', 'perlu diseragamkan'],
+      ['trailerYaw', 'T memakai articulation, FT memakai articulateYaw', 'perlu diseragamkan'],
+      ['brakeLight / reverseLight / turnSignal / beacon', 'belum ada', 'baru (lampu gerak)'],
+    ];
+
+    const SMOOTH_RULES = [
+      ['Setir loncat di awal tikungan', 'Lengkung transisi (spiral) + batas putar setir ±20°/dtk ❓'],
+      ['Arah truk bergetar', 'Arah dari rumus gerak kendaraan, bukan dari titik ke titik'],
+      ['Trailer patah/melompat', 'Sudut trailer bergantung jarak tempuh → dihitung sekali per rute'],
+      ['Berhenti mendadak / tabrakan antre', 'Model antrean IDM: jarak waktu ±2 dtk & jarak diam ±4 m ❓'],
+      ['Kecepatan tetap di tikungan', 'Melambat otomatis sesuai radius, batas MAX 20 km/j'],
+      ['Pindah lajur kaku', 'Lengkung S ±30 m + sein (sudah dipakai patroli di peta)'],
+      ['Ganti maju/mundur (atret)', 'Berhenti total → jeda 1–2 dtk → setir saat diam → lampu mundur'],
+      ['Roda selip/diam', 'Putaran roda = jarak tempuh ÷ jari-jari (roda trailer pakai jarak trailer)'],
+      ['Bodi seperti papan', 'Miring sedikit saat belok, mengangguk saat rem/gas (pegas-peredam)'],
+      ['Beda di laptop cepat/lambat', 'Langkah waktu tetap → hasil sama di semua komputer (deterministik)'],
+      ['Palang gerbang', 'Sendi inBarrier/outBarrier GH: naik saat truk mendekat, turun setelah ekor lewat'],
+    ];
+
+    const MODULES = [
+      ['sim/jam.js', 'jam tampilan + jam simulasi + kecepatan ⏸ 1× 2× 4× 8×'],
+      ['sim/jaringan-lajur.js', 'graf lajur (dipakai Blueprint & Dunia 3D, satu sumber)'],
+      ['sim/pengemudi.js', 'kinematika: pure-pursuit, trailer, profil kecepatan, IDM'],
+      ['sim/pengatur-truk.js', 'kedatangan acak ber-seed, prosedur R1–R6, titik layanan & antrean'],
+      ['sim/sutradara.js', 'urutan fase skenario & pemicu (data, bukan kode keras)'],
+      ['sim/kapal-sandar.js', 'lintasan kapal, PB, HT, tali tambat'],
+      ['viewer/panel-skenario', 'panel skenario + garis waktu + kamera'],
+    ];
+
+    let planActive = { sc: 'A', phase: 0 };
+    let planTab = 'ringkas';
+
     function joinPolylines(...lists) {
       const out = [];
       for (const pts of lists) {
@@ -966,11 +1272,12 @@
     }
 
     function sliceOutFromX(startX) {
+      // Belok ke 3 lajur keluar GH di dalam plasa (bukan memotong trotoar sebelum X=-4,5); lajur kanan → lajur keluar tengah X≈-11,3
       return buildSmoothPath([
         [startX, -152],
-        [2, -152, 9],
-        [-14.6, -168, 9],
-        [-14.6, -206],
+        [-8, -152, 5],
+        [-13.5, -163, 5],
+        [-13.5, -206],
       ], 14);
     }
 
@@ -984,13 +1291,15 @@
         [bay.sideRoadX, -134, 9],
         [bay.sideRoadX, bay.pullPastZ],
       ];
-      const segApproach = joinPolylines(SMOOTH_ROADS.IN_BYPASS, buildSmoothPath(approachWps, 14));
+      const segApproach = laneifyRoute(joinPolylines(SMOOTH_ROADS.IN_BYPASS, buildSmoothPath(approachWps, 14)), {
+        extraZones: [{ off: -LANE_OFF, test: (x, z) => Math.abs(x - bay.sideRoadX) < 0.6 && z >= bay.z - 18 }],
+      });
 
       // 2. ATRET (MUNDUR): dari (124, pullPastZ) mundur melengkung masuk kolong (bayX=141.5, bay.z)
       //    Kurva kuadratik halus: di awal truk menghadap +Z (ekor di -Z), saat mundur kabin berputar menghadap -X (Timur, ke jalan pinggir)!
       const segReverse = [];
-      const p0 = [bay.sideRoadX, bay.pullPastZ];
-      const p1 = [bay.sideRoadX + 5.5, bay.z];
+      const p0 = [bay.sideRoadX + LANE_OFF, bay.pullPastZ]; // lajur kiri = sisi petak SH (+X)
+      const p1 = [bay.sideRoadX + 6.5, bay.z];
       const p2 = [bay.bayX, bay.z];
       for (let i = 0; i <= 24; i++) {
         const t = i / 24;
@@ -1006,8 +1315,8 @@
       // 4. MAJU KELUAR: dari (141.5, bay.z) maju keluar ke Timur (-X) lalu belok kanan ke Utara (+Z) masuk Jalan Pinggir X=+124 -> Z=-46 -> X=+96 -> W_out -> GH
       const exitCurve = [];
       const e0 = [bay.bayX, bay.z];
-      const e1 = [bay.sideRoadX, bay.z];
-      const e2 = [bay.sideRoadX, bay.z + 10.5];
+      const e1 = [bay.sideRoadX - LANE_OFF, bay.z]; // kembali ke lajur kanan
+      const e2 = [bay.sideRoadX - LANE_OFF, bay.z + 10.5];
       for (let i = 0; i <= 18; i++) {
         const t = i / 18;
         const u = 1 - t;
@@ -1021,7 +1330,7 @@
         [96, -46, 9],
         [96, -152],
       ];
-      const segExit = joinPolylines(exitCurve, buildSmoothPath(northExitWps, 14), sliceOutFromX(96));
+      const segExit = joinPolylines(exitCurve, laneifyRoute(joinPolylines(buildSmoothPath(northExitWps, 14), sliceOutFromX(96))));
 
       return { segApproach, segReverse, segExit };
     }
@@ -1030,7 +1339,7 @@
       const bay = SH_ATRET_BAYS.find((b) => b.id === selectedHopper) || SH_ATRET_BAYS[0];
 
       if (routeId === 'R1') {
-        const pts = joinPolylines(SMOOTH_ROADS.IN_BYPASS, SMOOTH_ROADS.A_APRON, sliceOutFromX(96));
+        const pts = simProcedurePath('R1', { inKey: 'IN_BYPASS', artic: true }); // = rute sim 3D (offset belok truk gandeng)
         return {
           id: 'R1',
           truckMode: 'articulated',
@@ -1050,7 +1359,7 @@
         };
       }
       if (routeId === 'R2') {
-        const { segApproach, segReverse, segExit } = buildAtretSegments(bay);
+        const { segApproach, segReverse, segExit } = simAtretSegments(bay, { inKey: 'IN_BYPASS' }); // = rute sim 3D
         return {
           id: 'R2',
           truckMode: 'tipperAtret',
@@ -1073,18 +1382,18 @@
         };
       }
       if (routeId === 'R3') {
-        const pts = joinPolylines(SMOOTH_ROADS.IN_GP, SMOOTH_ROADS.C_RP, SMOOTH_ROADS.OUT);
+        const pts = simProcedurePath('R3', { inKey: 'IN_BYPASS', artic: true }); // = rute sim 3D (gandeng hanya via Bypass)
         return {
           id: 'R3',
           truckMode: 'articulated',
           name: 'Rute 3 · Ekspor Receiving Pit (Rata Aspal)',
-          shortDesc: 'GH → W_in_2 (Z=-166) → Rata Aspal RP1/RP2 (Z=-126) → W_out → GH',
+          shortDesc: 'GH → Bypass W_in (Z=-152) → Rata Aspal RP1/RP2 (Z=-126) → W_out → GH',
           color: '#c084fc',
-          activeKeys: ['IN_GP', 'C_RP', 'OUT'],
+          activeKeys: ['IN_BYPASS', 'C_RP', 'OUT'],
           pts,
           checkpoints: [
             { label: '1. GH Masuk',      x: -21.4, z: -182 },
-            { label: '2. W_in_2 (-166)', x: -118,  z: -166 },
+            { label: '2. W_in (-152)',   x: -118,  z: -152 },
             { label: '3. RP1 (Bongkar)', x: 178,   z: -126 },
             { label: '4. RP2 (Bongkar)', x: 220,   z: -126 },
             { label: '5. W_out',         x: 38,    z: -152 },
@@ -1093,7 +1402,7 @@
         };
       }
       if (routeId === 'R4') {
-        const pts = joinPolylines(SMOOTH_ROADS.IN_BYPASS, SMOOTH_ROADS.D_BAGGING, sliceOutFromX(96));
+        const pts = simProcedurePath('R4', { inKey: 'IN_BYPASS' }); // = rute sim 3D (teluk Bagging Unit)
         return {
           id: 'R4',
           truckMode: 'articulated',
@@ -1113,7 +1422,7 @@
         };
       }
       if (routeId === 'R6') {
-        const pts = joinPolylines(SMOOTH_ROADS.IN_BYPASS, SMOOTH_ROADS.E_MATERIAL, sliceOutFromX(96));
+        const pts = simProcedurePath('R6', { inKey: 'IN_BYPASS' }); // = rute sim 3D (teluk pintu selatan WH Transit)
         return {
           id: 'R6',
           truckMode: 'articulated',
@@ -1133,7 +1442,7 @@
         };
       }
       if (routeId === 'R5') {
-        const pts = joinPolylines(SMOOTH_ROADS.IN_BYPASS);
+        const pts = laneifyRoute(joinPolylines(SMOOTH_ROADS.IN_BYPASS));
         return {
           id: 'R5',
           truckMode: 'articulated',
@@ -1151,7 +1460,7 @@
         };
       }
       // ALL
-      const pts = joinPolylines(SMOOTH_ROADS.IN_BYPASS, SMOOTH_ROADS.A_APRON, sliceOutFromX(96));
+      const pts = laneifyRoute(joinPolylines(SMOOTH_ROADS.IN_BYPASS, SMOOTH_ROADS.A_APRON, sliceOutFromX(96)));
       return {
         id: 'ALL',
         truckMode: 'articulated',
@@ -1556,16 +1865,18 @@
         { id: 'VT_main', name: 'Menara Radar VTS (Kompleks CB)', kind: 'vts', x: STRUCTURES.vtsTower.x, z: STRUCTURES.vtsTower.z, w: 11.9, d: 11.9, role: 'Pulau kendali di sebelah kiri Gedung Kontrol CB (-44, -72) memisahkan Zona Timur & Zona Tengah.' },
         { id: 'CB_main', name: 'Gedung Kontrol Terminal (CB)', kind: 'building', x: STRUCTURES.controlBldg.x, z: STRUCTURES.controlBldg.z, w: 14.7, d: 10.3, role: 'Pusat kendali operasi curah, timbangan, dan keselamatan terminal.' },
         { id: 'OB_control', name: 'Gedung Control Center (8 Lt · 42×20 m + Parkir)', kind: 'building', x: STRUCTURES.controlCenter.x, z: STRUCTURES.controlCenter.z, w: 35.0, d: 56.0, role: 'Pusat kontrol pelabuhan 8 tingkat di Zona Kendali Timur, menghadap jalan utama X=-152.' },
+        ...(STRUCTURES.modularOffice ? [{ id: 'OB_modular', name: 'Kantor Modular Portacabin (3 Lt · 20×8 m + Parkir Depan)', kind: 'building', x: STRUCTURES.modularOffice.x, z: STRUCTURES.modularOffice.z, w: 22.7, d: 23.6, role: 'Kantor lapangan modular 3 tingkat + parkir depan menghadap koridor selatan Z=-152 (dekat putar balik barat).' }] : []),
+        ...(STRUCTURES.opsOffice ? [{ id: 'OB_ops', name: 'Kantor Operasional Lapangan (4 Lt · 34×16 m)', kind: 'building', x: STRUCTURES.opsOffice.x, z: STRUCTURES.opsOffice.z, w: 37.2, d: 18.5, role: 'Gedung operasional lapangan 4 tingkat tanpa parkir di samping timur Kantor Modular.' }] : []),
         { id: 'GH_main', name: 'Gerbang Utama ISPS (Gatehouse)', kind: 'gate', x: STRUCTURES.gatehouse.x, z: STRUCTURES.gatehouse.z, w: 12.4, d: 12.0, role: 'Sejajar pagar Z=-182: Lajur Masuk (kanan, X=-21,4) & Lajur Keluar (kiri, X=-14,6).' },
         { id: 'W_in', name: 'Jembatan Timbang Masuk 1 (W_in)', kind: 'weigh', x: STRUCTURES.weighbridgeIn.x, z: STRUCTURES.weighbridgeIn.z, w: 51.5, d: 4.0, role: 'Tepat segaris aspal antre Z=-152,00 (0,00 m offset), arah Barat (+X) → Timur (-X).' },
         ...(STRUCTURES.weighbridgeIn2 ? [{ id: 'W_in_2', name: 'Jembatan Timbang Masuk 2 (W_in_2)', kind: 'weigh', x: STRUCTURES.weighbridgeIn2.x, z: STRUCTURES.weighbridgeIn2.z, w: 51.5, d: 4.0, role: 'Tepat segaris aspal selatan Z=-166,00 (0,00 m offset), arah Barat (+X) → Timur (-X).' }] : []),
         { id: 'W_out', name: 'Jembatan Timbang Keluar (W_out)', kind: 'weigh', x: STRUCTURES.weighbridgeOut.x, z: STRUCTURES.weighbridgeOut.z, w: 51.5, d: 4.0, role: 'Tepat segaris aspal Z=-152,00 (0,00 m offset), arah Barat (+X) → Timur (-X).' },
-        { id: 'U_work', name: 'Ship Unloader Pneumatis (U · Kerja)', kind: 'equip', x: EQUIP_POSES.U.work.x, z: EQUIP_POSES.U.work.z, w: 14, d: 20, role: 'Membongkar SHIP_unload ke open traveling hopper di atas V_west_pier_unload (+255,5).' },
+        { id: 'U_park', name: 'Ship Unloader Pneumatis (U · Parkir)', kind: 'equip', x: EQUIP_POSES.U.park.x, z: EQUIP_POSES.U.park.z, w: 14, d: 20, role: 'Parkir di ujung utara rel Sisi Luar Dermaga Barat; kapal bongkar barat dihapus (S160), menunggu tombol pemicu kapal.' },
         { id: 'L_work', name: 'Shiploader Ekspor (L · Kerja)', kind: 'equip', x: EQUIP_POSES.L.work.x + 6, z: EQUIP_POSES.L.work.z, w: 14, d: 24, role: 'Boom slew 45° menjatuhkan curah tepat di tengah palka #3 SHIP_load (X≈191,1, Z≈187,9).' },
         { id: 'H1_work', name: 'Eco-Hopper H1 (Truk Langsung)', kind: 'equip', x: EQUIP_POSES.H1.workTruck.x, z: EQUIP_POSES.H1.workTruck.z, w: 11.3, d: 13.2, role: 'Dermaga Utama: bongkar crane kapal/G langsung ke bak truk Rute 1 (Z=-8,0 m, 0 conveyor).' },
         { id: 'H2_work', name: 'Eco-Hopper H2 (Truk Langsung)', kind: 'equip', x: EQUIP_POSES.H2.workTruck.x, z: EQUIP_POSES.H2.workTruck.z, w: 11.3, d: 13.2, role: 'Dermaga Utama: bongkar crane kapal langsung ke bak truk Rute 1 (Z=-8,0 m, 0 conveyor).' },
-        { id: 'G_park', name: 'Grab Crane MHC (G · Parkir)', kind: 'equip', x: EQUIP_POSES.G.park.x, z: EQUIP_POSES.G.park.z, w: 14, d: 16, role: 'Crane mobile ban capit curah bongkar tongkang ke H1 → Truk langsung.' },
-        { id: 'G2_hook', name: 'MHC Blok Kait 144 t (G2 · Material)', kind: 'equip', x: EQUIP_POSES.G2.work.x, z: EQUIP_POSES.G2.work.z, w: 14, d: 14, role: 'Crane mobile blok kait khusus bongkar-muat baja/pipa/koil di depan Transit Shed & Open Yard.' },
+        { id: 'G_park', name: 'MHC Capit Curah (G · Parkir)', kind: 'equip', x: EQUIP_POSES.G.park.x, z: EQUIP_POSES.G.park.z, w: 21, d: 13, role: 'Parkir kotak merah dekat Menara VTS; saat skenario A jalan ke palka dekat → curah ke H2 → truk.' },
+        { id: 'G2_park', name: 'MHC Capit Curah (G2 · Parkir)', kind: 'equip', x: EQUIP_POSES.G2.park.x, z: EQUIP_POSES.G2.park.z, w: 21, d: 13, role: 'Eks-biru blok kait, kini kuning bercapit (S160). Parkir kotak merah; saat skenario A ke palka lain → curah ke H1 → truk.' },
       );
 
       return list;
@@ -1578,6 +1889,11 @@
     // =========================================================================
     const LAYERS = [
       { id: 'roads',     label: 'Jalan 1 Arah & Petak Atret SH',            checked: true },
+      { id: 'lanes',     label: 'Peta Lajur (Lajur Kanan) & Jembatan Timbang', checked: true },
+      { id: 'laneVehicles', label: 'Patroli (2) & Mobil Staf (3)',           checked: true },
+      { id: 'graph',     label: 'Peta Jalan Navigasi: Simpang, Ruas & Tujuan (§164)', checked: false },
+      { id: 'plan',      label: 'Rencana: Titik Layanan, Antrean & Skenario Kapal', checked: false },
+      { id: 'cams',      label: 'Rencana: Sudut Kamera 🎥',                  checked: false },
       { id: 'truck',     label: 'Animasi Truk Uji & Jejak Sapuan',          checked: true },
       { id: 'bulk',      label: 'Jaringan Curah (Biru Masuk / Oranye Keluar)', checked: true },
       { id: 'buildings', label: 'Bangunan, Silo, SH & RP',                  checked: true },
@@ -2119,12 +2435,10 @@
       if (!layerState.ships) return;
       drawShipOutline(0, Z_FENDER + 16.13, 229, 32.26, 0, 'KAPAL UTAMA (PANAMAX 229 m)');
       drawShipOutline(210 - Z_FENDER - 16.13, 160, 229, 32.26, -Math.PI / 2, 'SHIP_load', 'rgba(154, 52, 18, 0.35)', '#fb923c', -52);
-      drawShipOutline(265 + Z_FENDER + 16.13, 160, 229, 32.26, Math.PI / 2, 'SHIP_unload', 'rgba(14, 116, 144, 0.38)', '#38bdf8', -52);
       drawShipOutline(-129, Z_FENDER + 2.4, 15.8, 4.8, Math.PI, 'PB', 'rgba(234,88,12,0.45)', '#fb923c');
       drawShipOutline(-158, Z_FENDER + 5.85, 29.7, 11.7, Math.PI, 'HT1', 'rgba(220,38,38,0.45)', '#f87171');
       drawShipOutline(-194, Z_FENDER + 5.85, 29.7, 11.7, Math.PI, 'HT2', 'rgba(220,38,38,0.45)', '#f87171');
       drawShipOutline(140, Z_FENDER + 4.41, 28.0, 8.8, 0, 'A_tug', 'rgba(37,99,235,0.45)', '#60a5fa');
-      drawShipOutline(EQUIP_POSES.FC.park.x, EQUIP_POSES.FC.park.z, 54, 24, 0, 'FC (Parkir)', 'rgba(71,85,105,0.45)', '#94a3b8');
     }
 
     function drawRailsAndEquip() {
@@ -2141,11 +2455,11 @@
       drawWorldRect(255.5, 250, 16, 36, 'rgba(250,204,21,0.08)', 'rgba(250,204,21,0.55)', 1);
       drawWorldRect(134, -17.5, 44, 16, 'rgba(250,204,21,0.08)', 'rgba(250,204,21,0.55)', 1);
 
-      // U (kerja + open traveling hopper di 255.5, 160)
-      drawWorldRect(EQUIP_POSES.U.work.x, EQUIP_POSES.U.work.z, 14, 20, 'rgba(56,189,248,0.28)', '#38bdf8', 1.6);
-      drawPolyline([[EQUIP_POSES.U.work.x, EQUIP_POSES.U.work.z], [EQUIP_POSES.U.work.x + 26, EQUIP_POSES.U.work.z]], '#38bdf8', 2.4);
-      drawWorldRect(255.5, EQUIP_POSES.U.work.z, 3.2, 4.4, '#0f172a', '#7dd3fc', 1.5); // open traveling hopper
-      drawPillLabel(EQUIP_POSES.U.work.x, EQUIP_POSES.U.work.z + 16, view.scale > 1.6 ? 'U + Hopper' : 'U', { fontSize: 9, color: '#7dd3fc' });
+      drawWorldRect(-187.9, -19.7, 44, 15.5, 'rgba(239,68,68,0.08)', 'rgba(239,68,68,0.6)', 1); // kotak parkir 2× MHC (merah)
+
+      // U parkir di ujung utara rel (kapal bongkar barat dihapus S160)
+      drawWorldRect(EQUIP_POSES.U.park.x, EQUIP_POSES.U.park.z, 14, 20, 'rgba(56,189,248,0.18)', '#38bdf8', 1.2);
+      drawPillLabel(EQUIP_POSES.U.park.x, EQUIP_POSES.U.park.z + 16, 'U (Parkir)', { fontSize: 9, color: '#7dd3fc' });
 
       // L (kerja: boom slew 45° tepat masuk palka #3 SHIP_load di X=191.1, Z=187.9!)
       drawWorldRect(EQUIP_POSES.L.work.x + 6, EQUIP_POSES.L.work.z, 14, 24, 'rgba(251,146,60,0.28)', '#fb923c', 1.6);
@@ -2160,8 +2474,10 @@
         drawWorldRect(pose.x, pose.z, 11.3, 13.2, 'rgba(250,204,21,0.2)', '#facc15', 1.5);
         if (view.scale >= 1.25) drawPillLabel(pose.x, pose.z - 10, id, { fontSize: 8.5, color: '#fef08a' });
       }
-      drawWorldRect(EQUIP_POSES.G.park.x, EQUIP_POSES.G.park.z, 13, 14, 'rgba(148,163,184,0.22)', '#cbd5e1', 1.2);
-      if (view.scale >= 1.35) drawPillLabel(EQUIP_POSES.G.park.x, EQUIP_POSES.G.park.z, 'G (Parkir)', { fontSize: 8.5, color: '#cbd5e1' });
+      for (const [id, pose] of [['G', EQUIP_POSES.G.park], ['G2', EQUIP_POSES.G2.park]]) {
+        drawWorldRect(pose.x, pose.z, 20.8, 13.1, 'rgba(250,204,21,0.18)', '#facc15', 1.2);
+        if (view.scale >= 1.35) drawPillLabel(pose.x, pose.z, `${id} (Parkir)`, { fontSize: 8.5, color: '#fef08a' });
+      }
     }
 
     function drawRoads() {
@@ -2285,6 +2601,390 @@
       }
     }
 
+    // Peta lajur (aturan lajur kanan) + patroli & mobil staf (draf konfirmasi user)
+    const LANE_COL = {
+      main: '#f59e0b',    // lajur kanan = lajur utama truk (melewati W)
+      bypass: '#22d3ee',  // lajur kiri = lajur bebas / menyalip (patroli & staf melewati antrean W)
+      two: '#2dd4bf',     // jalan 2 arah (lajur kanan tiap arah)
+      gateOut: '#f472b6',
+      patrol: '#60a5fa',
+      staff: '#e2e8f0',
+    };
+    let laneTime = 0;
+
+    function drawVehicleBox(x, z, ang, len, wid, fill, stroke) {
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const hl = len * 0.5, hw = wid * 0.5;
+      const corners = [[hl, hw], [hl, -hw], [-hl, -hw], [-hl, hw]].map(([u, v]) => worldToScreen(x + ca * u - sa * v, z + sa * u + ca * v));
+      ctx.save();
+      ctx.beginPath();
+      corners.forEach((c, i) => (i === 0 ? ctx.moveTo(c.sx, c.sy) : ctx.lineTo(c.sx, c.sy)));
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      // tanda hidung kendaraan
+      const nose = worldToScreen(x + ca * hl * 0.8, z + sa * hl * 0.8);
+      ctx.fillStyle = stroke;
+      ctx.beginPath();
+      ctx.arc(nose.sx, nose.sy, Math.max(1.5, 0.35 * view.scale), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawLaneMap() {
+      if (!layerState.lanes) return;
+      const lw = Math.max(1.2, 0.32 * view.scale);
+      const arrowSize = Math.max(3.5, Math.min(7, 2.2 * view.scale));
+      const spacing = view.scale > 3 ? 16 : 30;
+
+      for (const road of LANE_ROADS) {
+        if (road.single) {
+          drawPolyline(road.pts, LANE_COL.main, lw);
+          drawDirectionArrows(road.pts, spacing * 0.6, LANE_COL.main, arrowSize);
+          continue;
+        }
+        if (road.twoWay) {
+          const fwd = offsetPts(densePts(road.pts, 2.0), LANE_OFF);
+          const rev = offsetPts(densePts([...road.pts].reverse(), 2.0), LANE_OFF);
+          drawPolyline(fwd, LANE_COL.two, lw);
+          drawPolyline(rev, LANE_COL.two, lw);
+          drawDirectionArrows(fwd, spacing, LANE_COL.two, arrowSize);
+          drawDirectionArrows(rev, spacing, LANE_COL.two, arrowSize);
+          continue;
+        }
+        const right = offsetPts(densePts(road.pts, 2.0), LANE_OFF);
+        const left = offsetPts(densePts(road.pts, 2.0), -LANE_OFF);
+        drawPolyline(right, LANE_COL.main, lw);
+        drawPolyline(left, LANE_COL.bypass, lw * 0.8, [5, 4]);
+        drawDirectionArrows(right, spacing, LANE_COL.main, arrowSize);
+        drawDirectionArrows(left, spacing, LANE_COL.bypass, arrowSize * 0.85);
+      }
+      // Bundaran Dermaga Barat (lajur kanan memutari pulau)
+      const bulb = densePts(buildSmoothPath(PATROL_BULB, 14), 1.0);
+      drawPolyline(bulb, LANE_COL.two, lw);
+      drawDirectionArrows(bulb, spacing * 0.5, LANE_COL.two, arrowSize);
+
+      // 6 lajur gerbang GH
+      for (const x of GATE_LANES_IN) {
+        const pts = [[x, -214], [x, -176]];
+        drawPolyline(pts, LANE_COL.main, lw);
+        drawDirectionArrows(pts, 12, LANE_COL.main, arrowSize);
+      }
+      for (const x of GATE_LANES_OUT) {
+        const pts = [[x, -176], [x, -214]];
+        drawPolyline(pts, LANE_COL.gateOut, lw);
+        drawDirectionArrows(pts, 12, LANE_COL.gateOut, arrowSize);
+      }
+
+      // Jembatan timbang + lajur hasil deteksi
+      for (const w of W_LANE_INFO) {
+        drawWorldRect(w.x, w.z, 18.0, 3.2, 'rgba(245, 158, 11, 0.28)', '#fbbf24', 1.4);
+        if (view.scale >= 1.2) {
+          drawPillLabel(w.x, w.z - 6.5, `${w.id}: lajur ${w.side} (${Math.abs(w.lateral).toFixed(1)} m)`, {
+            fontSize: 8.5, color: '#fde68a', border: '#f59e0b',
+          });
+        }
+      }
+
+      // Rute patroli & mobil staf (garis tipis)
+      if (layerState.laneVehicles) {
+        drawPolyline(PATROL_PTS, 'rgba(96, 165, 250, 0.55)', Math.max(1, 0.18 * view.scale), [2, 3]);
+        for (const r of STAFF_ROUTES) drawPolyline(r.pts, 'rgba(226, 232, 240, 0.55)', Math.max(1, 0.18 * view.scale), [2, 3]);
+
+        // 2 patroli berjarak ½ putaran
+        const L = PATROL_SAMPLED.totalLen;
+        const s0 = (laneTime * LANE_SPEED) % L;
+        [s0, (s0 + L * 0.5) % L].forEach((s, i) => {
+          const p = poseOnDense(PATROL_SAMPLED, s);
+          drawVehicleBox(p.x, p.z, p.ang, 5.3, 2.0, '#1d4ed8', '#fbbf24');
+          if (view.scale >= 1.6) drawPillLabel(p.x, p.z + 5, `PATROLI-${i + 1}`, { fontSize: 8, color: '#bfdbfe', border: '#3b82f6' });
+        });
+
+        // 3 mobil staf: berangkat bergiliran lalu diam di parkir (siklus demo Blueprint 150 dtk)
+        const cycleT = laneTime % 150;
+        for (const r of STAFF_ROUTES) {
+          const tt = cycleT - r.t0;
+          if (tt < 0) continue;
+          const p = poseOnDense(r.dense, tt * LANE_SPEED);
+          drawVehicleBox(p.x, p.z, p.ang, 4.7, 1.9, '#94a3b8', '#f8fafc');
+          if (view.scale >= 1.6) drawPillLabel(p.x, p.z + 4.5, r.id, { fontSize: 8, color: '#f1f5f9' });
+        }
+      }
+
+      if (view.scale >= 1.45) {
+        drawPillLabel(199, -120.5, '1 lajur di atas lubang RP ❓', { fontSize: 8, color: '#fde68a', border: '#f59e0b' });
+      }
+    }
+
+    // ---- Lapisan Peta Jalan Navigasi (graf §164): kotak simpang = zona dilarang berhenti, panah = arah ruas ----
+    const GRAPH_COL = { road: '#22d3ee', gate: '#e2e8f0', loop: '#4ade80', shed: '#fb923c', noTruck: '#94a3b8', issue: '#f87171' };
+    const DEST_COL = { weigh: '#fbbf24', hopper: '#f472b6', rp: '#a78bfa', shBay: '#34d399', dock: '#fb923c', shedDoor: '#fb923c', holding: '#4ade80' };
+    function drawRoadGraph() {
+      if (!layerState.graph) return;
+      const lw = Math.max(1.4, 0.5 * view.scale);
+      const arrowSize = Math.max(4, Math.min(8, 2.4 * view.scale));
+      for (const n of Object.values(ROAD_NODES)) {
+        if (!n.box) continue;
+        const [x0, x1, z0, z1] = n.box;
+        drawWorldRect((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, 'rgba(236, 72, 153, 0.16)', '#ec4899', 1.2);
+      }
+      for (const [id, n] of Object.entries(CONFLICT_ZONES)) { // zona atret (satu truk manuver) & titik gabung lajur bebas timbang
+        const [x0, x1, z0, z1] = n.box;
+        drawWorldRect((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, 'rgba(250, 204, 21, 0.12)', '#facc15', 1.2);
+        if (view.scale >= 1.3) drawPillLabel(n.x, n.z, `${id} · ${n.kind === 'maneuver' ? 'atret' : 'gabung'}`, { fontSize: 8, color: '#fef08a', border: '#facc15' });
+      }
+      for (const e of ROAD_EDGES) {
+        const col = e.noTruck ? GRAPH_COL.noTruck : (GRAPH_COL[e.kind] || GRAPH_COL.road);
+        const dash = e.kind === 'shed' && e.issues?.length ? [6, 4] : (e.noTruck ? [3, 3] : []);
+        drawPolyline(e.pts, col, e.kind === 'shed' ? lw * 1.3 : lw, dash);
+        drawDirectionArrows(e.pts, view.scale > 3 ? 14 : 26, col, arrowSize);
+        if (e.twoWay) drawDirectionArrows([...e.pts].reverse(), view.scale > 3 ? 14 : 26, col, arrowSize);
+        if (e.kind === 'shed' && view.scale >= 1.6) { // +1 = ramp lantai gudang +0,34 m (semua pintu)
+          const m = e.pts[0];
+          drawPillLabel(m[0], m[1] + 8, `⚠ ${e.issues.length + 1}`, { fontSize: 8, color: '#fecaca', border: GRAPH_COL.issue });
+        }
+      }
+      for (const d of DESTINATIONS) {
+        drawWorldRect(d.x, d.z, 3.2, 3.2, DEST_COL[d.kind] || '#fff', '#0b1829', 1);
+        if (view.scale >= 1.3) drawPillLabel(d.x, d.z - 4.5, d.id, { fontSize: 8, color: '#0b1829', bg: DEST_COL[d.kind] || '#fff', border: '#0b1829' });
+      }
+      if (view.scale >= 2.2) {
+        for (const [id, n] of Object.entries(ROAD_NODES)) {
+          if (n.kind === 'door') continue;
+          drawPillLabel(n.x, n.z, id, { fontSize: 8, color: '#fbcfe8', border: '#ec4899' });
+        }
+      }
+    }
+
+    // ---- Lapisan peta RENCANA: titik layanan, ruang antre, muncul/hilang, skenario kapal, kamera ----
+    function drawPlanLayer() {
+      if (!layerState.plan) return;
+      const sc = SCENARIOS[planActive.sc];
+
+      // Ruang antre (lajur kanan sebelum W)
+      for (const q of QUEUE_ZONES) {
+        drawWorldRect((q.x0 + q.x1) / 2, q.z, q.len, 3.6, 'rgba(244, 114, 182, 0.18)', 'rgba(244, 114, 182, 0.75)', 1);
+        if (view.scale >= 1.4) drawPillLabel((q.x0 + q.x1) / 2, q.z - 5.5, `${q.id}: ${q.len} m ≈ ${q.cap} truk ❓`, { fontSize: 8, color: '#fbcfe8', border: '#f472b6' });
+      }
+      // Titik muncul / hilang di luar gerbang
+      drawPillLabel(-24.75, -218, '▲ MUNCUL (luar peta)', { fontSize: 8.5, color: '#bbf7d0', border: '#22c55e' });
+      drawPillLabel(-11.25, -224, '▼ HILANG (luar peta)', { fontSize: 8.5, color: '#fecaca', border: '#ef4444' });
+
+      // Titik layanan
+      for (const sp of SERVICE_POINTS) {
+        const p = worldToScreen(sp.x, sp.z);
+        const r = Math.max(4, 1.6 * view.scale);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.25)';
+        ctx.fill();
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.restore();
+        if (view.scale >= 2.2) drawPillLabel(sp.x, sp.z + 4.5, `${sp.id} · ${sp.cap} · ${sp.dur}`, { fontSize: 8, color: '#a7f3d0', border: '#10b981' });
+      }
+
+      // Skenario kapal aktif: alur kapal, kolam putar, dorong tunda, PB & HT, nomor fase
+      drawPolyline(sc.ship, sc.color, Math.max(2, 0.5 * view.scale), [10, 6]);
+      drawDirectionArrows(sc.ship, 40, sc.color, Math.max(5, 2 * view.scale));
+      drawPolyline(sc.push, sc.color, Math.max(1.5, 0.35 * view.scale), [3, 4]);
+      drawDirectionArrows(sc.push, 30, sc.color, Math.max(4, 1.6 * view.scale));
+      if (sc.turn) {
+        const c = worldToScreen(sc.turn.x, sc.turn.z);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(c.sx, c.sy, sc.turn.r * view.scale, 0, Math.PI * 2);
+        ctx.setLineDash([6, 6]);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.restore();
+        if (view.scale >= 0.9) drawPillLabel(sc.turn.x - sc.turn.r * 0.72, sc.turn.z + sc.turn.r * 0.72, `Kolam putar Ø ${sc.turn.r * 2} m ❓`, { fontSize: 8, color: '#bae6fd' });
+      }
+      drawPolyline(PB_PATH, 'rgba(251, 146, 60, 0.8)', 1.4, [4, 4]);
+      for (const hp of HT_PATHS) drawPolyline(hp, 'rgba(248, 113, 113, 0.8)', 1.4, [4, 4]);
+      if (view.scale >= 0.9) {
+        drawPillLabel(PB_PATH[0][0], PB_PATH[0][1] + 10, 'PB keluar', { fontSize: 8, color: '#fed7aa', border: '#fb923c' });
+        drawPillLabel(HT_PATHS[1][0][0], HT_PATHS[1][0][1] + 12, 'HT1/HT2 keluar', { fontSize: 8, color: '#fecaca', border: '#f87171' });
+      }
+      for (const ph of PHASES) {
+        const m = sc.marks[ph.n];
+        if (!m) continue;
+        const p = worldToScreen(m[0], m[1]);
+        const active = planActive.phase === ph.n;
+        const r = active ? 10 : 7.5;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
+        ctx.fillStyle = active ? '#f59e0b' : '#0b1829';
+        ctx.fill();
+        ctx.strokeStyle = active ? '#fde68a' : sc.color;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = active ? '#0b1829' : '#f8fafc';
+        ctx.font = '700 10px ui-monospace, Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(ph.n), p.sx, p.sy + 0.5);
+        ctx.restore();
+        if (active || view.scale >= 1.6) {
+          const txt = `${ph.n}. ${sc.detail[ph.n] || ph.t}`;
+          drawPillLabel(m[0], m[1] - 9 / view.scale - 6, txt, { fontSize: active ? 10 : 8, color: active ? '#fde68a' : '#e2e8f0', border: active ? '#f59e0b' : sc.color });
+        }
+      }
+
+      // Kamera sudut cepat (calon kamera sinematik)
+      if (layerState.cams) {
+        for (const v of WORLD_QUICK_VIEWS) {
+          const [cx, , cz] = v.cam;
+          const [tx, , tz] = v.target;
+          drawPolyline([[cx, cz], [tx, tz]], 'rgba(226, 232, 240, 0.22)', 1, [2, 4]);
+          const a = worldToScreen(cx, cz), b = worldToScreen(tx, tz);
+          drawArrowHead(a.sx, a.sy, Math.atan2(b.sy - a.sy, b.sx - a.sx), 8, '#e2e8f0');
+          drawPillLabel(cx, cz - 7 / view.scale - 4, `🎥 ${v.label.split('.')[0]}`, { fontSize: 8, color: '#f1f5f9' });
+        }
+      }
+    }
+
+    // ---- Panel HTML "Rencana Simulasi" ----
+    function planFocus(x, z, scale) { focusPoint(x, z, scale); }
+
+    function renderPlanPanel() {
+      const el = document.getElementById('planPanel');
+      if (!el) return;
+      const tag = (st) => ({ ok: '<span class="plan-tag ok">SELESAI</span>', wip: '<span class="plan-tag wip">MENUNGGU</span>', todo: '<span class="plan-tag todo">RENCANA</span>' }[st]);
+      const tabs = [['ringkas', 'Ringkas'], ['truk', 'Truk & Antrean'], ['skenario', 'Skenario Kapal'], ['ui', 'UI & Kamera'], ['gerak', 'Gerak Halus'], ['teknis', 'Teknis']];
+      const totalDur = PHASES.reduce((a, p) => a + p.dur, 0);
+      let body = '';
+      if (planTab === 'ringkas') {
+        body = `
+          <h3>Tiga lapis simulasi</h3>
+          <table><tr><th>Lapis</th><th>Isi</th></tr>
+            <tr><td><b>1 · Suasana</b><br><span class="muted">selalu jalan</span></td><td>Patroli ×2 loop, mobil staf sekali datang, truk acak ber-seed (Sepi / Normal / Ramai)</td></tr>
+            <tr><td><b>2 · Skenario</b><br><span class="muted">dipicu tombol</span></td><td>A: sandar → bongkar · B: sandar → muat via RP. Suasana tetap jalan, skenario <i>menambah</i> kegiatan</td></tr>
+            <tr><td><b>3 · Pameran</b><br><span class="muted">opsional</span></td><td>Diam 2 menit → kapal datang → bongkar → kapal pergi → ulang (untuk layar presentasi)</td></tr>
+          </table>
+          <h3>Tahap pengerjaan</h3>
+          ${PLAN_STEPS.map((s) => `<div>${tag(s.st)} ${s.t}</div>`).join('')}
+          <h3>Sudah diputuskan 👤</h3>
+          <ul>${PLAN_DECISIONS.map((d) => `<li>${d}</li>`).join('')}</ul>
+          <h3>Pertanyaan terbuka</h3>
+          ${PLAN_QUESTIONS.map((q, i) => `<div><span class="plan-tag q">T${i + 1}</span>${q}</div>`).join('')}`;
+      } else if (planTab === 'truk') {
+        body = `
+          <h3>Prosedur kunjungan truk (bobot per mode ❓)</h3>
+          <table><tr><th>Rute</th><th>Prosedur</th><th>Muatan</th><th>Suasana</th><th>Bongkar</th><th>Muat</th></tr>
+            ${PLAN_PROCEDURES.map((p, i) => `<tr class="clickable" data-proc="${i}"><td><b>${p.id}</b></td><td>${p.name}<br><span class="muted">${p.truck}</span></td><td>${p.cargo}</td><td>${p.w[0]}%</td><td>${p.w[1]}%</td><td>${p.w[2]}%</td></tr>`).join('')}
+          </table>
+          <div class="muted">Klik baris → peta fokus ke titik kerja & animasi truk uji memakai rute itu.</div>
+          <h3>Siklus hidup 1 truk</h3>
+          <div>Muncul di luar → antre gerbang → palang naik → timbang masuk (tara) → titik kerja → muat/bongkar (isi & terpal berubah) → timbang keluar (bruto) → gerbang keluar → hilang.</div>
+          <h3>Titik layanan (1 kendaraan per titik → antrean terbentuk sendiri)</h3>
+          <table><tr><th>Kode</th><th>Titik</th><th>Kapasitas</th><th>Durasi ❓</th></tr>
+            ${SERVICE_POINTS.map((sp, i) => `<tr class="clickable" data-sp="${i}"><td><b>${sp.id}</b></td><td>${sp.label}</td><td>${sp.cap}</td><td>${sp.dur}</td></tr>`).join('')}
+          </table>
+          <h3>Ruang antre sebelum jembatan timbang</h3>
+          <table><tr><th>Zona</th><th>Panjang</th><th>Muat</th></tr>
+            ${QUEUE_ZONES.map((q) => `<tr><td>${q.id}</td><td>${q.len} m</td><td>≈ ${q.cap} truk gandeng ❓</td></tr>`).join('')}
+          </table>
+          <div class="muted">Antrean lebih panjang menumpuk ke belakang sampai luar gerbang (luar peta).</div>`;
+      } else if (planTab === 'skenario') {
+        const sc = SCENARIOS[planActive.sc];
+        body = `
+          <div class="plan-tabs">${Object.entries(SCENARIOS).map(([k, s]) => `<button data-sc="${k}" class="${k === planActive.sc ? 'active' : ''}">${s.label.split('(')[0]}</button>`).join('')}</div>
+          <div class="muted">${sc.label}</div>
+          <h3>Garis waktu fase (klik untuk lihat di peta)</h3>
+          <div class="tl-bar">${PHASES.map((p) => `<div class="tl-chip${p.loop ? ' loop' : ''}${planActive.phase === p.n ? ' active' : ''}" style="--w:${p.dur}" data-ph="${p.n}" title="${p.t}">${p.n}</div>`).join('')}</div>
+          <div class="muted">Total tampil ±${Math.round(totalDur / 60)} menit pada 1× (fase 8 diulang terus) ❓</div>
+          <table style="margin-top:6px"><tr><th>#</th><th>Fase</th><th>Tampil ❓</th><th>Jam simulasi ❓</th></tr>
+            ${PHASES.map((p) => `<tr class="clickable" data-ph="${p.n}"><td><b>${p.n}</b></td><td>${sc.detail[p.n] || p.t}</td><td>${p.loop ? 'loop' : `${p.dur} dtk`}</td><td>${p.clock}</td></tr>`).join('')}
+          </table>
+          <h3>Saat fase 8 mulai</h3>
+          <div>${planActive.sc === 'A'
+            ? 'Sutradara menaikkan laju kedatangan truk & menggeser bobot prosedur ke R1 (H1/H2) / R2 (SH). Truk datang kosong, pulang isi.'
+            : 'Truk datang PENUH → timbang → RP1/RP2: Tipper jungkit bak, Hopper buka corong → muatan 0 → timbang keluar kosong. Bersamaan conveyor V & shiploader L mengisi palka (preset P4).'}</div>
+          <div class="muted" style="margin-top:6px">Kompresi waktu: jam tampilan dipercepat, jam simulasi di layar menunjukkan urutan waktu "asli" agar klien paham.</div>`;
+      } else if (planTab === 'ui') {
+        body = `
+          <h3>Contoh tata letak layar (mock)</h3>
+          <div class="ui-mock">
+            <div class="m" style="left:6px;top:6px;width:120px;height:92px">PANEL SKENARIO<br>▶ Kapal + Bongkar<br>▶ Kapal + Muat RP<br>⟳ Mode Pameran<br>Suasana: Sepi/Normal/Ramai</div>
+            <div class="m" style="right:6px;top:6px;width:150px">Notifikasi: "Kapal pandu mendekat…"</div>
+            <div class="m" style="right:6px;top:36px;width:110px;height:56px">PETA MINI 2D<br>(titik kendaraan)</div>
+            <div class="m" style="left:136px;top:40px;width:120px">Kartu info: T-07 · Antre timbang · 28 t</div>
+            <div class="m" style="left:6px;right:6px;bottom:6px">[Pandu]─[Tunda]─[Sandar]─[Tambat]─[■ Bongkar ■]─[Berangkat] 07:40 ⏸ 1× 2× 4× 8×</div>
+            <div class="m" style="left:136px;top:6px;width:150px">Penghitung: truk 9 · antre 3 · 1.240 t</div>
+          </div>
+          <h3>4 mode kamera</h3>
+          <table>${CAMERA_MODES.map(([a, b]) => `<tr><td><b>${a}</b></td><td>${b}</td></tr>`).join('')}</table>
+          <div class="muted">Ikon 🎥 di peta = posisi sudut kamera cepat yang sudah ada (calon kamera sinematik per fase).</div>`;
+      } else if (planTab === 'gerak') {
+        body = `
+          <h3>Aturan supaya gerak tidak patah & kaku</h3>
+          <table><tr><th>Masalah umum</th><th>Solusi</th></tr>${SMOOTH_RULES.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>
+          <div class="muted" style="margin-top:6px">Bentuk lintasan, setir & sudut trailer dihitung sekali per rute; kecepatan (jalan, antre, berhenti) dihitung langsung → antrean bisa acak tapi gerak tetap mulus.</div>`;
+      } else {
+        body = `
+          <h3>Profil kendaraan (4 jenis gerak)</h3>
+          <table><tr><th>Jenis</th><th>Aset</th><th>Ciri</th></tr>${VEHICLE_KINDS.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</table>
+          <div class="muted">Isi profil: panjang, lebar, jarak sumbu, overhang, sudut kemudi maks, jari-jari roda, daftar trailer, kecepatan maks, boleh mundur, lampu.</div>
+          <h3>Kontrak nama sendi (temuan: belum seragam)</h3>
+          <table><tr><th>Sendi standar</th><th>Kondisi sekarang</th><th>Tindakan</th></tr>${JOINT_CONTRACT.map((r) => `<tr><td><code>${r[0]}</code></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</table>
+          <h3>Modul yang akan dibuat</h3>
+          <table>${MODULES.map(([a, b]) => `<tr><td><code>${a}</code></td><td>${b}</td></tr>`).join('')}</table>`;
+      }
+      el.innerHTML = `
+        <h2><span>📋 Rencana Simulasi Kendaraan & Skenario</span><button class="btn" id="planCloseBtn" style="padding:1px 8px;font-size:11px">Tutup ✕</button></h2>
+        <div class="muted">Draf rencana untuk dilihat & dikonfirmasi. Belum ada simulator berjalan di Dunia 3D. ❓ = asumsi awal.</div>
+        <div class="plan-tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${k === planTab ? 'active' : ''}">${l}</button>`).join('')}</div>
+        ${body}`;
+
+      el.querySelector('#planCloseBtn').addEventListener('click', () => togglePlan(false));
+      el.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
+        planTab = b.dataset.tab;
+        if (planTab === 'skenario') { setFocus('all'); }
+        renderPlanPanel();
+      }));
+      el.querySelectorAll('[data-sc]').forEach((b) => b.addEventListener('click', () => {
+        planActive = { sc: b.dataset.sc, phase: 0 };
+        renderPlanPanel();
+      }));
+      el.querySelectorAll('[data-ph]').forEach((b) => b.addEventListener('click', () => {
+        const n = Number(b.dataset.ph);
+        planActive.phase = n;
+        const m = SCENARIOS[planActive.sc].marks[n];
+        if (m) planFocus(m[0], m[1], n >= 7 ? 2.6 : 1.3);
+        renderPlanPanel();
+      }));
+      el.querySelectorAll('[data-sp]').forEach((b) => b.addEventListener('click', () => {
+        const sp = SERVICE_POINTS[Number(b.dataset.sp)];
+        planFocus(sp.x, sp.z, 4.2);
+      }));
+      el.querySelectorAll('[data-proc]').forEach((b) => b.addEventListener('click', () => {
+        const pr = PLAN_PROCEDURES[Number(b.dataset.proc)];
+        selectRoute(pr.id);
+        planFocus(pr.focus[0], pr.focus[1], pr.focus[2]);
+      }));
+    }
+
+    function togglePlan(show) {
+      const el = document.getElementById('planPanel');
+      const btn = document.getElementById('planToggleBtn');
+      const vis = typeof show === 'boolean' ? show : !el.classList.contains('visible');
+      el.classList.toggle('visible', vis);
+      btn.classList.toggle('active', vis);
+      if (vis) {
+        layerState.plan = true;
+        renderLayerToggles();
+        renderPlanPanel();
+      }
+    }
+
     function drawBuildingsAndSilos() {
       if (!layerState.buildings) return;
 
@@ -2337,6 +3037,14 @@
       if (view.scale >= 1.3) drawPillLabel(STRUCTURES.controlBldg.x, STRUCTURES.controlBldg.z, 'CB', { fontSize: 8.5, color: '#dbeafe' });
       drawWorldRect(STRUCTURES.controlCenter.x + 6.3, STRUCTURES.controlCenter.z - 5.5, 34.6, 56.1, 'rgba(37, 99, 235, 0.22)', '#60a5fa', 1.5);
       drawPillLabel(STRUCTURES.controlCenter.x, STRUCTURES.controlCenter.z, 'OB Control 8Lt', { fontSize: 8.5, color: '#dbeafe' });
+      if (STRUCTURES.modularOffice) {
+        drawWorldRect(STRUCTURES.modularOffice.x - 1.15, STRUCTURES.modularOffice.z + 7.28, 22.7, 23.6, 'rgba(37, 99, 235, 0.22)', '#60a5fa', 1.5);
+        drawPillLabel(STRUCTURES.modularOffice.x, STRUCTURES.modularOffice.z, 'OB Modular 3Lt', { fontSize: 8.5, color: '#dbeafe' });
+      }
+      if (STRUCTURES.opsOffice) {
+        drawWorldRect(STRUCTURES.opsOffice.x - 0.9, STRUCTURES.opsOffice.z, 37.2, 18.5, 'rgba(148, 163, 184, 0.24)', '#cbd5e1', 1.5);
+        drawPillLabel(STRUCTURES.opsOffice.x, STRUCTURES.opsOffice.z, 'OB Ops 4Lt', { fontSize: 8.5, color: '#f1f5f9' });
+      }
       drawWorldRect(STRUCTURES.transitWarehouseWide.x, STRUCTURES.transitWarehouseWide.z, 102.8, 50.0, 'rgba(56, 189, 248, 0.16)', '#38bdf8', 1.5);
       drawPillLabel(STRUCTURES.transitWarehouseWide.x, STRUCTURES.transitWarehouseWide.z, 'WH Transit 8P', { fontSize: 8.5, color: '#bae6fd' });
 
@@ -2563,6 +3271,7 @@
       const dt = Math.min(0.05, (ts - lastTs) / 1000);
       lastTs = ts;
       flowDashOffset = (flowDashOffset + dt * 24) % 24;
+      if (simPlaying) laneTime += dt * LANE_DEMO_X * SPEEDS[speedIdx];
 
       if (view.animating) {
         const k = 1 - Math.exp(-dt * 9);
@@ -2608,9 +3317,12 @@
       drawShips();
       drawRailsAndEquip();
       drawRoads();
+      drawLaneMap();
       drawBuildingsAndSilos();
+      drawRoadGraph();
       drawBulkNetwork();
       drawSiloLabelsOnTop();
+      drawPlanLayer();
       drawTruck(truckState);
       updateScaleBar();
 
@@ -2633,6 +3345,22 @@
           passedChecks: AUDIT.okCount,
           mainBerthConveyors: CONVEYOR_SEGMENTS.filter((c) => c.x1 < 130 || c.x2 < 130).length,
           shAtretBays: SH_ATRET_BAYS.length,
+          laneMap: {
+            rule: 'lajur kanan',
+            weighbridges: W_LANE_INFO.map((w) => ({ id: w.id, side: w.side, lateral: +w.lateral.toFixed(2), road: w.road })),
+            patrolLoopM: Math.round(PATROL_SAMPLED.totalLen),
+            patrolOffRoadCount: LANE_AUDIT.patrolOffRoad.length,
+            patrolOffRoadSample: LANE_AUDIT.patrolOffRoad.filter((_, i) => i % 5 === 0).slice(0, 40),
+            staffOffRoad: LANE_AUDIT.staffOffRoad.map((r) => ({ id: r.id, n: r.bad.length, sample: r.bad.slice(0, 12) })),
+            trucks: ['R1', 'R2', 'R3', 'R4', 'R6', 'R5'].map((id) => {
+              const spec = buildRouteSpec(id);
+              const pts = densePts(spec.pts, 0.5);
+              const wDist = Object.fromEntries(W_LANE_INFO.map((w) => [w.id, +Math.min(...pts.map(([x, z]) => Math.hypot(x - w.x, z - w.z))).toFixed(2)]));
+              const off = laneOffRoad(pts).filter(([x, z]) => !(x >= 124 && x <= 146 && z >= -100 && z <= -50)); // pelataran atret SH
+              return { id, wDist, offRoad: off.length, sample: off.filter((_, i) => i % 4 === 0).slice(0, 10) };
+            }),
+            staffRoutesM: STAFF_ROUTES.map((r) => ({ id: r.id, dest: r.dest, m: Math.round(r.dense.totalLen) })),
+          },
           view: { wx: view.wx, wz: view.wz, scale: view.scale },
           rCoord01Check: {
             westScreenX: worldToScreen(265, 0).sx,
@@ -2647,7 +3375,27 @@
       setFocus: (k) => setFocus(k, true),
       setSimFrac: (f) => { simFrac = f; simScrubberEl.value = Math.round(f * 1000); },
       setPlaying: (p) => { simPlaying = Boolean(p); },
+      togglePlan,
+      planInfo: () => ({
+        steps: PLAN_STEPS.length, questions: PLAN_QUESTIONS.length, procedures: PLAN_PROCEDURES.map((p) => [p.id, p.w]),
+        servicePoints: SERVICE_POINTS.length, queues: QUEUE_ZONES.map((q) => [q.id, q.cap]), phases: PHASES.length,
+        panelVisible: document.getElementById('planPanel').classList.contains('visible'),
+        panelTextLen: document.getElementById('planPanel').innerText.length,
+      }),
     };
+
+    {
+      const el = document.getElementById('laneInfo');
+      const loopMin = PATROL_SAMPLED.totalLen / LANE_SPEED / 60;
+      el.innerHTML = `
+        <div><b style="color:${LANE_COL.main}">━ Lajur kanan</b> = lajur utama truk · <b style="color:${LANE_COL.bypass}">┅ Lajur kiri</b> = lajur bebas/menyalip · <b style="color:${LANE_COL.two}">━ 2 arah</b> · <b style="color:${LANE_COL.gateOut}">━ Keluar GH</b></div>
+        <div style="margin-top:4px">${W_LANE_INFO.map((w) => `<b>${w.id}</b> ada di lajur <b style="color:${w.side === 'KANAN' ? LANE_COL.main : LANE_COL.bypass}">${w.side}</b> arah gerak (${Math.abs(w.lateral).toFixed(1)} m dari tengah)`).join('<br>')}</div>
+        <div style="margin-top:4px"><b style="color:${LANE_COL.patrol}">Patroli ×2</b>: 1 putaran ${(PATROL_SAMPLED.totalLen / 1000).toFixed(1)} km ≈ ${loopMin.toFixed(0)} menit @20 km/j, jarak antar-mobil ½ putaran, pindah ke lajur kiri saat melewati antrean W.</div>
+        <div style="margin-top:4px"><b>Mobil staf ×3</b>: ${STAFF_ROUTES.map((r) => `${r.id} → ${r.dest}`).join(' · ')}</div>
+        <div style="margin-top:4px;color:#94a3b8">Demo Blueprint dipercepat ${LANE_DEMO_X}× waktu nyata (ikut tombol kecepatan).</div>`;
+    }
+
+    document.getElementById('planToggleBtn').addEventListener('click', () => togglePlan());
 
     resize();
     renderRouteButtons();

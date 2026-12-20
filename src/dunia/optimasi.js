@@ -220,3 +220,46 @@ export function optimizeWorldShadows(root, minShadowRadius = 0.55) {
     }
   });
 }
+
+// Culling detail jarak jauh (performa Dunia ±6.900 mesh): mesh non-instanced berjari-jari < 2,5 m yang proyeksinya di layar
+//   < MIN_PX piksel dipindah ke DETAIL_LAYER. Memakai layer (bukan .visible) agar tidak bentrok dengan logika tampil/sembunyi
+//   aset & modul (aliran curah, muatan, dll.). Daftar dibuat sekali saat Dunia dibangun (kendaraan sim tidak termasuk).
+export const DETAIL_LAYER = 1;
+const MIN_PX = 2.0; // ❓ ambang ±2 px: detail lebih kecil dari ini tidak terbedakan
+export function createDetailCull(root) {
+  root.updateMatrixWorld(true);
+  const items = [];
+  const sph = new THREE.Sphere();
+  root.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || !o.geometry?.attributes?.position) return;
+    for (let p = o; p; p = p.parent) if (p.userData?.noDetailCull || /^(sim:|penanda:|dunia:perairan)/.test(p.name)) return; // noDetailCull: struktur besar dari banyak bagian kecil (jembatan timbang) tak boleh "hilang" dari jauh
+    const g = o.geometry;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    sph.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
+    if (!(sph.radius > 0) || sph.radius >= 2.5) return;
+    items.push({ o, c: g.boundingSphere.center, r: sph.radius, culled: false });
+  });
+  const v = new THREE.Vector3();
+  let lastPos = null; let lastQ = null; let lastK = 0; let wasOff = false;
+  return {
+    count: items.length,
+    update(camera, pxFactor, off = false) {
+      if (off) {
+        if (!wasOff) { for (const it of items) if (it.culled) { it.o.layers.set(0); it.culled = false; } wasOff = true; }
+        return;
+      }
+      const K = pxFactor / MIN_PX;
+      const moved = !lastPos || lastPos.distanceToSquared(camera.position) > 0.25 || lastQ.angleTo(camera.quaternion) > 0.02 || Math.abs(K - lastK) > 1 || wasOff;
+      if (!moved) return;
+      lastPos = (lastPos || new THREE.Vector3()).copy(camera.position);
+      lastQ = (lastQ || new THREE.Quaternion()).copy(camera.quaternion);
+      lastK = K; wasOff = false;
+      const cp = camera.position;
+      for (const it of items) {
+        v.copy(it.c).applyMatrix4(it.o.matrixWorld);
+        const hide = v.distanceTo(cp) > it.r * K;
+        if (hide !== it.culled) { it.o.layers.set(hide ? DETAIL_LAYER : 0); it.culled = hide; }
+      }
+    },
+  };
+}

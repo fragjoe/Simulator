@@ -209,22 +209,34 @@ export function buildParkingArea(cfg, mats) {
       'frontSidewalk',
       at(rbox(rightFootprintX - xLeftLot, WALK_H, walkFrontD, mats.concrete, B_CONC), 0, WALK_H / 2, zWalkStart + walkFrontD / 2),
     ));
-    // Pelat aspal parkir depan (y = 0..ASPHALT_H)
+    const gateW = Math.min(6.4, frontSpanW * 0.42);
+    const kerbSegW = (frontSpanW - gateW) * 0.5;
+    const hasOuterKerb = kerbSegW > 0.6;
+    const kerbInset = 0.18; // aspal berhenti 18 cm di dalam tepi luar kerb (0 koplanar R-SURF-02)
+    const frontAsphW = Math.max(0.5, frontSpanW - kerbInset * 2);
+    const frontAsphD = hasOuterKerb ? (frontLotD - kerbInset) : frontLotD;
+
+    // Pelat aspal parkir depan (y = 0..ASPHALT_H, tersembunyi bersih di balik kerb tanpa koplanar tepi)
     parkingGrp.add(nm(
       'frontParkingAsphalt',
-      at(rbox(frontSpanW, ASPHALT_H, frontLotD, mats.asphalt, { bevel: 0.01, seg: 1 }), frontXMid, ASPHALT_H / 2, zWalkEnd + frontLotD / 2),
+      at(rbox(frontAsphW, ASPHALT_H, frontAsphD, mats.asphalt, { bevel: 0.01, seg: 1 }), frontXMid, ASPHALT_H / 2, zWalkEnd + frontAsphD / 2),
     ));
+    if (hasOuterKerb) {
+      parkingGrp.add(nm(
+        'frontGateAsphalt',
+        at(rbox(gateW, ASPHALT_H, kerbInset, mats.asphalt, { bevel: 0.01, seg: 1 }), frontXMid, ASPHALT_H / 2, zLotEnd - kerbInset / 2),
+      ));
+    }
 
-    // Kerb pembatas kiri & ujung depan (sisakan bukaan akses masuk selebar 6,0 m di tepi luar depan!)
+    // Kerb pembatas kiri, kanan, & ujung depan (dipotong pas di sudut agar 0 tumpang tindih 0,22×0,22 m!)
     parkingGrp.add(nm('frontKerbL', at(rbox(0.22, KERB_H, frontLotD, mats.concreteDk, B_CONC), xLeftLot + 0.11, KERB_H / 2, zWalkEnd + frontLotD / 2)));
     if (!hasSide) {
       parkingGrp.add(nm('frontKerbR', at(rbox(0.22, KERB_H, frontLotD, mats.concreteDk, B_CONC), lotXEnd - 0.11, KERB_H / 2, zWalkEnd + frontLotD / 2)));
     }
-    const gateW = Math.min(6.4, frontSpanW * 0.42);
-    const kerbSegW = (frontSpanW - gateW) * 0.5;
-    if (kerbSegW > 0.6) {
-      parkingGrp.add(nm('frontOuterKerbL', at(rbox(kerbSegW, KERB_H, 0.22, mats.concreteDk, B_CONC), xLeftLot + kerbSegW / 2, KERB_H / 2, zLotEnd - 0.11)));
-      parkingGrp.add(nm('frontOuterKerbR', at(rbox(kerbSegW, KERB_H, 0.22, mats.concreteDk, B_CONC), lotXEnd - kerbSegW / 2, KERB_H / 2, zLotEnd - 0.11)));
+    if (hasOuterKerb) {
+      const outerLen = kerbSegW - 0.22;
+      parkingGrp.add(nm('frontOuterKerbL', at(rbox(outerLen, KERB_H, 0.22, mats.concreteDk, B_CONC), xLeftLot + 0.22 + outerLen / 2, KERB_H / 2, zLotEnd - 0.11)));
+      parkingGrp.add(nm('frontOuterKerbR', at(rbox(outerLen, KERB_H, 0.22, mats.concreteDk, B_CONC), lotXEnd - 0.22 - outerLen / 2, KERB_H / 2, zLotEnd - 0.11)));
     }
 
     // Petak mobil depan (sisi kiri & sisi kanan dari jalur pejalan kaki tengah depan pintu!)
@@ -325,14 +337,18 @@ export function buildParkingArea(cfg, mats) {
       'sideSidewalk',
       at(rbox(walkSideW, WALK_H, sideSpanZ, mats.concrete, B_CONC), xWalkStart + walkSideW / 2, WALK_H / 2, sideZMid),
     ));
-    // Pelat aspal samping (y = 0..ASPHALT_H)
+    // Pelat aspal samping (y = 0..ASPHALT_H, inset 18 cm dari tepi luar kerb belakang & kanan — 0 koplanar R-SURF-02)
+    const sideKerbInset = 0.18;
+    const sideAsphW = sideLotW - sideKerbInset;
+    const sideAsphD = sideSpanZ - sideKerbInset;
     parkingGrp.add(nm(
       'sideParkingAsphalt',
-      at(rbox(sideLotW, ASPHALT_H, sideSpanZ, mats.asphalt, { bevel: 0.01, seg: 1 }), xWalkEnd + sideLotW / 2, ASPHALT_H / 2, sideZMid),
+      at(rbox(sideAsphW, ASPHALT_H, sideAsphD, mats.asphalt, { bevel: 0.01, seg: 1 }), xWalkEnd + sideAsphW / 2, ASPHALT_H / 2, zSideStart + sideKerbInset + sideAsphD / 2),
     ));
 
-    // Kerb belakang (-Z) & sisi luar kanan (+X)
-    parkingGrp.add(nm('sideKerbBack', at(rbox(sideLotW, KERB_H, 0.22, mats.concreteDk, B_CONC), xWalkEnd + sideLotW / 2, KERB_H / 2, zSideStart + 0.11)));
+    // Kerb belakang (-Z, dipotong pas sebelum kerb luar) & sisi luar kanan (+X)
+    const backKerbW = sideLotW - 0.22;
+    parkingGrp.add(nm('sideKerbBack', at(rbox(backKerbW, KERB_H, 0.22, mats.concreteDk, B_CONC), xWalkEnd + backKerbW / 2, KERB_H / 2, zSideStart + 0.11)));
     const kerbRightZ0 = zSideStart;
     const kerbRightZ1 = hasFront ? zLotEnd : zSideEnd;
     const kerbRightLen = kerbRightZ1 - kerbRightZ0;

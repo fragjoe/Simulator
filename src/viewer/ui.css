@@ -691,6 +691,10 @@ body.edit-mode #editPanel.dock-hidden, body.world-edit-mode #worldEditPanel.dock
 :is(#editPanel, #worldEditPanel) .ed-ch-main { flex: 1; min-width: 0; cursor: pointer; display: flex; flex-direction: column; line-height: 1.35; }
 :is(#editPanel, #worldEditPanel) .ed-ch-main .ed-dim { font-size: 11px; }
 :is(#editPanel, #worldEditPanel) .ed-ch-actions { margin-top: 6px; }
+#worldEditPanel .ed-spawn { display: flex; flex-direction: column; gap: 5px; }
+#worldEditPanel .ed-spawn .ed-select { width: 100%; }
+#worldEditPanel .ed-badge-new { display: inline-block; font: 600 10px/1.2 var(--ui-font); padding: 1px 5px; border-radius: 4px; background: #dff4ea; color: #1f7a4d; margin-right: 4px; vertical-align: 1px; }
+body.world-placing canvas { cursor: crosshair !important; }
 
 /* Dialog pop-up isi prompt */
 #edPromptBox { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(640px, 92vw); z-index: 100002; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: var(--ui-bg-solid); }
@@ -773,3 +777,35 @@ body.dock-open #compass { right: calc(var(--cur-right) + 8px); }
   body.dock-open #compass { right: var(--ui-gap); }
   #compass svg { width: 44px; height: 44px; }
 }
+
+/* ---------- Simulasi lalu lintas & skenario kapal (sim-ui.js) ---------- */
+#simHud, #simCard { display: none; }
+body.world-mode.sim-on #simHud { display: flex; }
+body.world-mode.sim-on #simCard:not([hidden]) { display: block; }
+#simHud {
+  position: fixed; z-index: 3; flex-direction: column; align-items: center; gap: 6px; pointer-events: none;
+  left: calc(var(--cur-left, 0px) + (100vw - var(--cur-left, 0px) - var(--cur-right, 0px)) / 2); transform: translateX(-50%);
+  bottom: calc(var(--ui-gap) * 2 + var(--ui-btn) + 14px); max-width: min(760px, 92vw); transition: left 0.25s ease;
+}
+#simHud .sim-bar { pointer-events: auto; display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 4px 10px; padding: 5px 10px; font-size: 12px; }
+#simHud .sim-clock { font: 600 12px/1 var(--ui-mono); color: var(--ui-accent); }
+#simHud .sim-phase { font-weight: 600; }
+#simHud .sim-count { color: var(--ui-muted); white-space: nowrap; }
+#simHud .sim-chips { display: flex; gap: 2px; }
+#simHud .sim-chips:empty { display: none; }
+#simHud .sim-chip { width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--ui-border); background: var(--ui-bg-solid); font: 600 11px/1 var(--ui-mono); color: var(--ui-muted); cursor: pointer; padding: 0; }
+#simHud .sim-chip:hover { background: var(--ui-hover); }
+#simHud .sim-chip.done { color: var(--ui-text); background: #dfe8f1; }
+#simHud .sim-chip.on { background: var(--ui-accent); color: var(--ui-on-accent); }
+#simHud .sim-toasts { display: flex; flex-direction: column-reverse; align-items: center; gap: 4px; }
+#simHud .sim-toast { padding: 5px 12px; font-size: 12px; transition: opacity 0.5s ease; }
+#simHud .sim-toast.out { opacity: 0; }
+#simHud .sim-cine { pointer-events: auto; padding: 0 12px; }
+#simCard {
+  position: fixed; z-index: 3; left: calc(var(--cur-left, 0px) + var(--ui-gap)); top: calc(var(--ui-gap) * 2 + var(--ui-btn) + 8px);
+  width: 210px; padding: 8px 10px; font-size: 12px; line-height: 1.5; transition: left 0.25s ease;
+}
+#simCard b { display: block; font-size: 13px; }
+#simCard .sim-status { color: var(--ui-accent); font-weight: 600; }
+#simCard .sim-num { font-family: var(--ui-mono); color: var(--ui-muted); }
+#simCard .ui-btn { margin-top: 6px; height: 24px; }

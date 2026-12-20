@@ -2,7 +2,7 @@
 
 > Baca file ini di awal setiap sesi, bersama `AGENTS.md`.
 > `catatan`/arsip lengkap ada di `catatan/HISTORI.md` (`§56+`, ±620 baris; arsip `§1–§55` di `catatan/HISTORI-arsip-01-55.md`). **Jangan dibaca penuh**: buka bagian yang dirujuk saja (nomor bagian ditulis "§N").
-> Perbarui file ini setiap selesai satu langkah kerja. Terakhir diperbarui: 18 Desember 2026.
+> Perbarui file ini setiap selesai satu langkah kerja. Terakhir diperbarui: 20 Desember 2026.
 
 ---
 
@@ -42,6 +42,10 @@ Simulator 3D industri maritim/pelabuhan dengan **Three.js murni prosedural**: se
 | Promosi aturan hasil QC visual 6 aset (`VT, PB, FT, FL, HT, NB`): `R-MESH-02` (*outward winding*, larangan skala negatif, cek UV teks 2 sisi), `R-SURF-02` (anti-kedip koplanar *z-fighting*), plus perluasan `R-DETAIL-01` (kaca miring rapat & kokpit berkursi) & `R-COLL-03` (sapuan belok ekstrem `±35°`/`±75°`) | §105 |
 | Migrasi viewer utama (`index.html`, `viewer.js`, `editor.js`) ke **WebGPU + TSL (Three.js `0.187`)** dengan `RenderPipeline` GTAO + Denoise TSL dan fallback WebGL2 otomatis (`?forceWebGL=1`) | §106–107 |
 | Aturan permanen **`R-COORD-01` (anti-mirror 2D ↔ 3D):** pada sistem tangan kanan Three.js dengan `+Z` Laut di atas layar, `+X` = KIRI dan `-X` = KANAN; wajib diverifikasi di setiap peta Blueprint, kamera, & skrip QC | §109 |
+| **Simulasi kendaraan:** lajur KANAN, tanpa manusia, patroli ×2 (½ putaran), staf ×3 sekali parkir, truk wajib lewat W (mobil kecil tidak), RP 1 lajur, UI manual + Mode Pameran; tanpa Kapal Parkir Barat | §158–160 |
+| **Tali tunda ke bitt kapal + perbaikan visual/sim (§163):** tali nyantol drum winch → staple → chock → bitt tunda sepanjang dorong/tarik, digulung habis sebelum tunda pulang; jembatan timbang kebal cull jarak jauh; patroli tak lewat W_out; terpal 1,5 dtk; parkir MHC grab terangkat; buritan tunda (winding transom) diperbaiki; pengaman anti-deadlock alat/kendaraan | §163 |
+| **Dunia anti-stuck & sandar realistis:** tombol pemicu apa pun tidak mengunci dunia (koridor alat lokal, antre permintaan, batal = kapal sandar lalu berangkat); truk wajib sudah di bawah eco-hopper sebelum capit menuang; antre searah 2 m; pandu/tunda halus; tali tambat krem Ø 70 mm lewat bitt angka-8 → chock → eye di bollard | §161 |
+| **Dunia tunggal mengalir (`base`):** satu menu Dunia; kapal masuk/keluar hanya lewat tombol pemicu (hujan nanti juga tombol); FC & kapal bongkar barat dihapus (dirumuskan ulang nanti); 2 MHC capit kuning parkir kotak merah dekat VTS, eco-hopper di kotak kuning; "1×" = laju lama 2× | §160 |
 | **QC terpadu di browser Orca (+ visual opsional):** seluruh QC rutin (incl. 4 sensor geometri melayang/tabrakan/tenggelam/normal), mendalam `aset/`, Dunia, & Viewer jalan lewat `node tools/qc/qc.mjs`; QC visual 6 sudut & *zoom* (`qc.mjs visual <kode>`) ditawarkan opsional sesuai permintaan user | §110–112 |
 
 ## 4. Keputusan yang belum diambil / menunggu langkah
@@ -54,9 +58,10 @@ Simulator 3D industri maritim/pelabuhan dengan **Three.js murni prosedural**: se
 index.html                       viewer 3D (importmap Three.js 0.187 WebGPU + TSL, lil-gui, ikon Tabler, font Inter)
 blueprint.html                   peta Blueprint 2D interaktif Cek Alur Jalan (live `src/dunia/layout.js`, R-COORD-01, simulasi truk 16 m & Tipper 9,3 m ATRET)
 serve.py                         server lokal tanpa cache + live reload + POST /__save-presets (python serve.py 5173)
-src/viewer/                      viewer.js (environment outdoor, GTAO, Animation player, preset JSON/localStorage, sidebar kiri berkategori + cari + hide, kompas Utara dinamis di View & Edit), qc.js (klik via mergedParts, tembus lapis 1/N, hover 3D, V/Shift+V), editor.js (Mode Edit: koreksi bagian tanpa merge → Salin prompt untuk AI, §93), world-editor.js (Mode Edit tata letak Dunia), ui.css
+src/viewer/                      viewer.js (GTAO, Animation player, preset, sidebar berkategori, kompas), qc.js (klik via mergedParts, tembus lapis 1/N, hover 3D, V/Shift+V), editor.js (Mode Edit: koreksi bagian tanpa merge → Salin prompt untuk AI, §93), world-editor.js (Mode Edit tata letak Dunia + taruh/duplikat/hapus 41 aset katalog, §151), sim-ui.js (folder Simulasi, HUD fase, kamera Ikuti/Sinematik, §158), ui.css
 src/core/                        materials.js (tekstur prosedural deterministik: cat, pelat las, baja, karet, kisi grating, beton), helpers.js (BEVEL, BEVEL_PRESET, rbox, lathe, tube, pipeBetween, ibeam, gussetPlate, roundedEar, applyBoxUV, extrude terkompensasi, mergeStaticByMaterial ber-peta bagian mergedParts, mergeStaticUpright untuk grup miring, …), asset.js, anim.js, rng.js
 src/komponen/                    ladder.js, fasteners.js, sea.js, bulk-cargo.js, catenary.js
+src/sim/                         simulasi lalu lintas & sandar kapal: jaringan-lajur (1 sumber dgn Blueprint), pengemudi, kendaraan-profil, lalu-lintas, skenario, lalu-lintas-konflik & palang-lalu-lintas (§162), skenario + skenario-rencana + kapal-layanan (§162), kapal-gerak (§160), alat-sim + siklus-grab (§159–162), tali-tambat (§161–163), index (§158), peta-jalan (graf navigasi §164) + navigasi & simpang (pesan simpang, zona atret/gabung §165), menyalip (§167), slot-tujuan (§169)
 src/dunia/                       Dunia Terminal Curah Kering Baru (12 modul: layout, optimasi, perairan, dermaga, daratan, jalan, trotoar, jalan-marka, jaringan-curah, gudang-gerbang, armada-kapal, dekorasi)
 src/assets/custom-presets.json   preset kustom yang disimpan user dari Viewer
 src/assets/muatan/               container/ (C), material-stack/ (MS)
@@ -66,11 +71,10 @@ src/assets/alat/                 eco-hopper/ (H), grab-crane/ (G), ship-unloader
 src/assets/kendaraan/            bulk-truck/ (T), wheel-loader/ (WL), forklift/ (FL), flatbed-truck/ (FT), port-vehicle/ (PV)
 src/assets/kapal/                bulk-carrier/ (K), barge/ (N), tugboat/ (A), floating-crane/ (FC), pilot-boat/ (PB), harbor-tug/ (HT), jahre-viking/ (JV)
 src/assets/angkut/               enclosed-conveyor/ (V), bucket-elevator/ (E), transfer-tower/ (X), receiving-pit/ (RP)
-src/assets/properti/             high-mast-light/ (M), rail-buffer/ (R), gatehouse/ (GH), port-vegetation/ (TR), port-decor/ (PD)
+src/assets/properti/             high-mast-light/ (M), rail-buffer/ (R), gatehouse/ (GH), guard-post/ (SP), port-vegetation/ (TR), port-decor/ (PD)
 src/assets/simpan/               grain-silo/ (S), logistics-warehouse/ (WH)
-tools/spike/                     webgpu.html, webgpu.js, run-spike.mjs (spike WebGPU + uji partikel TSL)
 tools/qc/                        qc.mjs (pintu tunggal QC via browser Orca), runner.html, cek-dokumen.mjs, lib/ (orca-browser.mjs, cek-rutin.mjs, cek-dunia.mjs), aset/ (31 skrip QC mendalam per aset + batch-awal)
-tools/render/                    kerangka folder (ditunda ke tahap berikutnya sesuai arahan user)
+tools/render/ · tools/spike/      kerangka render & spike WebGPU (webgpu.html/js, run-spike.mjs); render (ditunda ke tahap berikutnya sesuai arahan user)
 profil/                          profil-proyek.md
 skills/inti/_bersama/            peta-skill.md, label-asal.md, aturan-anti-slop.md, konvensi-penamaan.md, anggaran-performa.md, daftar-cek-qc.md
 skills/inti/<skill>/SKILL.md     pencatat-referensi, spesifikasi-aset, bangun-aset, qc-anti-slop (stabil, disinkronkan saat ada aturan baru)
@@ -83,7 +87,7 @@ catatan/                         HISTORI.md, HISTORI-arsip-01-55.md, glosarium.m
 **Kode QC:** user mengirim kode singkat hasil tombol salin, misalnya `C:rightDoor › lockRod` atau `P:crestRoad`. Huruf depan = kode aset; sisanya = nama bagian (ID di kode). Kerjakan **hanya** yang disebut.
 
 ## 6. Masalah yang diketahui (belum diperbaiki)
-
+- **Simulasi (§162–169):** lalu lintas terencana 5 tahap (§164) — tahap 1–3 ✓ (§165–167: navigasi graf, pesan simpang, lajur sesuai belokan, patroli menyalip); **tahap 4 ✓ (§169):** slot tujuan per area (apron 170 m, RP 110 m) diberikan di akhir timbang, truk tanpa slot menunggu di putaran X-198 / dek timbang, patroli tanpa apron saat hopper aktif → 0 tumpang-tindih, 0 saling-tunggu, berhenti di kotak ≈ 0; tonase −3–8 % vs tahap 3. `TRUCK_LANE_PICK` **mati** → menunggu keputusan user. Berikutnya tahap 5 (tabel aturan + uji). Mode Penonton ditunda.
 - **Dunia (`src/dunia/`):** overlap `S1..S4 ↔ RP_pit` & cek `R-COORD-01` (`VT > WH`) tuntas (`0` kegagalan WebGPU & WebGL2, §121, §141); utang aset lama (`C, B, F, P`) lulus audit (§81) & menunggu QC visual user.
 
 ## 7. Urutan langkah berikutnya (disetujui sebagai rencana, tiap langkah tetap menunggu instruksi user)
@@ -106,18 +110,15 @@ catatan/                         HISTORI.md, HISTORI-arsip-01-55.md, glosarium.m
 12. ✅ **`V` Conveyor Tertutup** (Hi Roller/Bruks & Bühler/Tramco, `8–260 m` + preset `Ringkas 10 m`): 4 modul `≤ 421` baris; QC browser Orca 7 konfigurasi, `faceting` (`0M/0m`), & QC visual ulang (§117: corong/flens berongga selaras `E`/`X`/`S`, rel gerbang 2-sisi, ekor poligon rapat, blower kurva, balok kepala kokoh) lulus 100% (`40,2k–66,2k` tris, `67–83` mesh, `gap 0 m`). **Lulus QC visual user.** (§89, §92, §117)
 13. ✅ **`S` Silo & Gudang Biji-Bijian** (GSI Flat-Bottom, Hopper Drive-Through, & Gudang Datar): 4 modul + `cutaway`; QC browser Orca 6 konfigurasi (`UI Viewer: OK`), `faceting` (`0M/0m`), & QC visual ulang 21 sudut (§119) lulus 100% (`17,7k–61,6k` tris, `11–48` mesh, `gap 0 m`). **LULUS QC visual user.** (§90, §119)
 14. ✅ **`E` Bucket Elevator** (Bühler RGEL / AGI Sweet / Chief Agri `18 / 24 / 30 m`, NFPA 61): 4 modul `≤ 443` baris; QC browser Orca 5 konfigurasi, `faceting` (`0` Major/`0` Minor), & QC visual ulang 8 sudut (§116: `beltGuard` kapsul, bukaan `headPlatform`, `gussetPlate` sudut, bordes bebas tangga, `bootInlet` 90°) lulus 100% (`74,1k–119,3k` tris, `65–72` mesh). **Menunggu putusan visual user.** (§91, §116)
-15. ✅ **`U` Ship Unloader** (pneumatis/rantai/sekrup, gauge `12`/`30,48 m`) & **`N` Tongkang Curah** (`270/300/330 ft`, terpal opsional): QC Playwright, `cek-faceting` (`0` Major) & `cek-box3` lulus 100%. **Menunggu QC visual user.** (§94–95)
-16. ✅ **`W` Jembatan Timbang** (`18,3/24,4 m`, ramp 5%) & **`L` Shiploader** (`800/1.400 TPH`, rel `12 m`): QC Playwright, `cek-faceting` & `cek-box3` lulus 100%. **Menunggu QC visual user.** (§96–97)
-17. ✅ **`A` Kapal Tunda** (`1.200/2.000/3.200 HP`, tipe towing, tali `towLineOut` ke `N.towPoint`): QC Playwright, `cek-faceting` (`0` Major) & `cek-box3` lulus 100%. **Menunggu QC visual user.** (§100)
-18. ✅ **3 Aset Properti (`X` Transfer Tower, `M` High-Mast Light, `R` Rail Buffer):** selesai teknis (`0` Major/`0` Minor, Box3 gap `0,000 m`); `X` (§115) dipecah 4 modul `≤ 225` baris + lulus QC visual 8 sudut. **Menunggu QC visual user.** (§101, §115)
-19. 🔄 **Dunia Curah Kering (Baru · WebGPU):** Dermaga Barat + Silo (`2× E`, 9 menara, `F_WEST_PIER`), Area Tengah (`WH`, `MS`, `C`, `G2`), Zona Timur (`S`, `WL`, `WH_hub`, `BU`), Zona Kendali (`VT`, `CB`, `OB`), trotoar kontinu `SW`, jalan 2 lajur + 25 zebra cross + aspal halus, & penghijauan `TR` + dekorasi `PD` (`352` objek, QC WebGPU & WebGL2 100% PASS). **Menunggu QC visual user.** (§108–141)
+15. ✅ **`U` Ship Unloader, `N` Tongkang, `W` Jembatan Timbang, `L` Shiploader, `A` Kapal Tunda, `X` Transfer Tower, `M` High-Mast Light, `R` Rail Buffer:** QC Playwright/Orca, `cek-faceting` (`0` Major) & `cek-box3` lulus 100%; `X` lulus QC visual 8 sudut. **Menunggu QC visual user.** (§94–101, §115)
+19. 🔄 **Dunia Curah Kering (Baru · WebGPU):** Dermaga Barat + Silo (`2× E`, 9 menara, `F_WEST_PIER`), Area Tengah (`WH, MS, C, G2`), Zona Timur (`S, WL, WH_hub, BU`), Zona Kendali (`VT, CB, OB`), trotoar, apron kuning, rumput selatan & median koral/semak, monumen, bendera, 9× `PV`, `PD` jalan, & 14× `SP` (`437` objek, QC WebGPU & WebGL2 100% PASS). **Menunggu QC visual user.** (§108–157)
 20. ✅ **7 Aset Tambahan Batch A (`RP, WL, GP, GH`) & Batch B (`CB, BU, FC`) — total 27 aset di Viewer:** seluruhnya lulus 100% QC browser Orca, `faceting` (`0` Major), `box3` (`0,000 m`), & `cek-dokumen`; `WL` (§112) & `RP` (§113) selesai revisi bentuk, QC visual, & simulasi tanah (`0` Major/`0` Minor). **Menunggu putusan visual user.** (§103, §112–113)
-21. ✅ **Pelengkap (`FL..VT`), Portacaba (`MS, WH`), Kantor (`OB`), Tumbuhan (`TR`), Dekorasi (`PD`), Trotoar (`SW`), & Kendaraan Staf/Servis (`PV`) — 41 aset:** `FL..SW` (§104–135) & **`PV`** (5 tipe bodi/8 preset: Pikap 4×4, SUV Kantor, Van Shuttle/Ambulans, Road Sweeper, Pemadam Ringan; `0M/1m`, `gap 0 m`, §142) lulus 100% QC Orca. **Menunggu QC visual user.**
+21. ✅ **Pelengkap (`FL..VT`), Portacaba (`MS, WH`), Kantor (`OB`), Tumbuhan (`TR`), Dekorasi (`PD`), Trotoar (`SW`), Kendaraan (`PV`), & Pos Jaga (`SP`) — 42 aset:** `FL..PV` (§104–142) & **`SP`** (5 pos kecil: Palang 1 Lajur, Lalu Lintas 360°, Dermaga ISPS, Loket Timbang, Pejalan Kaki + Turnstile; `0M/0m`, `gap 0 m`, §154) lulus 100% QC Orca. **Menunggu QC visual user.**
 22. **JV · Kapal Tanker Jahre Viking** (REF-042, §129–130) memiliki empat preset, muatan 0–100%, radar, dua derek dan jangkar. QC rutin 37/37 dan uji JV lulus. [QC visual](out/qc/visual/jv/laporan.html) masih menemukan masalah tangga serta perbedaan detail dek. Uji coba img2threejs khusus JV. QC Dunia masih gagal pada urutan VTS dan gudang di kedua backend.
+23. ✅ **Simulasi Lalu Lintas & Sandar Kapal** (folder *Simulasi*): truk R1–R6 + ATRET + patroli + staf, skenario A/B 9 fase lewat tombol pemicu (anti-stuck), kapal berdinamika + tunda, 2 MHC + 2 hopper dari/ke parkir, truk siap di bawah hopper, palka bergantian, palang per lajur, tali tambat krem. Belum: lampu, flatbed, LOD, tombol hujan, FC/kapal barat baru. **Menunggu QC visual user.** (§158–161)
 
-**Alat bantu QC:** 🔄 **Mode Edit Viewer** (§93): langkah 1 (View/Edit, pohon bagian, gizmo, tarik sisi, panel angka, batal/ulang, Salin prompt), langkah 3 (pengaman melayang/tembus), & perapihan UI selaras mode View (dock toggle, folder lipat, info statistik, bar sembunyi/isolasi, teks ringkas) selesai & lulus uji headless; berikutnya versi 2 (manusia patokan, overlay foto, sapu joint, ukur jarak). **Menunggu QC visual user.**
-
-**Skill inti alur aset** (`pencatat-referensi`, `spesifikasi-aset`, `bangun-aset`, `qc-anti-slop`) sudah stabil & disinkronkan tiap promosi aturan dari `catatan/temuan.md` (terakhir §146: 6 temuan `TR/trotoar/jalan/Blueprint/PV` dipromosikan ke `R-FORM-01/02`, `R-SURF-02`, `R-MESH-02`, `R-COORD-01`, `R-LOOK-01`, `R-DETAIL-01`, `R-COLL-03`). (§64, §84–86, §99, §105, §113, §120, §146)
+**Alat bantu QC:** 🔄 **Mode Edit Viewer** (§93, §151): Mode Edit Aset (gizmo, tarik sisi, pengaman melayang/tembus, Salin prompt) & Mode Edit Pelabuhan (geser/putar + **Tambah/Duplikat/Hapus** 42 aset katalog & preset, klik-taruh di 3D/tengah kamera, simpan `localStorage`, Salin perubahan) lulus QC WebGPU & WebGL2; versi 2 menyusul (manusia patokan, overlay foto, sapu joint, ukur jarak). **Menunggu QC visual user.**
+**Skill inti alur aset** (`pencatat-referensi`, `spesifikasi-aset`, `bangun-aset`, `qc-anti-slop`) sudah stabil & disinkronkan tiap promosi aturan dari `catatan/temuan.md` (terakhir §146: 6 temuan `TR/trotoar/jalan/Blueprint/PV` dipromosikan ke `R-FORM-01/02`, `R-SURF-02`, `R-MESH-02`, `R-COORD-01`, `R-LOOK-01`, `R-DETAIL-01`, `R-COLL-03`; §168: `R-SIM-02` lalu lintas simulasi tanpa lepas paksa). (§64, §84–86, §99, §105, §113, §120, §146, §168)
 
 ## 8. Prinsip inti yang sudah dipelajari (ringkas)
 - **Gerak digerakkan angka:** joint + waktu `t`; skenario hanya mengubah angka. Render video offline frame demi frame, harus deterministik (seed, tanpa `Date.now`). (§24, §26)

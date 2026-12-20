@@ -15,7 +15,7 @@
  * Parameter : truckType (tipper / hopperTrailer), cargoType (Gandum / Jagung),
  *             showCargo (boolean), cabColor (Hijau / Putih / Merah / Biru)
  * Joint     : tarpOpen (0..1), cargoLevel (0..1), tipAngle (0..48° tipper),
- *             hopperGate (0..1 hopper), articulation (-35..+35° hopper),
+ *             hopperGate (0..1 hopper), articulation (-70..+70° hopper),
  *             trailerPitch (-4..+4° hopper, angguk trailer di fifth wheel; + = ekor turun),
  *             rearBogie & trailerBogie (-6..+6°, ayun bogie tandem penyeimbang) — ketiganya
  *             diatur otomatis oleh a.groundFit.place() agar semua ban menapak di ramp,
@@ -376,8 +376,8 @@ export default {
         label: 'Belok trailer (Fifth Wheel)',
         group: 'Sasis & Kemudi',
         type: 'fn',
-        min: -35,
-        max: 35,
+        min: -70,
+        max: 70,
         value: 0,
         unit: '°',
         apply: (deg) => hopperRig.applyArticulation(deg),

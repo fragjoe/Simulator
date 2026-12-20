@@ -62,8 +62,8 @@ export function buildHull(spec, mats, { name, regPort }) {
     const bR = { p: trRow[j + 1], n: trN };
     const aL = { p: mirror(trRow[j]), n: trN };
     const bL = { p: mirror(trRow[j + 1]), n: trN };
-    pushTri(aL, bR, aR);
-    pushTri(aL, bL, bR);
+    pushTri(aL, aR, bR);
+    pushTri(aL, bR, bL);
   }
 
   // Potong pita cat tepat di garis air (antifouling / boot-top / topsides)
@@ -264,7 +264,7 @@ export function buildHull(spec, mats, { name, regPort }) {
     });
     const p0 = grid[0][nV];
     const wTxt = Math.min(4.8, p0.z * 1.25);
-    const yC = p0.y - 0.62;
+    const yC = p0.y - 0.80; // turun agar tidak tertutup fender transom (r 0,17 m)
     const ptAt = (s, t) => ({
       p: new THREE.Vector3(p0.x - 0.04, yC + (t - 0.5) * 0.78, (s - 0.5) * wTxt),
       n: new THREE.Vector3(-1, -spec.transomRake, 0).normalize(),

@@ -35,6 +35,7 @@ Jalankan pengecekan koordinat, *bounding box*, dan struktur kode sebelum menyera
 10. **Lengkung halus (`R-SMOOTH-01`):** jalankan `node tools/qc/qc.mjs faceting <kode>` (browser Orca); laporkan bagian "lengkung kasar" (sudut per potongan terlalu besar) dan "pita bayangan" (normal datar pada lengkung); pastikan silinder/tali dinamis diubah lewat verteks (bukan `scale`).
 11. **Orientasi tangan kanan 2D ↔ 3D anti-mirror & Blueprint (`R-COORD-01`):** pada dunia/peta/aset dengan `+Z` di atas layar, verifikasi proyeksi kamera (`screenRight = normalize(cross(forward, up))`) agar kiri (`+X`) & kanan (`-X`) 3D cocok 100% dengan Blueprint 2D, dan pisahkan badan jalan 2D aktual (`WORLD_ROAD_GEOMS`) dari garis rute (`ROAD_WAYPOINTS`).
 12. **Transisi tanah untuk aset bawah tanah (`R-GROUND-01`):** untuk aset dengan `minY < 0` (`RP`, timbangan, pondasi dermaga), pastikan titik struktur keluar tanah punya kerah/kerb beton di `y = 0`, pipa horizontal panjang bertiang sampai `y = 0`, dan lakukan simulasi tanam tanah `y = 0` saat QC visual.
+13. **Simulasi lalu lintas (`R-SIM-02`):** setiap perubahan `src/sim/` (aturan simpang, lajur, rute, alat berat) diuji `out/qc/cek-lalin.mjs` (Ramai & Normal, seed 7 & 11), `dbg-alat.mjs` (skenario A/B, termasuk kecepatan 4×) dan `cek-sapuan.mjs`; syarat lulus 0 tumpang-tindih OBB, 0 lingkaran saling-tunggu, 0 lepas paksa, 0 gesekan baru. Jangan ubah file `.js` saat uji browser berjalan (live reload memutus uji).
 
 ---
 

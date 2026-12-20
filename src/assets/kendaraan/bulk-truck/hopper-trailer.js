@@ -1,5 +1,5 @@
 // Submodul Varian 2: Trailer Hopper Biji Tertutup 40 ft (acuan Timpte Super Hopper / Wilson Pacesetter 40 ft 📐).
-// Fitur: sendi belok fifth-wheel ±35° (bebas kabin & spakbor traktor R-COLL-03), 2 corong bongkar bawah (ground clearance 0,68 m)
+// Fitur: sendi belok fifth-wheel ±70° (muka trailer r 1,73 m dari kingpin < dinding belakang kabin 2,80 m; bebas spakbor R-COLL-03), 2 corong bongkar bawah (ground clearance 0,68 m)
 // ber-pintu geser + engkol & aliran tuang, kaki penyangga (landing gear) 2 fase (R-KIN-02), tangga belakang, terpal gulung,
 // 8 ban ganda tandem trailer (InstancedMesh), serta 2 kompartemen biji curah terklip rongga (R-BULK-01)!
 import * as THREE from 'three';
@@ -18,6 +18,7 @@ import {
 } from '../../../core/helpers.js';
 import { createBulkCargoVolume } from '../../../komponen/bulk-cargo.js';
 import { createWheelSet, buildRollTarp, buildCurvedTandemFender, createReflectorTexture, createBogie, WHEEL_R, FIFTH_PITCH_DY } from './cab.js';
+export const ARTIC_MAX = 70; // 📐 belok tajam semitrailer di plasa/simpang; dicek R-COLL-03 (kabin & spakbor)
 
 const PI = Math.PI;
 
@@ -412,7 +413,7 @@ export function buildHopperTrailer(parent, cfg, mats, { showCargo = true, fifthT
       sync();
     },
     applyArticulation: (deg) => {
-      artDeg = THREE.MathUtils.clamp(deg, -35, 35);
+      artDeg = THREE.MathUtils.clamp(deg, -ARTIC_MAX, ARTIC_MAX);
       sync();
     },
     applyPitch: (deg) => {

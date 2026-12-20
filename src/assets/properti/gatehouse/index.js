@@ -225,6 +225,22 @@ export default {
         pivots: outPivots.map((piv) => ({ obj: piv, axis: 'x', sign: 1 })),
         apply: isSixLane ? (deg) => { for (const piv of outPivots) piv.rotation.x = deg * DEG; } : undefined,
       });
+      // Palang per lajur (R-PART-01): simulasi hanya membuka lajur yang sedang dilewati kendaraan (👤 §160)
+      if (isSixLane) {
+        for (const [side, list] of [['in', inPivots], ['out', outPivots]]) {
+          list.forEach((piv, i) => a.addJoint(`${side}BarrierLane${i + 1}`, {
+            label: `Palang ${side === 'in' ? 'masuk' : 'keluar'} lajur ${i + 1}`,
+            group: 'Palang & Lampu',
+            obj: piv,
+            type: 'rot',
+            axis: 'x',
+            min: 0,
+            max: 88,
+            value: 0,
+            unit: '°',
+          }));
+        }
+      }
       a.addJoint('inLight', {
         label: 'Lampu lajur masuk (0 merah, 1 hijau)',
         group: 'Palang & Lampu',

@@ -1,8 +1,9 @@
 // Mode Edit Tata Letak Pelabuhan (Mode Dunia):
-// Geser & putar objek pelabuhan (kapal, crane, hopper, silo, gudang, gerbang, truk, dll.) secara visual,
-// lalu salin daftar pergeseran & koordinat baru (R-COORD-01) untuk ditempel langsung ke chat AI.
+// Geser, putar, serta taruh/duplikat/hapus objek baru (kendaraan, props, bangunan, kapal) secara visual,
+// lalu salin daftar pergeseran & objek baru (R-COORD-01) untuk ditempel langsung ke chat AI.
 import * as THREE from 'three';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
+import { Y_DECK } from '../dunia/layout.js';
 import { ic, tipOn } from './qc.js';
 
 const STORE_KEY = 'portsim.worldEditor.v7';
@@ -28,19 +29,16 @@ const ITEM_META = {
   // Kapal & Laut
   SHIP_main:   { label: 'Kapal Utama (Bongkar)',    cat: 'Kapal & Laut' },
   SHIP_load:   { label: 'Kapal Muat (Dermaga Barat)', cat: 'Kapal & Laut' },
-  SHIP_layby:  { label: 'Kapal Tunggu (Jangkar)',   cat: 'Kapal & Laut' },
-  N_transship: { label: 'Tongkang Transshipment',   cat: 'Kapal & Laut' },
   PB_1:        { label: 'Kapal Pandu (Pilot Boat)', cat: 'Kapal & Laut' },
   HT_1:        { label: 'Kapal Tunda 1 (HT1)',      cat: 'Kapal & Laut' },
   HT_2:        { label: 'Kapal Tunda 2 (HT2)',      cat: 'Kapal & Laut' },
   A_tug:       { label: 'Kapal Tunda Tongkang (A)', cat: 'Kapal & Laut' },
-  FC_1:        { label: 'Floating Crane (FC)',      cat: 'Kapal & Laut' },
   VT_main:     { label: 'Menara Radar VTS',         cat: 'Kapal & Laut' },
   // Alat Dermaga
   U_unloader:  { label: 'Ship Unloader (U)',        cat: 'Alat Dermaga' },
   L_loader:    { label: 'Shiploader (L)',           cat: 'Alat Dermaga' },
-  G_mhc:       { label: 'Grab Crane (G · Capit)',   cat: 'Alat Dermaga' },
-  G2_hook:     { label: 'MHC Blok Kait 144 t (G2)', cat: 'Alat Dermaga' },
+  G_mhc:       { label: 'MHC Capit Curah (G)',      cat: 'Alat Dermaga' },
+  G2_mhc:      { label: 'MHC Capit Curah (G2)',     cat: 'Alat Dermaga' },
   H1_hopper:   { label: 'Eco-Hopper 1 (H1)',        cat: 'Alat Dermaga' },
   H2_hopper:   { label: 'Eco-Hopper 2 (H2)',        cat: 'Alat Dermaga' },
   // Silo & Curah
@@ -107,7 +105,24 @@ const ITEM_META = {
   W_out:       { label: 'Jembatan Timbang Keluar',  cat: 'Gudang & Gerbang' },
   CB_main:     { label: 'Gedung Kontrol (CB)',      cat: 'Gudang & Gerbang' },
   OB_control:  { label: 'Gedung Control Center (8 Lt)', cat: 'Gudang & Gerbang' },
+  OB_modular:  { label: 'Kantor Modular (3 Lt · 20×8 m)', cat: 'Gudang & Gerbang' },
+  OB_ops:      { label: 'Kantor Ops Industrial (4 Lt · 34×16 m)', cat: 'Gudang & Gerbang' },
   PD_flagpole: { label: 'Tiang Bendera Plasa (3 Tiang)', cat: 'Gudang & Gerbang' },
+  PD_portMonument: { label: 'Monumen Papan Nama Pelabuhan', cat: 'Gudang & Gerbang' },
+  SP_1:        { label: 'Pos Lalu Lintas 1 (Simpang Timur)',     cat: 'Gudang & Gerbang' },
+  SP_2:        { label: 'Pos Dermaga ISPS 2 (Apron Timur)',      cat: 'Gudang & Gerbang' },
+  SP_3:        { label: 'Pos Dermaga ISPS 3 (Apron Tengah)',     cat: 'Gudang & Gerbang' },
+  SP_4:        { label: 'Pos Dermaga ISPS 4 (Dermaga Barat)',    cat: 'Gudang & Gerbang' },
+  SP_5:        { label: 'Pos Pejalan Kaki 5 (Area Tengah)',      cat: 'Gudang & Gerbang' },
+  SP_6:        { label: 'Pos Lalu Lintas 6 (Simpang Gerbang)',   cat: 'Gudang & Gerbang' },
+  SP_7:        { label: 'Pos Loket Timbang 7 (W_out)',           cat: 'Gudang & Gerbang' },
+  SP_8:        { label: 'Pos Lalu Lintas 8 (Loop Barat)',        cat: 'Gudang & Gerbang' },
+  SP_9:        { label: 'Pos Palang 9 (Parkir OB_control)',      cat: 'Gudang & Gerbang' },
+  SP_10:       { label: 'Pos Palang 10 (Parkir OB_modular)',     cat: 'Gudang & Gerbang' },
+  SP_11:       { label: 'Pos Pejalan Kaki 11 (Silo Barat)',      cat: 'Gudang & Gerbang' },
+  SP_12:       { label: 'Pos Loket Muatan 12 (Dermaga Barat)',   cat: 'Gudang & Gerbang' },
+  SP_13:       { label: 'Pos Pejalan Kaki 13 (Gudang Transit)',  cat: 'Gudang & Gerbang' },
+  SP_14:       { label: 'Pos Pejalan Kaki 14 (Gudang Timur)',    cat: 'Gudang & Gerbang' },
   // Truk & Armada Darat
   T_1:         { label: 'Truk Curah 1 (T1)',        cat: 'Truk & Armada' },
   T_2:         { label: 'Truk Curah 2 (T2)',        cat: 'Truk & Armada' },
@@ -123,24 +138,43 @@ const ITEM_META = {
   FT_3:        { label: 'Truk Flatbed 40 ft (FT3)', cat: 'Truk & Armada' },
 };
 
-const CAT_ORDER = ['Alat Dermaga', 'Silo & Curah', 'Gudang & Gerbang', 'Kapal & Laut', 'Truk & Armada', 'Lainnya'];
+const CAT_ORDER = ['Tambahan Baru', 'Alat Dermaga', 'Silo & Curah', 'Gudang & Gerbang', 'Kapal & Laut', 'Truk & Armada', 'Lainnya'];
 const SKIP_IDS = new Set(['V_siloTubes', 'V_siloConnectors', 'V_uTravelingHopper']); // sambungan statis & hopper dinamis
 
-let ctx; // { renderer, camera, controls, scene, state, getWorld, refreshShadow, onModeChange }
+// Kelompok katalog "Tambah Objek" — kendaraan & props di urutan atas agar cepat dipilih
+const CATALOG_GROUPS = [
+  { label: 'Kendaraan', ids: ['portVehicle', 'bulkTruck', 'flatbedTruck', 'forklift', 'wheelLoader'] },
+  { label: 'Properti & Dekorasi', ids: ['guardPost', 'portDecor', 'portVegetation', 'highMastLight', 'gatehouse', 'railBuffer', 'sidewalk'] },
+  { label: 'Muatan', ids: ['container', 'materialStack'] },
+  { label: 'Alat Bongkar Muat', ids: ['ecoHopper', 'grabCrane', 'shipUnloader', 'shiploader', 'grainProbe', 'baggingUnit'] },
+  { label: 'Bangunan & Curah', ids: ['grainSilo', 'logisticsWarehouse', 'portOffice', 'controlBuilding', 'vtsTower', 'weighbridge', 'bucketElevator', 'enclosedConveyor', 'transferTower', 'receivingPit'] },
+  { label: 'Kapal & Laut', ids: ['pilotBoat', 'harborTug', 'tugboat', 'barge', 'bulkCarrier', 'floatingCrane', 'navBuoy', 'jahreViking'] },
+  { label: 'Dermaga & Tambat', ids: ['bollard', 'fender', 'quay', 'breakwater'] },
+];
+const WATER_DEF_IDS = new Set(['pilotBoat', 'harborTug', 'tugboat', 'barge', 'bulkCarrier', 'floatingCrane', 'navBuoy', 'jahreViking']);
+
+let ctx; // { renderer, camera, controls, scene, state, registry, getPresets, getWorld, refreshShadow, onModeChange }
 const we = {
   on: false,
   tool: 'translate', // translate | rotate
+  placing: false,    // mode klik titik 3D untuk menaruh objek baru
   lockGround: true,  // default: geser rata tanah XZ & putar sumbu Y saja agar bangunan tidak miring/terbang
   snapPos: 1,
   snapRot: 15,
-  selected: null,    // item { id, label, cat, obj }
+  selected: null,    // item { id, label, cat, obj, isNew?, ... }
   tc: null,
   tcHelper: null,
   box: null,
+  worldRef: null,
+  worldPresetKey: '',
+  placedGroup: null,
+  placed: [],        // daftar objek tambahan yang aktif di scene
+  ownedAssets: new Set(), // seluruh objek tambahan yang pernah dibuat di siklus Dunia ini (untuk dispose bersih)
+  placedSeq: new Map(),
   items: [],
   byId: new Map(),
   objToItem: new Map(),
-  orig: new Map(),   // id -> { x, y, z, rotY }
+  orig: new Map(),   // id -> { x, y, z, rotY } (khusus objek bawaan)
   undo: [],
   redo: [],
   pending: null,
@@ -201,6 +235,7 @@ const samePose = (a, b) =>
   Math.abs(normDeg(a.rotY - b.rotY)) < 1e-3;
 
 function isChanged(item) {
+  if (item.isNew) return true;
   const o = we.orig.get(item.id);
   if (!o) return false;
   const c = poseOf(item.obj);
@@ -212,7 +247,197 @@ function isChanged(item) {
   );
 }
 
-const changedItems = () => we.items.filter(isChanged);
+const changedItems = () => we.items.filter((it) => !it.isNew && isChanged(it));
+const totalChangeCount = () => changedItems().length + we.placed.length;
+
+function sortItems() {
+  we.items.sort((a, b) => {
+    const ca = CAT_ORDER.indexOf(a.cat);
+    const cb = CAT_ORDER.indexOf(b.cat);
+    if (ca !== cb) return ca - cb;
+    return a.id.localeCompare(b.id, 'id', { numeric: true });
+  });
+}
+
+// ---------- Katalog & Tambah Objek Baru ----------
+function findDef(defId) {
+  return (ctx?.registry || []).find((d) => d.id === defId) || null;
+}
+
+function defaultYFor(def) {
+  return def && WATER_DEF_IDS.has(def.id) ? 0 : Y_DECK;
+}
+
+function resolveParams(def, presetName) {
+  const base = {};
+  for (const [k, v] of Object.entries(def.params || {})) base[k] = v.value;
+  if (presetName) {
+    const presets = ctx.getPresets?.(def) || def.presets || {};
+    if (presets[presetName]) Object.assign(base, presets[presetName]);
+  }
+  return base;
+}
+
+function nextPlacedId(code) {
+  const safe = String(code || 'OBJ').replace(/[^A-Za-z0-9]/g, '').toUpperCase() || 'OBJ';
+  let n = (we.placedSeq.get(safe) || 0) + 1;
+  while (we.byId.has(`NEW_${safe}_${n}`)) n++;
+  we.placedSeq.set(safe, n);
+  return `NEW_${safe}_${n}`;
+}
+
+function ensurePlacedGroup() {
+  const world = ctx.getWorld?.();
+  if (!world?.root) return null;
+  if (we.placedGroup && we.placedGroup.parent === world.root) return we.placedGroup;
+  const g = new THREE.Group();
+  g.name = 'dunia:worldEditPlaced';
+  world.root.add(g);
+  we.placedGroup = g;
+  return g;
+}
+
+function attachPlacedItem(item) {
+  const g = ensurePlacedGroup();
+  if (!g) return false;
+  if (!we.byId.has(item.id)) {
+    g.add(item.obj);
+    we.placed.push(item);
+    we.items.push(item);
+    we.byId.set(item.id, item);
+    we.objToItem.set(item.obj, item);
+    sortItems();
+  }
+  return true;
+}
+
+function detachPlacedItem(item) {
+  if (!item?.isNew) return false;
+  if (we.selected === item) select(null);
+  item.obj.parent?.remove(item.obj);
+  we.placed = we.placed.filter((p) => p !== item);
+  we.items = we.items.filter((p) => p !== item);
+  we.byId.delete(item.id);
+  we.objToItem.delete(item.obj);
+  return true;
+}
+
+function spawnAsset(defId, { presetName = '', x, y, z, rotY = 0, id = null, recordUndo = true, selectNew = true } = {}) {
+  const def = findDef(defId);
+  if (!def) return null;
+  const g = ensurePlacedGroup();
+  if (!g) return null;
+  const presets = ctx.getPresets?.(def) || def.presets || {};
+  const validPreset = presetName && presets[presetName] ? presetName : '';
+  const params = resolveParams(def, validPreset);
+  let asset;
+  try {
+    asset = def.create(params);
+  } catch (err) {
+    console.error('[world-editor] gagal membuat aset:', defId, err);
+    notice(`Gagal menaruh ${def.label}.`);
+    return null;
+  }
+  const code = def.code ?? def.id;
+  const itemId = id && !we.byId.has(id) ? id : nextPlacedId(code);
+  const px = Number.isFinite(x) ? x : ctx.controls.target.x;
+  const py = Number.isFinite(y) ? y : defaultYFor(def);
+  const pz = Number.isFinite(z) ? z : ctx.controls.target.z;
+  const ry = Number.isFinite(rotY) ? normDeg(rotY) : 0;
+  asset.root.name = itemId;
+  applyPose(asset.root, { x: px, y: py, z: pz, rotY: ry });
+
+  const label = validPreset ? `${def.label} · ${validPreset}` : def.label;
+  const item = {
+    id: itemId,
+    label,
+    cat: 'Tambahan Baru',
+    obj: asset.root,
+    asset,
+    isNew: true,
+    defId: def.id,
+    code,
+    defLabel: def.label,
+    presetName: validPreset,
+  };
+  we.ownedAssets.add(item);
+  attachPlacedItem(item);
+  if (recordUndo) pushUndo({ kind: 'add', items: [item] });
+  if (selectNew) select(item);
+  if (recordUndo) {
+    afterChange({ rebuildList: true });
+    notice(`${item.id} (${def.label}) ditaruh.`);
+  }
+  return item;
+}
+
+function duplicateItem(item) {
+  if (!item?.isNew) return null;
+  const p = poseOf(item.obj);
+  item.obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(item.obj);
+  const size = box.isEmpty() ? new THREE.Vector3(3, 2, 3) : box.getSize(new THREE.Vector3());
+  const rawStep = Math.max(2, Math.min(12, Math.ceil(size.x + 1.5)));
+  const step = we.snapPos > 0 ? Math.max(we.snapPos, Math.round(rawStep / we.snapPos) * we.snapPos) : rawStep;
+  return spawnAsset(item.defId, {
+    presetName: item.presetName,
+    x: p.x + step,
+    y: p.y,
+    z: p.z,
+    rotY: p.rotY,
+    recordUndo: true,
+    selectNew: true,
+  });
+}
+
+function deleteItems(items) {
+  const valid = items.filter((it) => it?.isNew && we.byId.has(it.id));
+  if (!valid.length) return false;
+  for (const it of valid) detachPlacedItem(it);
+  pushUndo({ kind: 'remove', items: valid });
+  afterChange({ rebuildList: true });
+  notice(valid.length === 1 ? `${valid[0].id} dihapus.` : `${valid.length} objek tambahan dihapus.`);
+  return true;
+}
+
+function disposeUnusedOwned() {
+  const active = new Set(we.placed);
+  const refIn = (stack) => {
+    for (const entry of stack) {
+      if (entry.items) for (const it of entry.items) active.add(it);
+    }
+  };
+  refIn(we.undo);
+  refIn(we.redo);
+  for (const it of [...we.ownedAssets]) {
+    if (active.has(it)) continue;
+    it.obj.parent?.remove(it.obj);
+    it.asset?.dispose?.();
+    we.ownedAssets.delete(it);
+  }
+}
+
+export function worldEditorBeforeClear() {
+  select(null);
+  setPlacing(false);
+  we.undo.length = 0;
+  we.redo.length = 0;
+  for (const it of we.ownedAssets) {
+    it.obj.parent?.remove(it.obj);
+    it.asset?.dispose?.();
+  }
+  we.ownedAssets.clear();
+  we.placedGroup?.parent?.remove(we.placedGroup);
+  we.placedGroup = null;
+  we.placed = [];
+  we.placedSeq.clear();
+  we.worldRef = null;
+  we.worldPresetKey = '';
+  we.items = [];
+  we.byId.clear();
+  we.objToItem.clear();
+  we.orig.clear();
+}
 
 // ---------- Indeks objek Dunia ----------
 function indexWorld() {
@@ -229,7 +454,8 @@ function indexWorld() {
     const meta = ITEM_META[id]
       || (id.startsWith('MS_') ? { label: `Tumpukan Material (${id.slice(3)})`, cat: 'Gudang & Gerbang' }
         : /^C_\d+$/.test(id) ? { label: `Petikemas ISO (${id})`, cat: 'Gudang & Gerbang' }
-          : { label: id, cat: 'Lainnya' });
+          : /^PV_\d+$/.test(id) ? { label: `Kendaraan Staf/Servis (${id})`, cat: 'Truk & Armada' }
+            : { label: id, cat: 'Lainnya' });
     const item = { id, label: meta.label, cat: meta.cat, obj: asset.root };
     we.items.push(item);
     we.byId.set(id, item);
@@ -237,12 +463,7 @@ function indexWorld() {
     we.orig.set(id, poseOf(asset.root));
   }
 
-  we.items.sort((a, b) => {
-    const ca = CAT_ORDER.indexOf(a.cat);
-    const cb = CAT_ORDER.indexOf(b.cat);
-    if (ca !== cb) return ca - cb;
-    return a.id.localeCompare(b.id, 'id', { numeric: true });
-  });
+  sortItems();
 }
 
 // ---------- Simpan sementara di localStorage ----------
@@ -257,6 +478,14 @@ function saveEdits() {
   const key = storeKey();
   const edits = {};
   for (const it of changedItems()) edits[it.id] = poseOf(it.obj);
+  if (we.placed.length) {
+    edits.__added = we.placed.map((it) => ({
+      id: it.id,
+      defId: it.defId,
+      presetName: it.presetName || '',
+      ...poseOf(it.obj),
+    }));
+  }
   if (Object.keys(edits).length) data[key] = edits;
   else delete data[key];
   try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch { /* abaikan */ }
@@ -264,20 +493,47 @@ function saveEdits() {
 function loadEdits() {
   const saved = readStore()[storeKey()];
   if (!saved) return;
-  let restored = 0;
+  let moved = 0;
+  let added = 0;
   for (const [id, p] of Object.entries(saved)) {
+    if (id === '__added') continue;
     const it = we.byId.get(id);
     if (!it || !p) continue;
     applyPose(it.obj, p);
-    restored++;
+    moved++;
   }
-  if (restored) {
+  if (Array.isArray(saved.__added)) {
+    for (const rec of saved.__added) {
+      if (!rec?.defId) continue;
+      const it = spawnAsset(rec.defId, {
+        id: rec.id,
+        presetName: rec.presetName || '',
+        x: rec.x,
+        y: rec.y,
+        z: rec.z,
+        rotY: rec.rotY,
+        recordUndo: false,
+        selectNew: false,
+      });
+      if (it) added++;
+    }
+  }
+  if (moved || added) {
     ctx.refreshShadow?.();
-    notice(`${restored} pergeseran tersimpan dipulihkan.`);
+    const parts = [];
+    if (moved) parts.push(`${moved} pergeseran`);
+    if (added) parts.push(`${added} objek tambahan`);
+    notice(`${parts.join(' & ')} tersimpan dipulihkan.`);
   }
 }
 
 // ---------- Undo / Redo ----------
+function pushUndo(entry) {
+  we.undo.push(entry);
+  if (we.undo.length > 200) we.undo.shift();
+  we.redo.length = 0;
+  disposeUnusedOwned();
+}
 function beginEdit(items) {
   we.pending = items.map((it) => ({ it, before: poseOf(it.obj) }));
 }
@@ -288,9 +544,7 @@ function commitEdit() {
     .filter((e) => !samePose(e.before, e.after));
   we.pending = null;
   if (!list.length) return;
-  we.undo.push(list);
-  if (we.undo.length > 200) we.undo.shift();
-  we.redo.length = 0;
+  pushUndo({ kind: 'pose', list });
   afterChange();
 }
 function doEdit(items, fn) {
@@ -299,33 +553,79 @@ function doEdit(items, fn) {
   commitEdit();
 }
 function undo() {
-  const list = we.undo.pop();
-  if (!list) return;
-  for (const e of list) applyPose(e.it.obj, e.before);
-  we.redo.push(list);
-  afterChange();
+  const entry = we.undo.pop();
+  if (!entry) return;
+  let rebuildList = false;
+  if (entry.kind === 'pose') {
+    for (const e of entry.list) applyPose(e.it.obj, e.before);
+  } else if (entry.kind === 'add') {
+    for (const it of entry.items) detachPlacedItem(it);
+    rebuildList = true;
+  } else if (entry.kind === 'remove') {
+    for (const it of entry.items) attachPlacedItem(it);
+    select(entry.items[entry.items.length - 1] || null);
+    rebuildList = true;
+  } else if (entry.kind === 'resetAll') {
+    for (const e of entry.poseList) applyPose(e.it.obj, e.before);
+    for (const it of entry.removedItems) attachPlacedItem(it);
+    rebuildList = entry.removedItems.length > 0;
+  }
+  we.redo.push(entry);
+  afterChange({ rebuildList });
 }
 function redo() {
-  const list = we.redo.pop();
-  if (!list) return;
-  for (const e of list) applyPose(e.it.obj, e.after);
-  we.undo.push(list);
-  afterChange();
+  const entry = we.redo.pop();
+  if (!entry) return;
+  let rebuildList = false;
+  if (entry.kind === 'pose') {
+    for (const e of entry.list) applyPose(e.it.obj, e.after);
+  } else if (entry.kind === 'add') {
+    for (const it of entry.items) attachPlacedItem(it);
+    select(entry.items[entry.items.length - 1] || null);
+    rebuildList = true;
+  } else if (entry.kind === 'remove') {
+    for (const it of entry.items) detachPlacedItem(it);
+    rebuildList = true;
+  } else if (entry.kind === 'resetAll') {
+    for (const e of entry.poseList) applyPose(e.it.obj, e.after);
+    for (const it of entry.removedItems) detachPlacedItem(it);
+    rebuildList = entry.removedItems.length > 0;
+  }
+  we.undo.push(entry);
+  afterChange({ rebuildList });
 }
 function revertItems(items) {
-  const valid = items.filter((it) => we.orig.has(it.id) && isChanged(it));
+  const valid = items.filter((it) => !it.isNew && we.orig.has(it.id) && isChanged(it));
   if (!valid.length) return;
   doEdit(valid, () => {
     for (const it of valid) applyPose(it.obj, we.orig.get(it.id));
   });
 }
+function resetAllChanges() {
+  const moved = changedItems();
+  const removedItems = [...we.placed];
+  if (!moved.length && !removedItems.length) return;
+  const poseList = moved.map((it) => ({ it, before: poseOf(it.obj), after: { ...we.orig.get(it.id) } }));
+  for (const e of poseList) applyPose(e.it.obj, e.after);
+  for (const it of removedItems) detachPlacedItem(it);
+  pushUndo({ kind: 'resetAll', poseList, removedItems });
+  afterChange({ rebuildList: removedItems.length > 0 });
+}
 
-function afterChange() {
+function updateStats() {
+  if (!ui.stats) return;
+  const addedTxt = we.placed.length ? ` (+${we.placed.length} baru)` : '';
+  ui.stats.innerHTML = `<span class="stat">${ic('tag')}Preset ${esc(ctx.state.worldPreset)} · ${esc(ctx.state.worldShipClass)}</span><span class="stat">${ic('box-multiple')}${we.items.length} objek${addedTxt}</span>`;
+}
+
+function afterChange({ rebuildList = false } = {}) {
   ctx.refreshShadow?.();
   saveEdits();
+  updateStats();
   refreshToolbar();
   refreshSelectionUi();
-  markList();
+  if (rebuildList) renderList();
+  else markList();
   renderChanges();
 }
 
@@ -399,6 +699,54 @@ function focusSelected() {
 }
 
 // ---------- Raycast klik 3D ----------
+function snapCoord(v) {
+  return we.snapPos > 0 ? Math.round(v / we.snapPos) * we.snapPos : v;
+}
+
+function setPlacing(on) {
+  we.placing = Boolean(on && we.on);
+  document.body.classList.toggle('world-placing', we.placing);
+  if (ui.placeClickBtn) ui.placeClickBtn.classList.toggle('on', we.placing);
+  if (ui.placeHint) {
+    ui.placeHint.textContent = we.placing
+      ? 'Klik titik mana saja di pelabuhan 3D untuk menaruh objek (Esc untuk batal).'
+      : '';
+  }
+}
+
+function pickSurfaceAt(clientX, clientY, def) {
+  const world = ctx.getWorld?.();
+  if (!world?.root) return null;
+  const rect = ctx.renderer.domElement.getBoundingClientRect();
+  ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+  ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(ndc, ctx.camera);
+
+  const hits = raycaster.intersectObject(world.root, true);
+  for (const h of hits) {
+    if (!h.object.visible || h.object.name?.startsWith('penanda:')) continue;
+    let vis = true;
+    let cur = h.object;
+    while (cur) {
+      if (!cur.visible) { vis = false; break; }
+      cur = cur.parent;
+    }
+    if (!vis) continue;
+    const isWaterAsset = def && WATER_DEF_IDS.has(def.id);
+    const y = isWaterAsset && h.point.y <= 0.6 ? 0 : h.point.y;
+    return { x: snapCoord(h.point.x), y, z: snapCoord(h.point.z) };
+  }
+
+  // Fallback: perpotongan sinar kamera dengan bidang rata Y_DECK (atau Y=0 untuk kapal)
+  const yPlane = defaultYFor(def);
+  const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -yPlane);
+  const pt = new THREE.Vector3();
+  if (raycaster.ray.intersectPlane(plane, pt)) {
+    return { x: snapCoord(pt.x), y: yPlane, z: snapCoord(pt.z) };
+  }
+  return { x: snapCoord(ctx.controls.target.x), y: yPlane, z: snapCoord(ctx.controls.target.z) };
+}
+
 function pickAt(clientX, clientY) {
   const world = ctx.getWorld?.();
   if (!world || !we.items.length) return null;
@@ -441,15 +789,30 @@ function describeItem(it) {
   };
 }
 
+function describeAddedItem(it) {
+  const c = poseOf(it.obj);
+  const presetPart = it.presetName ? ` — preset: "${it.presetName}"` : '';
+  return {
+    summary: `${it.code} · ${it.presetName || 'Bawaan'}`,
+    line: `- ${it.id} (${it.code} · ${it.defLabel}${presetPart}): x: ${fmt(c.x)}, y: ${fmt(c.y)}, z: ${fmt(c.z)}, rotY: ${fmt(c.rotY, 1)}° (defId: ${it.defId})`,
+  };
+}
+
 export function buildWorldPrompt() {
-  const list = changedItems();
-  if (!list.length) return '';
+  const moved = changedItems();
+  const added = we.placed;
+  if (!moved.length && !added.length) return '';
   const preset = ctx.state.worldPreset || 'P1';
   const ship = ctx.state.worldShipClass || 'Panamax';
   const lines = [
     `Perbarui posisi objek di Dunia Terminal Curah Kering (Preset ${preset} · Kapal ${ship}, konvensi R-COORD-01: +X Kiri/Barat, -X Kanan/Timur, +Z Laut):`,
   ];
-  for (const it of list) lines.push(describeItem(it).line);
+  for (const it of moved) lines.push(describeItem(it).line);
+  if (added.length) {
+    if (moved.length) lines.push('');
+    lines.push(`Tambahkan objek baru (${added.length}):`);
+    for (const it of added) lines.push(describeAddedItem(it).line);
+  }
   return lines.join('\n');
 }
 
@@ -459,7 +822,7 @@ function showPromptBox(text) {
   box.id = 'edPromptBox';
   box.className = 'ui-panel';
   box.innerHTML = `<div class="ed-prompt-head">
-    <strong class="ed-prompt-title">${ic('file-text')}Daftar Pergeseran Pelabuhan</strong>
+    <strong class="ed-prompt-title">${ic('file-text')}Daftar Perubahan Pelabuhan</strong>
     <span style="flex:1"></span>
     <button type="button" class="ui-btn ed-primary" data-a="copy">${ic('copy')}<span class="txt">Salin</span></button>
     <button type="button" class="ui-btn" data-a="close">${ic('x')}</button>
@@ -470,7 +833,7 @@ function showPromptBox(text) {
   box.querySelector('[data-a="copy"]').onclick = async () => {
     try {
       await navigator.clipboard.writeText(text);
-      notice('Teks pergeseran disalin! Tinggal paste ke chat.');
+      notice('Teks perubahan disalin! Tinggal paste ke chat.');
     } catch {
       ta.select();
       document.execCommand('copy');
@@ -486,12 +849,12 @@ function showPromptBox(text) {
 async function copyPrompt() {
   const text = buildWorldPrompt();
   if (!text) {
-    notice('Belum ada objek yang digeser.');
+    notice('Belum ada objek yang digeser atau ditambahkan.');
     return;
   }
   try {
     await navigator.clipboard.writeText(text);
-    notice(`${changedItems().length} pergeseran disalin! Tinggal paste ke chat.`);
+    notice(`${totalChangeCount()} perubahan disalin! Tinggal paste ke chat.`);
   } catch {
     showPromptBox(text);
   }
@@ -540,7 +903,7 @@ function buildPanel() {
 
   const info = document.createElement('div');
   info.className = 'ed-info';
-  info.innerHTML = '<b class="ed-asset-name">Terminal Curah Kering</b><div class="stats"></div><div class="ed-hint">Klik objek di 3D lalu seret panah gizmo. Selesai? Klik <b>Salin pergeseran</b> & tempel di chat.</div>';
+  info.innerHTML = '<b class="ed-asset-name">Terminal Curah Kering</b><div class="stats"></div><div class="ed-hint">Geser objek atau tambah kendaraan/props baru. Selesai? Klik <b>Salin perubahan</b> & tempel di chat.</div>';
   panel.appendChild(info);
   ui.stats = info.querySelector('.stats');
 
@@ -588,6 +951,40 @@ function buildPanel() {
   ui.undoBtn = btn(row2, ic('arrow-back-up'), 'batal (Ctrl+Z)', undo);
   ui.redoBtn = btn(row2, ic('arrow-forward-up'), 'ulang (Ctrl+Y)', redo);
   t.body.appendChild(row2);
+
+  // Tambah Objek Baru (Kendaraan, Props, Bangunan, Kapal)
+  const sp = sec('Tambah Objek', 'plus');
+  sp.body.classList.add('ed-spawn');
+  ui.assetSel = document.createElement('select');
+  ui.assetSel.className = 'ed-select';
+  ui.assetSel.onchange = () => syncPresetOptions();
+  sp.body.appendChild(ui.assetSel);
+
+  ui.presetSel = document.createElement('select');
+  ui.presetSel.className = 'ed-select';
+  sp.body.appendChild(ui.presetSel);
+
+  const spRow = document.createElement('div');
+  spRow.className = 'ed-row ed-tools';
+  sp.body.appendChild(spRow);
+  ui.placeClickBtn = btn(spRow, `${ic('crosshair')}<span class="txt">Klik di 3D</span>`, 'klik titik di pelabuhan 3D untuk menaruh objek ini', () => setPlacing(!we.placing));
+  ui.placeCenterBtn = btn(spRow, `${ic('plus')}<span class="txt">Taruh</span>`, 'taruh langsung di titik tengah kamera', () => {
+    const defId = ui.assetSel?.value;
+    const def = findDef(defId);
+    if (!def) return;
+    setPlacing(false);
+    spawnAsset(defId, {
+      presetName: ui.presetSel?.value || '',
+      x: snapCoord(ctx.controls.target.x),
+      y: defaultYFor(def),
+      z: snapCoord(ctx.controls.target.z),
+      rotY: 0,
+    });
+  }, 'ed-primary');
+  ui.placeHint = document.createElement('div');
+  ui.placeHint.className = 'ed-hint';
+  sp.body.appendChild(ui.placeHint);
+  populateCatalog();
 
   // Objek terpilih
   const p = sec('Objek Terpilih', 'cursor-text');
@@ -647,9 +1044,11 @@ function buildPanel() {
   const row3 = document.createElement('div');
   row3.className = 'ed-row ed-sel-actions';
   p.body.appendChild(row3);
-  btn(row3, `${ic('focus-2')}<span class="txt">Fokus (F)</span>`, 'arahkan kamera ke objek (F)', focusSelected);
+  btn(row3, `${ic('focus-2')}<span class="txt">Fokus</span>`, 'arahkan kamera ke objek (F)', focusSelected);
+  ui.dupSel = btn(row3, `${ic('copy-plus')}<span class="txt">Duplikat</span>`, 'gandakan objek tambahan ini (Ctrl+D)', () => we.selected?.isNew && duplicateItem(we.selected));
   row3.insertAdjacentHTML('beforeend', '<span style="flex:1"></span>');
   ui.revertSel = btn(row3, `${ic('restore')}<span class="txt">Asli</span>`, 'kembalikan objek ini ke posisi awal', () => we.selected && revertItems([we.selected]));
+  ui.delSel = btn(row3, `${ic('trash')}<span class="txt">Hapus</span>`, 'hapus objek tambahan ini (Del)', () => we.selected?.isNew && deleteItems([we.selected]));
 
   // Daftar Objek Pelabuhan
   const tr = sec('Daftar Objek Pelabuhan', 'list-tree', 'ed-tree-sec');
@@ -668,7 +1067,7 @@ function buildPanel() {
   tr.body.appendChild(ui.list);
 
   // Perubahan & Salin
-  const ch = sec('Pergeseran', 'list-check', 'ed-changes-sec');
+  const ch = sec('Perubahan', 'list-check', 'ed-changes-sec');
   ui.chTitle = ch.title;
   ui.changes = document.createElement('div');
   ui.changes.className = 'ed-changes';
@@ -677,17 +1076,66 @@ function buildPanel() {
   const row4 = document.createElement('div');
   row4.className = 'ed-row ed-ch-actions';
   ch.body.appendChild(row4);
-  ui.copyBtn = btn(row4, `${ic('copy')}<span class="txt">Salin pergeseran</span>`, 'salin daftar pergeseran & koordinat baru untuk ditempel ke chat', copyPrompt, 'ed-primary');
-  btn(row4, ic('file-text'), 'lihat teks pergeseran', () => {
+  ui.copyBtn = btn(row4, `${ic('copy')}<span class="txt">Salin perubahan</span>`, 'salin daftar pergeseran & objek baru untuk ditempel ke chat', copyPrompt, 'ed-primary');
+  btn(row4, ic('file-text'), 'lihat teks perubahan', () => {
     const tx = buildWorldPrompt();
     if (tx) showPromptBox(tx);
-    else notice('Belum ada objek yang digeser.');
+    else notice('Belum ada objek yang digeser atau ditambahkan.');
   });
   row4.insertAdjacentHTML('beforeend', '<span style="flex:1"></span>');
-  ui.revertAll = btn(row4, `${ic('restore')}<span class="txt">Reset</span>`, 'kembalikan seluruh objek ke posisi awal', () => {
-    const list = changedItems();
-    if (list.length && confirm(`Kembalikan ${list.length} objek ke posisi awal?`)) revertItems(list);
+  ui.revertAll = btn(row4, `${ic('restore')}<span class="txt">Reset</span>`, 'kembalikan objek & hapus seluruh objek tambahan', () => {
+    const n = totalChangeCount();
+    if (n && confirm(`Reset ${n} perubahan (kembalikan posisi & hapus objek tambahan)?`)) resetAllChanges();
   });
+}
+
+function populateCatalog() {
+  if (!ui.assetSel) return;
+  const reg = ctx?.registry || [];
+  const byId = new Map(reg.map((d) => [d.id, d]));
+  const used = new Set();
+  ui.assetSel.innerHTML = '';
+
+  const addGroup = (label, ids) => {
+    const defs = ids.map((id) => byId.get(id)).filter(Boolean);
+    if (!defs.length) return;
+    const og = document.createElement('optgroup');
+    og.label = label;
+    for (const d of defs) {
+      used.add(d.id);
+      const opt = document.createElement('option');
+      opt.value = d.id;
+      opt.textContent = `${d.code ?? d.id} · ${d.label}`;
+      og.appendChild(opt);
+    }
+    ui.assetSel.appendChild(og);
+  };
+
+  for (const g of CATALOG_GROUPS) addGroup(g.label, g.ids);
+  const extra = reg.filter((d) => !used.has(d.id)).map((d) => d.id);
+  if (extra.length) addGroup('Lainnya', extra);
+  syncPresetOptions();
+}
+
+function syncPresetOptions() {
+  if (!ui.presetSel || !ui.assetSel) return;
+  const def = findDef(ui.assetSel.value);
+  const prev = ui.presetSel.value;
+  ui.presetSel.innerHTML = '';
+  const presets = def ? (ctx.getPresets?.(def) || def.presets || {}) : {};
+  const names = Object.keys(presets);
+  const baseOpt = document.createElement('option');
+  baseOpt.value = '';
+  baseOpt.textContent = names.length ? 'Preset: Bawaan' : 'Bawaan (tanpa preset)';
+  ui.presetSel.appendChild(baseOpt);
+  for (const name of names) {
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = name;
+    ui.presetSel.appendChild(opt);
+  }
+  if (prev && names.includes(prev)) ui.presetSel.value = prev;
+  else if (names.length) ui.presetSel.value = names[0];
 }
 
 function refreshToolbar() {
@@ -709,10 +1157,18 @@ function refreshSelectionUi(fromDrag = false) {
     ui.selTitle.innerHTML = '<span class="ed-dim">Klik objek di pelabuhan atau pilih dari daftar</span>';
     for (const inp of Object.values(ui.fields)) inp.value = '';
     ui.revertSel.disabled = true;
+    ui.revertSel.style.display = '';
+    ui.dupSel.disabled = true;
+    ui.delSel.disabled = true;
+    ui.delSel.style.display = 'none';
     return;
   }
-  ui.selTitle.innerHTML = `<span class="crumb on">${esc(it.label)}</span> <span class="ed-dim">(${esc(it.id)})</span>`;
-  ui.revertSel.disabled = !isChanged(it);
+  ui.selTitle.innerHTML = `${it.isNew ? '<span class="ed-badge-new">+Baru</span>' : ''}<span class="crumb on">${esc(it.label)}</span> <span class="ed-dim">(${esc(it.id)})</span>`;
+  ui.dupSel.disabled = !it.isNew;
+  ui.revertSel.style.display = it.isNew ? 'none' : '';
+  ui.revertSel.disabled = it.isNew || !isChanged(it);
+  ui.delSel.style.display = it.isNew ? '' : 'none';
+  ui.delSel.disabled = !it.isNew;
   const p = poseOf(it.obj);
   const active = document.activeElement;
   if (!fromDrag || active !== ui.fields.x) ui.fields.x.value = fmt(p.x);
@@ -762,16 +1218,34 @@ function markList() {
 
 function renderChanges() {
   if (!ui.changes) return;
-  const list = changedItems();
-  ui.chTitle.textContent = `Pergeseran (${list.length})`;
-  ui.copyBtn.disabled = list.length === 0;
-  ui.revertAll.disabled = list.length === 0;
+  const moved = changedItems();
+  const added = we.placed;
+  const total = moved.length + added.length;
+  ui.chTitle.textContent = `Perubahan (${total})`;
+  ui.copyBtn.disabled = total === 0;
+  ui.revertAll.disabled = total === 0;
   ui.changes.innerHTML = '';
-  if (!list.length) {
-    ui.changes.innerHTML = '<div class="ed-dim">Belum ada objek yang digeser.</div>';
+  if (!total) {
+    ui.changes.innerHTML = '<div class="ed-dim">Belum ada objek yang digeser atau ditambahkan.</div>';
     return;
   }
-  for (const it of list) {
+  for (const it of added) {
+    const d = describeAddedItem(it);
+    const c = poseOf(it.obj);
+    const row = document.createElement('div');
+    row.className = 'ed-change';
+    const main = document.createElement('div');
+    main.className = 'ed-ch-main';
+    main.innerHTML = `<strong><span class="ed-badge-new">+Baru</span>${esc(it.id)} · ${esc(it.defLabel)}</strong>
+      <span class="ed-dim">${esc(d.summary)}</span>
+      <span class="ed-dim">X ${fmt(c.x)}, Y ${fmt(c.y)}, Z ${fmt(c.z)} · ${fmt(c.rotY, 1)}°</span>`;
+    main.onclick = () => { select(it); focusSelected(); };
+    const del = btn(row, ic('trash'), 'hapus objek tambahan ini', () => deleteItems([it]));
+    row.prepend(main);
+    row.appendChild(del);
+    ui.changes.appendChild(row);
+  }
+  for (const it of moved) {
     const d = describeItem(it);
     const c = poseOf(it.obj);
     const row = document.createElement('div');
@@ -811,6 +1285,7 @@ export function enterWorldEdit() {
 
 export function exitWorldEdit() {
   if (!we.on) return;
+  setPlacing(false);
   select(null);
   we.on = false;
   ctx.state.worldEditMode = false;
@@ -822,14 +1297,24 @@ export function exitWorldEdit() {
 
 export function worldEditorOnBuild() {
   if (!we.on) return;
+  const world = ctx.getWorld?.();
+  if (!world) return;
+  setPlacing(false);
   select(null);
-  we.undo.length = 0;
-  we.redo.length = 0;
-  indexWorld();
-  loadEdits();
-  if (ui.stats) {
-    ui.stats.innerHTML = `<span class="stat">${ic('tag')}Preset ${esc(ctx.state.worldPreset)} · ${esc(ctx.state.worldShipClass)}</span><span class="stat">${ic('box-multiple')}${we.items.length} objek dapat digeser</span>`;
+  syncPresetOptions();
+
+  const curKey = storeKey();
+  const sameWorldAndPreset = we.worldRef === world && we.worldPresetKey === curKey;
+  if (!sameWorldAndPreset) {
+    // Dunia baru dibangun atau preset berubah: bersihkan objek tambahan lama lalu indeks & pulihkan dari localStorage
+    worldEditorBeforeClear();
+    we.worldRef = world;
+    we.worldPresetKey = curKey;
+    indexWorld();
+    loadEdits();
   }
+
+  updateStats();
   refreshToolbar();
   refreshSelectionUi();
   renderList();
@@ -882,6 +1367,16 @@ export function setupWorldEditor(c) {
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
     down = null;
     if (moved > (e.pointerType === 'touch' ? 10 : 4)) return;
+    if (we.placing) {
+      const defId = ui.assetSel?.value;
+      const def = findDef(defId);
+      const pt = def ? pickSurfaceAt(e.clientX, e.clientY, def) : null;
+      setPlacing(false);
+      if (pt) {
+        spawnAsset(defId, { presetName: ui.presetSel?.value || '', x: pt.x, y: pt.y, z: pt.z, rotY: 0 });
+      }
+      return;
+    }
     select(pickAt(e.clientX, e.clientY));
   });
 
@@ -899,12 +1394,24 @@ export function setupWorldEditor(c) {
       redo();
       return;
     }
+    if ((e.ctrlKey || e.metaKey) && k === 'd') {
+      if (we.selected?.isNew) {
+        e.preventDefault();
+        duplicateItem(we.selected);
+      }
+      return;
+    }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (k === 'g') setTool('translate');
     else if (k === 'r') setTool('rotate');
     else if (k === 'f') focusSelected();
-    else if (e.key === 'Escape') select(null);
-    else return;
+    else if (e.key === 'Delete' || e.key === 'Backspace') {
+      if (we.selected?.isNew) deleteItems([we.selected]);
+      else return;
+    } else if (e.key === 'Escape') {
+      if (we.placing) setPlacing(false);
+      else select(null);
+    } else return;
     e.preventDefault();
   });
 
@@ -915,7 +1422,7 @@ export const worldEditorDebug = {
   isEditing: isWorldEditing,
   enter: enterWorldEdit,
   exit: exitWorldEdit,
-  items: () => we.items.map((it) => ({ id: it.id, label: it.label, cat: it.cat, ...poseOf(it.obj) })),
+  items: () => we.items.map((it) => ({ id: it.id, label: it.label, cat: it.cat, isNew: Boolean(it.isNew), ...poseOf(it.obj) })),
   selectById: (id) => { const it = we.byId.get(id); select(it || null); return Boolean(it); },
   moveById(id, dx = 0, dy = 0, dz = 0, dRotY = 0) {
     const it = we.byId.get(id);
@@ -929,9 +1436,23 @@ export const worldEditorDebug = {
     });
     return true;
   },
+  placeAsset(defId, opts = {}) {
+    const it = spawnAsset(defId, opts);
+    return it ? it.id : null;
+  },
+  duplicateSelected() {
+    const it = we.selected?.isNew ? duplicateItem(we.selected) : null;
+    return it ? it.id : null;
+  },
+  deleteById(id) {
+    const it = we.byId.get(id);
+    return it?.isNew ? deleteItems([it]) : false;
+  },
+  added: () => we.placed.map((it) => ({ id: it.id, defId: it.defId, presetName: it.presetName, ...poseOf(it.obj) })),
+  catalog: () => (ctx?.registry || []).map((d) => ({ id: d.id, code: d.code ?? d.id, label: d.label, presets: Object.keys(ctx.getPresets?.(d) || d.presets || {}) })),
   undo,
   redo,
-  revertAll: () => revertItems(changedItems()),
+  revertAll: () => resetAllChanges(),
   buildPrompt: buildWorldPrompt,
   changed: () => changedItems().map((it) => ({ id: it.id, ...poseOf(it.obj) })),
 };

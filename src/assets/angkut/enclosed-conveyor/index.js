@@ -159,6 +159,7 @@ function computeSpec(p) {
   return {
     ...ts, conveyorType: p.conveyorType, configuration, walkway: Boolean(p.walkway), showCargo: Boolean(p.showCargo),
     headEnclosed, tailEnclosed,
+    supportXs: Array.isArray(p.supportXs) ? p.supportXs : null, // posisi kaki khusus (mis. bebas jalan di kolong)
     spanLength, slopeDeg, slopeRad, halfW, innerW, tailX, headX, tailY, runLen, inletS, inletTopY,
     dischargeOutY, walkwayW, trussHalfW, catwalkZ, trussStartS, runToWorld,
   };

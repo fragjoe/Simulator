@@ -143,6 +143,117 @@ function createSidewalkTex() {
   return tex;
 }
 
+// Tekstur gradasi transisi aspal -> beton dermaga (mulus memudar + 2 pasang jejak ban samar, bebas tepi kaku).
+function createApronTransitionTex() {
+  if (typeof document === 'undefined') return null;
+  const rng = createRng(705);
+  const w = 256, h = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(w, h);
+  for (let y = 0; y < h; y++) {
+    // v=0 di tepi aspal (bawah kanvas karena flipY=true), v=1 di ujung beton (atas kanvas)
+    const v = 1 - y / (h - 1);
+    const baseFade = Math.pow(Math.max(0, 1 - v / 0.58), 1.85);
+    const trackFade = Math.pow(Math.max(0, 1 - v), 1.55);
+    for (let x = 0; x < w; x++) {
+      const u = x / (w - 1);
+      // 2 pasang jejak ban di lajur kiri & kanan (u ~0.19/0.31 & 0.69/0.81)
+      const tr =
+        Math.exp(-Math.pow((u - 0.19) / 0.055, 2)) +
+        Math.exp(-Math.pow((u - 0.31) / 0.055, 2)) +
+        Math.exp(-Math.pow((u - 0.69) / 0.055, 2)) +
+        Math.exp(-Math.pow((u - 0.81) / 0.055, 2));
+      const edgeMask = Math.min(1, u / 0.06, (1 - u) / 0.06);
+      const grain = (rng() - 0.5) * 10;
+      const g = Math.max(70, Math.min(132, Math.round(104 + grain)));
+      const alpha = Math.max(0, Math.min(1, (baseFade * 0.90 + tr * trackFade * 0.19) * edgeMask));
+      const i = (y * w + x) * 4;
+      img.data[i] = g - 2;
+      img.data[i + 1] = g;
+      img.data[i + 2] = g + 4;
+      img.data[i + 3] = Math.round(alpha * 255);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// Tekstur pita jalur beton operasional sangat samar di dalam border kuning apron (jejak ban halus, bukan aspal!).
+function createApronLaneWearTex() {
+  if (typeof document === 'undefined') return null;
+  const rng = createRng(706);
+  const w = 256, h = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(w, h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const u = x / (w - 1);
+      const edgeFade = Math.min(1, u / 0.12, (1 - u) / 0.12);
+      const tr =
+        Math.exp(-Math.pow((u - 0.20) / 0.055, 2)) +
+        Math.exp(-Math.pow((u - 0.32) / 0.055, 2)) +
+        Math.exp(-Math.pow((u - 0.68) / 0.055, 2)) +
+        Math.exp(-Math.pow((u - 0.80) / 0.055, 2));
+      const grain = (rng() - 0.5) * 9;
+      const g = Math.max(76, Math.min(126, Math.round(98 + grain)));
+      const alpha = Math.max(0, Math.min(0.24, (0.075 + tr * 0.105) * edgeFade));
+      const i = (y * w + x) * 4;
+      img.data[i] = g - 2;
+      img.data[i + 1] = g;
+      img.data[i + 2] = g + 4;
+      img.data[i + 3] = Math.round(alpha * 255);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// Bangun pita transisi 2-tahap (miring tipis dari tepi aspal Y_ROAD turun rata ke beton Y_DECK + memudar 6 m).
+function buildApronTransitionGeo(cx, zStart, zEnd, width, yStart, yEnd) {
+  const steps = 10;
+  const half = width * 0.5;
+  const pos = [];
+  const nor = [];
+  const uv = [];
+  const idx = [];
+  for (let i = 0; i <= steps; i++) {
+    const f = i / steps;
+    const z = zStart + (zEnd - zStart) * f;
+    // Turun mulus dari ketinggian aspal ke ketinggian beton dalam 1,4 m pertama (f <= 0,24)
+    const dropF = Math.min(1, f / 0.24);
+    const y = yStart + (yEnd - yStart) * (dropF * dropF * (3 - 2 * dropF));
+    pos.push(cx - half, y, z, cx + half, y, z);
+    nor.push(0, 1, 0, 0, 1, 0);
+    uv.push(0, f, 1, f);
+    if (i < steps) {
+      const b = i * 2;
+      idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); // CCW dilihat dari +Y (normal menghadap atas!)
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  return geo.toNonIndexed();
+}
+
 // Bangun geometri pita jalan datar di ketinggian y, mendukung lebar seragam atau bervariasi per titik.
 function buildRoadRibbonGeo(pts, widthOrFn, y, { uvRepeatLen = 12 } = {}) {
   if (!pts || pts.length < 2) return null;
@@ -407,7 +518,9 @@ export function buildRoadNetwork() {
   const texAsphaltBump = createRoadAsphaltTex({ asBump: true });
   const texCurb = createCurbStripeTex();
   const texSidewalk = createSidewalkTex();
-  for (const t of [texRoad, texJunc, texAsphaltBump, texCurb, texSidewalk]) {
+  const texApronTrans = createApronTransitionTex();
+  const texApronWear = createApronLaneWearTex();
+  for (const t of [texRoad, texJunc, texAsphaltBump, texCurb, texSidewalk, texApronTrans, texApronWear]) {
     if (t) disposables.push(t);
   }
 
@@ -461,7 +574,29 @@ export function buildRoadNetwork() {
     roughness: 0.62,
     metalness: 0.65,
   });
-  disposables.push(roadMat, juncMat, sealMat, curbMat, sidewalkMat, edgingMat, drainMat);
+  const apronTransMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: texApronTrans,
+    transparent: true,
+    depthWrite: false,
+    roughness: 0.92,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  const apronWearMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: texApronWear,
+    transparent: true,
+    depthWrite: false,
+    roughness: 0.92,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: -1.5,
+    polygonOffsetUnits: -1.5,
+  });
+  disposables.push(roadMat, juncMat, sealMat, curbMat, sidewalkMat, edgingMat, drainMat, apronTransMat, apronWearMat);
 
   const roadGeos = [];
   const apronRoadGeos = [];
@@ -591,28 +726,27 @@ export function buildRoadNetwork() {
     rpOutLine.push([ox, oz - EDGE_INSET]);
   }
   juncGeos.push(buildFlatPolygonGeo([[245.0, -129.6], [229.0, -129.6], ...rpOutOuter], Y_ROAD));
-  whiteLines.push({ pts: rpOutLine, w: 0.16 });
+  // Potongan sudut luar U-turn NE (serong, sejajar jalur keluar RP2 C_RP 244,-126 → 254,-136; kanstin di trotoar.js)
+  //   menggantikan busur luar r 11,4 → garis tepi transisi RP2 lama (rpOutLine) kini di dalam aspal, diganti garis serong
+  juncGeos.push(buildFlatPolygonGeo([[229.0, -122.4], [246.4, -122.4], [258.4, -134.4], [258.4, -141.0], [254.0, -141.0], [245.0, -129.6]], Y_ROAD));
+  whiteLines.push({ pts: [[246.4 - EDGE_INSET * 0.7071, -122.4 - EDGE_INSET * 0.7071], [258.4 - EDGE_INSET * 0.7071, -134.4 - EDGE_INSET * 0.7071], [258.4 - EDGE_INSET, -141.0]], w: 0.16 });
+  void rpOutLine;
 
-  // 3e. R_WEST_LOOP (A_APRON): sudut pelabuhan tegas (r=7,5 m @ Z=-110 & r=9 m @ Apron, bukan sirkuit r=18 m!)
+  // 3e. R_WEST_LOOP (A_APRON): aspal berhenti rapi di ujung fillet utara J4/J5 (Z=-37,8);
+  //     area apron dermaga (Z > -37,8) dibiarkan beton dermaga mulus ber-border kuning 2 lajur 1 arah!
   const westToEast110Pts = buildSmoothPath([
     [-28, -129.6], [-28, -110, 7.5], [-147.6, -110],
   ], 14);
-  const eastCorridorPts = buildSmoothPath([
-    [-152, -170.4], [-152, -8.0, 9.0], [-143, -8.0],
-  ], 14);
-  const apronStraightPts = [[-143.0, -8.0], [87.0, -8.0]];
-  const apronReturnNorthPts = buildSmoothPath([
-    [87.0, -8.0], [96.0, -8.0, 9.0], [96.0, -129.6],
-  ], 14);
+  const eastCorridorPts = [[-152.0, -170.4], [-152.0, -37.8]];
+  const apronReturnNorthPts = [[96.0, -37.8], [96.0, -129.6]];
   const apronReturnSouthPts = [[96.0, -138.4], [96.0, -147.6]];
   const apronReturnPts = [...apronReturnNorthPts, [96.0, -138.4], [96.0, -147.6]];
   roadGeos.push(
     buildRoadRibbonGeo(westToEast110Pts, 8.8, Y_ROAD),
-    buildRoadRibbonGeo(eastCorridorPts, (p) => (p[1] > -17 ? 8.8 - 0.6 * Math.min(1, (p[1] + 17) / 9) : 8.8), Y_ROAD),
-    buildRoadRibbonGeo(apronReturnNorthPts, (p) => (p[1] > -17 ? 8.8 - 0.6 * Math.min(1, (p[1] + 17) / 9) : 8.8), Y_ROAD),
+    buildRoadRibbonGeo(eastCorridorPts, 8.8, Y_ROAD),
+    buildRoadRibbonGeo(apronReturnNorthPts, 8.8, Y_ROAD),
     buildRoadRibbonGeo(apronReturnSouthPts, 8.8, Y_ROAD),
   );
-  apronRoadGeos.push(buildRoadRibbonGeo(apronStraightPts, 8.2, Y_ROAD));
 
   // 3f. D_BAGGING lintasan tengah Z=-46 (jalan shortcut diagonal lama dihapus sesuai arahan user!)
   const baggingLinkPts = [[-147.6, -46.0], [91.6, -46.0]];
@@ -689,6 +823,8 @@ export function buildRoadNetwork() {
     { k: [-147.6, -156.4], uA: [1, 0],  uB: [0, -1], r: 2.4 },
     { k: [-147.6, -161.6], uA: [1, 0],  uB: [0, 1],  r: 2.4 },
     { k: [-156.4, -161.6], uA: [-1, 0], uB: [0, 1],  r: 4.0 },
+    // Pelebaran tikungan dalam A_APRON/D_BAGGING (-28,-110): r 3,1 → 8 m (trailer truk gandeng, trotoar.js)
+    { k: [-32.4, -114.4],  uA: [0, -1], uB: [-1, 0], r: 8.0 },
     // J3: Cabang Barat @ (-28, -134)
     { k: [-32.4, -129.6],  uA: [-1, 0], uB: [0, 1],  r: 5.0 },
     { k: [-23.6, -129.6],  uA: [1, 0],  uB: [0, 1],  r: 4.0 },
@@ -756,9 +892,8 @@ export function buildRoadNetwork() {
     [91.6, -50.0, 91.6, -42.0], [100.4, -50.0, 100.4, -42.0], [91.6, -110.0, 91.6, -102.0],
     [91.6, -138.2, 91.6, -129.8], [100.4, -138.2, 100.4, -129.8],
     [91.8, -129.6, 100.2, -129.6], [91.8, -138.4, 100.2, -138.4], [91.8, -147.6, 100.2, -147.6],
-    // J8, F_WEST_PIER, Bundaran Utara, & Apron Dermaga
+    // J8, F_WEST_PIER, & Bundaran Utara
     [119.8, -50.0, 119.8, -42.0], [120.0, -41.8, 128.0, -41.8], [230.5, 256.0, 238.5, 256.0],
-    [-143.0, -12.0, -143.0, -4.0], [87.0, -12.0, 87.0, -4.0],
   ];
   for (const [x0, z0, x1, z1] of seamSeals) addSeamSeal(x0, z0, x1, z1);
 
@@ -813,7 +948,9 @@ export function buildRoadNetwork() {
     (ex, ez) => ez > -131.0 && ex >= 114.7 && ex <= 132.3,      // J7 (r=5,0/4,0)
     (ex, ez) => ez > -131.0 && ex >= 147.9 && ex <= 169.1,      // Mulut masuk cabang RP1
     (ex, ez) => ez > -131.0 && ex >= 228.9 && ex <= 245.1,      // Mulut keluar cabang RP2
+    (ex, ez) => ex > 245.0 && ez > -141.0 && Math.hypot(ex - 247.0, ez + 141.0) > 8.0, // busur luar U-turn NE → potongan serong
     (ex, ez) => ez < -155.0 && ex <= 0.6,                       // J0a fillet (r=5,0)
+    (ex, ez) => ez < -155.0 && ex >= 216.5 && ex <= 223.3,      // Akses masuk parkir depan OB_modular
     (ex, ez) => ez < -147.0 && ez > -149.0 && ex >= 86.5 && ex <= 104.5, // J6 (r=5,0/4,0)
   ];
   whiteLines.push(
@@ -828,6 +965,7 @@ export function buildRoadNetwork() {
     (ex, ez) => ex > 90.8 && ex < 92.6 && ez >= -55.3 && ez <= -37.7,      // J5a (r=5,0/4,0)
     (ex, ez) => ex > 99.4 && ex < 101.2 && ez >= -55.3 && ez <= -37.7,     // J5b (r=5,0/4,0)
     (ex, ez) => ex > 90.8 && ex < 92.6 && ez >= -115.3 && ez <= -97.7,     // J10 (r=5,0/4,0)
+    (ex, ez) => ex > -40.6 && ex < -32.0 && ez > -122.6 && ez < -114.0,    // tikungan dalam dilebarkan (fillet r=8)
     (ex, ez) => ex > -33.0 && ex < -28.0 && ez <= -124.5,                  // J3 sisi kanan (r=5,0)
     (ex, ez) => ex >= -28.0 && ex < -23.0 && ez <= -125.5,                 // J3 sisi kiri (r=4,0)
     (ex, ez) => ex > 90.0 && ex < 102.0 && ez >= -138.05 && ez <= -129.95, // Crossing X=+96 @ Z=-134 (putus tepat di sudut!)
@@ -862,10 +1000,68 @@ export function buildRoadNetwork() {
     { pts: [[-156.4, -170.06], [-147.6, -170.06]], w: 0.16 },
   );
 
+  // Jalur beton apron dermaga (tanpa aspal): border kuning solid kiri-kanan + garis kuning putus-putus tengah
+  // memakai busur lingkaran konsentris analitis (24 segmen/kuadran) agar sudut belokan 90° 100% mulus & rapi!
+  const Y_APRON_MARK = Y_DECK + 0.012;
+  const makeArcPts = (cx, cz, r, a0, a1, steps = 24) => {
+    const arr = [];
+    for (let i = 0; i <= steps; i++) {
+      const a = a0 + ((a1 - a0) * i) / steps;
+      arr.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]);
+    }
+    return arr;
+  };
+  const apronR = 9.0;
+  const apronHW = 3.85; // 7,70 m bersih (2 lajur 1 arah @ 3,85 m; tepi laut Z=-4,15 bebas rel laut Z=-3,50!)
+  const apronOuterYellow = [
+    [-156.06, -37.8],
+    [-155.85, -17.0],
+    ...makeArcPts(-143.0, -17.0, apronR + apronHW, Math.PI, Math.PI * 0.5, 24).slice(1),
+    ...makeArcPts(87.0, -17.0, apronR + apronHW, Math.PI * 0.5, 0, 24),
+    [100.06, -37.8],
+  ];
+  const apronInnerYellow = [
+    [-147.94, -37.8],
+    [-148.15, -17.0],
+    ...makeArcPts(-143.0, -17.0, apronR - apronHW, Math.PI, Math.PI * 0.5, 24).slice(1),
+    ...makeArcPts(87.0, -17.0, apronR - apronHW, Math.PI * 0.5, 0, 24),
+    [91.94, -37.8],
+  ];
+  // Garis putus-putus tengah mulai dari Z=-29,5 (bersih di luar zona transisi & zebra cross Z=-35,8!)
+  const apronCenterYellow = [
+    [-152.0, -29.5],
+    ...makeArcPts(-143.0, -17.0, apronR, Math.PI, Math.PI * 0.5, 24),
+    ...makeArcPts(87.0, -17.0, apronR, Math.PI * 0.5, 0, 24),
+    [96.0, -29.5],
+  ];
+  // Kurva penuh sumbu apron untuk pita jejak roda beton sangat halus (gradasi alami di dalam border kuning)
+  const apronWearCenter = [
+    [-152.0, -37.8],
+    ...makeArcPts(-143.0, -17.0, apronR, Math.PI, Math.PI * 0.5, 24),
+    ...makeArcPts(87.0, -17.0, apronR, Math.PI * 0.5, 0, 24),
+    [96.0, -37.8],
+  ];
+  const apronWearGeo = buildRoadRibbonGeo(apronWearCenter, apronHW * 2, Y_DECK + 0.007, { uvRepeatLen: 16 });
+  const apronTransGeos = [
+    buildApronTransitionGeo(-152.0, -37.8, -31.8, 8.8, Y_ROAD, Y_DECK + 0.009),
+    buildApronTransitionGeo(96.0, -37.8, -31.8, 8.8, Y_ROAD, Y_DECK + 0.009),
+  ];
+
   yellowLines.push(
-    { pts: [[-143.0, -3.9 - EDGE_INSET], [87.0, -3.9 - EDGE_INSET]], w: 0.18 },
-    { pts: [[-143.0, -12.1 + EDGE_INSET], [87.0, -12.1 + EDGE_INSET]], w: 0.18 },
+    { pts: apronOuterYellow, w: 0.24, y: Y_APRON_MARK, onConcrete: true },
+    { pts: apronInnerYellow, w: 0.24, y: Y_APRON_MARK, onConcrete: true },
+    // 3 garis peringatan kecepatan (rumble bars) kuning di mulut masuk (-152) & keluar (+96) apron
+    ...[-30.8, -30.0, -29.2].map((rz) => ({ pts: [[-155.6, rz], [-148.4, rz]], w: 0.18, y: Y_APRON_MARK, onConcrete: true })),
+    ...[-30.8, -30.0, -29.2].map((rz) => ({ pts: [[92.4, rz], [99.6, rz]], w: 0.18, y: Y_APRON_MARK, onConcrete: true })),
   );
+  dashedYellowLines.push({
+    pts: apronCenterYellow,
+    w: 0.16,
+    dash: 2.6,
+    gap: 2.4,
+    y: Y_APRON_MARK,
+    onConcrete: true,
+  });
 
   const hopperShaftSkips = [
     (ex, ez) => (ex < 124.0 ? ez <= -124.5 : ez <= -125.5),     // J7 (r=5,0 kanan / 4,0 kiri)
@@ -926,8 +1122,6 @@ export function buildRoadNetwork() {
     { pts: [[-162.0, -166.0], [-190.0, -166.0]], w: 0.14, dash: 2.4, gap: 2.2 }, // Loop timur bawah
     { pts: [[-198.0, -158.0], [-198.0, -142.0]], w: 0.14, dash: 2.4, gap: 2.2 }, // Loop timur vertikal
     { pts: [[-190.0, -134.0], [-162.0, -134.0]], w: 0.14, dash: 2.4, gap: 2.2 }, // Loop timur atas
-    { pts: [[-152.0, -37.0], [-152.0, -27.5]], w: 0.14, dash: 2.4, gap: 2.2 },   // Koridor X=-152 ke Apron
-    { pts: [[96.0, -18.5], [96.0, -37.0]], w: 0.14, dash: 2.4, gap: 2.2 },       // Koridor X=+96 dari Apron
     { pts: [[96.0, -63.0], [96.0, -98.0]], w: 0.14, dash: 2.6, gap: 2.4 },       // Koridor X=+96 (bebas zebra J5 -60!)
     { pts: [[96.0, -114.0], [96.0, -128.0]], w: 0.14, dash: 2.4, gap: 2.2 },     // Koridor X=+96 (J10..Z=-134)
     { pts: [[-141.0, -46.0], [-66.5, -46.0]], w: 0.14, dash: 2.6, gap: 2.4 },    // D_BAGGING timur zebra
@@ -1004,6 +1198,9 @@ export function buildRoadNetwork() {
     { x: 110.5, z: -46.0, fx: -1, fz: 0, spanWidth: 7.4, length: 3.0 },
     { x: 84.0, z: -106.0, fx: 1, fz: 0, spanWidth: 7.4, length: 3.0 },
     { x: 124.0, z: -122.0, fx: 0, fz: 1, spanWidth: 7.4, length: 3.0 },
+    // 26–27. Zebra Cross Transisi Mulut Masuk (-152) & Keluar (+96) Apron Dermaga (menyambung ujung landai trotoar!)
+    { x: -152.0, z: -35.6, fx: 0, fz: 1, spanWidth: 7.4, length: 2.8, y: Y_APRON_MARK + 0.002, color: 'apronYellow' },
+    { x: 96.0, z: -35.6, fx: 0, fz: -1, spanWidth: 7.4, length: 2.8, y: Y_APRON_MARK + 0.002, color: 'apronYellow' },
   );
 
   stopLines.push(
@@ -1036,6 +1233,9 @@ export function buildRoadNetwork() {
     // Stop line sebelum Receiving Pit RP1 & RP2 (arah Barat +X)
     { x: 167.8, z: -126.0, fx: 1, fz: 0, w: 7.0, thickness: 0.36, color: 'yellow' },
     { x: 209.8, z: -126.0, fx: 1, fz: 0, w: 7.0, thickness: 0.36, color: 'yellow' },
+    // Stop line transisi mulut Apron Dermaga (sisi datang aspal di -152 & sisi datang beton di +96)
+    { x: -152.0, z: -38.6, fx: 0, fz: 1, w: 7.8, thickness: 0.36, color: 'white' },
+    { x: 96.0, z: -33.2, fx: 0, fz: -1, w: 7.6, thickness: 0.36, color: 'yellow', y: Y_APRON_MARK + 0.002, onConcrete: true },
   );
 
   // =========================================================================
@@ -1107,7 +1307,6 @@ export function buildRoadNetwork() {
     { type: 'straight',      x: -149.85, z: -80.0,  fx: 0,  fz: 1, w: 1.8, l: 4.5 },
     { type: 'straight',      x: -154.15, z: -80.0,  fx: 0,  fz: 1, w: 1.8, l: 4.5 },
     { type: 'straightLeft',  x: -149.85, z: -65.5,  fx: 0,  fz: 1, w: 2.0, l: 4.6 },
-    { type: 'turnLeft',      x: -152.0,  z: -24.0,  fx: 0,  fz: 1, w: 2.2, l: 4.8 },
 
     // Lintas Tengah D_BAGGING (Z=-46, 2 lajur searah: -48,1 & -43,9)
     { type: 'straight',      x: -95.0,  z: -48.1,  fx: 1, fz: 0, w: 1.8, l: 4.4 },
@@ -1118,15 +1317,23 @@ export function buildRoadNetwork() {
     { type: 'straight',      x: 40.0,   z: -43.9,  fx: 1, fz: 0, w: 1.8, l: 4.4 },
     { type: 'turnLeft',      x: 75.5,   z: -48.1,  fx: 1, fz: 0, w: 2.0, l: 4.4 },
 
-    // Apron Dermaga Utama (Z=-8,0 — Kuning Keselamatan!)
-    { type: 'straight',      x: -102.0, z: -8.0,   fx: 1, fz: 0, w: 2.2, l: 5.0, color: 'yellow' },
-    { type: 'straight',      x: -50.0,  z: -8.0,   fx: 1, fz: 0, w: 2.2, l: 5.0, color: 'yellow' },
-    { type: 'straight',      x: 0.0,    z: -8.0,   fx: 1, fz: 0, w: 2.2, l: 5.0, color: 'yellow' },
-    { type: 'straight',      x: 48.0,   z: -8.0,   fx: 1, fz: 0, w: 2.2, l: 5.0, color: 'yellow' },
+    // Jalur Beton Apron Dermaga Utama (tanpa aspal, 2 lajur 1 arah ber-border & panah kuning tegas @ Y_APRON_MARK!)
+    { type: 'max20',         x: -152.0,  z: -32.2,  fx: 0, fz: 1,  w: 2.0, l: 3.6, color: 'yellow', y: Y_APRON_MARK, onConcrete: true },
+    { type: 'straight',      x: -149.95, z: -24.5,  fx: 0, fz: 1,  w: 1.7, l: 4.2, color: 'yellow', y: Y_APRON_MARK, onConcrete: true },
+    { type: 'straight',      x: -154.05, z: -24.5,  fx: 0, fz: 1,  w: 1.7, l: 4.2, color: 'yellow', y: Y_APRON_MARK, onConcrete: true },
+    { type: 'straight',      x: -102.0,  z: -6.12,  fx: 1, fz: 0,  w: 1.7, l: 4.4, color: 'yellow', y: Y_APRON_MARK, onConcrete: true },
+    { type: 'straight',      x: -102.0,  z: -9.88,  fx: 1, fz: 0,  w: 1.7, l: 4.4, color: 'yellow', y: Y_APRON_MARK, onConcrete: true },
+    { type: 'straight',      x: -45.0,   z: -6.12,  fx: 1, fz: 0,  w: 1.7, l: 4.4, color: 'yellow', y: Y_APRON_MARK, onConcrete: true },
+    { type: 'straight',      x: -45.0,   z: -9.88,  fx: 1, fz: 0,  w: 1.7, l: 4.4, color: 'yellow', y: Y_APRON_MARK, onConcrete: true },
+    { type: 'straight',      x: 10.0,    z: -6.12,  fx: 1, fz: 0,  w: 1.7, l: 4.4, color: 'yellow', y: Y_APRON_MARK, onConcrete: true },
+    { type: 'straight',      x: 10.0,    z: -9.88,  fx: 1, fz: 0,  w: 1.7, l: 4.4, color: 'yellow', y: Y_APRON_MARK, onConcrete: true },
+    { type: 'straight',      x: 58.0,    z: -6.12,  fx: 1, fz: 0,  w: 1.7, l: 4.4, color: 'yellow', y: Y_APRON_MARK, onConcrete: true },
+    { type: 'straight',      x: 58.0,    z: -9.88,  fx: 1, fz: 0,  w: 1.7, l: 4.4, color: 'yellow', y: Y_APRON_MARK, onConcrete: true },
+    { type: 'straight',      x: 93.95,   z: -24.5,  fx: 0, fz: -1, w: 1.7, l: 4.2, color: 'yellow', y: Y_APRON_MARK, onConcrete: true },
+    { type: 'straight',      x: 98.05,   z: -24.5,  fx: 0, fz: -1, w: 1.7, l: 4.2, color: 'yellow', y: Y_APRON_MARK, onConcrete: true },
+    { type: 'stopText',      x: 96.0,    z: -28.0,  fx: 0, fz: -1, w: 2.3, l: 3.0, color: 'yellow', y: Y_APRON_MARK, onConcrete: true },
 
     // Koridor Pulang Selatan (X=+96, 2 lajur searah ke Selatan -Z: 93,85 & 98,15)
-    { type: 'straight',      x: 93.85,  z: -28.0,  fx: 0, fz: -1, w: 1.8, l: 4.5 },
-    { type: 'straight',      x: 98.15,  z: -28.0,  fx: 0, fz: -1, w: 1.8, l: 4.5 },
     { type: 'straight',      x: 93.85,  z: -74.0,  fx: 0, fz: -1, w: 1.8, l: 4.5 },
     { type: 'straight',      x: 98.15,  z: -74.0,  fx: 0, fz: -1, w: 1.8, l: 4.5 },
     { type: 'straight',      x: 93.85,  z: -118.0, fx: 0, fz: -1, w: 1.8, l: 4.5 },
@@ -1205,6 +1412,8 @@ export function buildRoadNetwork() {
   mergeStatic(accessRoadGeos, roadMat, 'road_access2way');
   mergeStatic(juncGeos, juncMat, 'road_junctions');
   mergeStatic(sealGeos, sealMat, 'road_seam_seal');
+  mergeStatic([apronWearGeo], apronWearMat, 'roadMark_apronLaneWear');
+  mergeStatic(apronTransGeos, apronTransMat, 'roadMark_apronTransition');
   mergeStatic(curbGeos, curbMat, 'sidewalk_curb', { castShadow: true });
   mergeStatic(sidewalkGeos, sidewalkMat, 'sidewalk_deck', { castShadow: true });
   mergeStatic(edgingGeos, edgingMat, 'sidewalk_edging', { castShadow: true });

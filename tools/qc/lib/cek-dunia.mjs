@@ -45,8 +45,8 @@ export async function runWorldQc({ port = 5173 } = {}) {
           const v = window.__viewer;
           const backend = v.backend;
 
-          // 1. Muat P1 (Panamax U) & audit geometri penuh
-          v.loadWorld({ layoutPreset: 'P1', play: false });
+          // 1. Muat dunia 'base' & audit geometri penuh
+          v.loadWorld({ play: false });
           const w = v.world;
           w.root.updateMatrixWorld(true);
 
@@ -88,14 +88,12 @@ export async function runWorldQc({ port = 5173 } = {}) {
           const lLand = sockW(w.assets.L_loader, 'landRailWheel');
 
           const shipBox = worldBox(w.assets.SHIP_main);
-          const laybyBox = worldBox(w.assets.SHIP_layby);
 
           const serviceMinZ = Math.min(
             worldBox(w.assets.PB_1).min.z,
             worldBox(w.assets.HT_1).min.z,
             worldBox(w.assets.HT_2).min.z,
             worldBox(w.assets.A_tug).min.z,
-            worldBox(w.assets.FC_1).min.z,
           );
 
           // Audit R-COORD-01 (anti-mirror 2D <-> 3D)
@@ -134,22 +132,29 @@ export async function runWorldQc({ port = 5173 } = {}) {
 
           const ray = new THREE.Raycaster();
           const roadProbes = [
-            ['apronAsphalt', 0, -6.5],
-            ['apronMark', 0, -8.0],
-            ['inGate', -21.4, -195],
-            ['outLane', 75, -152],
-            ['materialYardRoad', 35, -106],
+            ['apronConcrete', 0, -2.6, 'concrete'],
+            ['apronLaneWear', 0, -6.5, 'mark'],
+            ['apronBorderMark', 0, -4.15, 'mark'],
+            ['baggingAsphalt', 0, -46.0, 'road'],
+            ['inGate', -21.4, -195, 'road'],
+            ['outLane', 75, -152, 'road'],
+            ['materialYardRoad', 35, -106, 'road'],
           ];
-          const roadHits = roadProbes.map(([lbl, rx, rz]) => {
+          const roadHits = roadProbes.map(([lbl, rx, rz, mode]) => {
             ray.set(new THREE.Vector3(rx, 20, rz), new THREE.Vector3(0, -1, 0));
             const hits = ray.intersectObject(w.root, true).filter((h) => h.object.visible && !h.object.name.startsWith('penanda:'));
             const top = hits[0];
-            const hitRoad = hits.find((h) => h.object.name.startsWith('road_') || h.object.name.startsWith('roadMark_'));
+            const tn = top?.object?.name || '';
+            const ok = mode === 'concrete'
+              ? tn === 'mainQuayDeck_cap'
+              : mode === 'mark'
+                ? tn.startsWith('roadMark_')
+                : (tn.startsWith('road_') || tn.startsWith('roadMark_'));
             return {
               label: lbl,
-              topName: top?.object?.name || null,
+              topName: tn || null,
               topY: top ? Number(top.point.y.toFixed(3)) : null,
-              ok: Boolean(hitRoad && top && (top.object.name.startsWith('road_') || top.object.name.startsWith('roadMark_'))),
+              ok,
             };
           });
 
@@ -190,7 +195,7 @@ export async function runWorldQc({ port = 5173 } = {}) {
             'SH1', 'SH2', 'SH3', 'SH4', 'RP_pit', 'RP_pit_2',
             'E_in', 'E_west', 'E_reclaim_south', 'E_reclaim_north',
             'X_reclaim_south', 'X_reclaim_north', 'X_load', 'X_west', 'X_pier', 'X_pier_unload', 'X_west_unload', 'X_inbound_sw', 'X_rp_junction',
-            'S_warehouse', 'WH_hub', 'WH_transit', 'WH_transit_wide', 'BU1', 'BU2', 'W_in', 'W_in_2', 'W_out', 'CB_main', 'OB_control', 'GH_main', 'VT_main',
+            'S_warehouse', 'WH_hub', 'WH_transit', 'WH_transit_wide', 'BU1', 'BU2', 'W_in', 'W_in_2', 'W_out', 'CB_main', 'OB_control', 'OB_modular', 'OB_ops', 'GH_main', 'VT_main',
             'C_40_block', 'C_20_block',
             ...Object.keys(w.assets).filter((k) => k.startsWith('MS_')),
           ];
@@ -222,6 +227,59 @@ export async function runWorldQc({ port = 5173 } = {}) {
             }
           }
 
+          // Audit 0 properti (TR/PD) menumpang di atas trotoar atau jalan aspal
+          const swHitMeshes = [];
+          const rdHitMeshes = [];
+          w.root.traverse((o) => {
+            if (!o.isMesh) return;
+            if (['sidewalk_curb', 'sidewalk_deck', 'sidewalk_edging'].includes(o.name)) swHitMeshes.push(o);
+            if (o.name.startsWith('road_')) rdHitMeshes.push(o);
+          });
+          const propOnSw = [];
+          const m4p = new THREE.Matrix4();
+          const vTmp = new THREE.Vector3();
+          const downDir = new THREE.Vector3(0, -1, 0);
+          const hitsSurface = (meshes, x, z) => {
+            ray.set(new THREE.Vector3(x, 20, z), downDir);
+            return ray.intersectObjects(meshes, false).length > 0;
+          };
+          for (const [pk, pa] of Object.entries(w.assets)) {
+            if (!pk.startsWith('TR_') && !pk.startsWith('PD_')) continue;
+            const isRoadTrafficProp = pk.startsWith('PD_road'); // perangkat pengatur lalu lintas memang terpasang di permukaan jalan
+            const ims = [];
+            pa.root.traverse((o) => { if (o.isInstancedMesh) ims.push(o); });
+            if (ims.length > 0) {
+              const bFoot = new THREE.Box3();
+              for (const im of ims) {
+                const paPos = im.geometry.attributes.position;
+                for (let i = 0; i < paPos.count; i++) {
+                  vTmp.fromBufferAttribute(paPos, i);
+                  if (vTmp.y <= 1.2) bFoot.expandByPoint(vTmp);
+                }
+              }
+              const xs = [bFoot.min.x, (bFoot.min.x + bFoot.max.x) * 0.5, bFoot.max.x];
+              const zs = [bFoot.min.z, (bFoot.min.z + bFoot.max.z) * 0.5, bFoot.max.z];
+              for (let idx = 0; idx < ims[0].count; idx++) {
+                ims[0].getMatrixAt(idx, m4p);
+                let hit = false;
+                for (const lx of xs) for (const lz of zs) {
+                  vTmp.set(lx, 0, lz).applyMatrix4(m4p);
+                  if (hitsSurface(swHitMeshes, vTmp.x, vTmp.z) || (!isRoadTrafficProp && hitsSurface(rdHitMeshes, vTmp.x, vTmp.z))) { hit = true; break; }
+                }
+                if (hit) propOnSw.push(`${pk}#${idx}`);
+              }
+            } else {
+              const bf = worldBox(pa);
+              const xs = [bf.min.x, (bf.min.x + bf.max.x) * 0.5, bf.max.x];
+              const zs = [bf.min.z, (bf.min.z + bf.max.z) * 0.5, bf.max.z];
+              let hit = false;
+              for (const wx of xs) for (const wz of zs) {
+                if (hitsSurface(swHitMeshes, wx, wz) || (!isRoadTrafficProp && hitsSurface(rdHitMeshes, wx, wz))) { hit = true; break; }
+              }
+              if (hit) propOnSw.push(pk);
+            }
+          }
+
           return {
             backend,
             assetCount: Object.values(w.assets).reduce((s, a) => s + (a?.instanceCount ?? 1), 0),
@@ -230,7 +288,6 @@ export async function runWorldQc({ port = 5173 } = {}) {
             nanCount,
             rails: { uSea, uLand, lSea, lLand },
             shipMinZ: Number(shipBox.min.z.toFixed(2)),
-            laybyMinZ: Number(laybyBox.min.z.toFixed(2)),
             serviceMinZ: Number(serviceMinZ.toFixed(2)),
             screenCheck,
             sh1OutY: sh1Out ? Number((sh1Out[1] - 3.5).toFixed(2)) : null,
@@ -239,72 +296,43 @@ export async function runWorldQc({ port = 5173 } = {}) {
             elevMateErr: Number(elevMateErr.toFixed(3)),
             roadHits,
             swAudit,
+            propOnSw,
             rpTowardSilo,
             overlaps,
           };
         });
 
-        // 2. Uji 7 Preset P1..P7 (per preset 1 eval agar tidak melewati batas waktu eval di WebGL2)
-        const presetChecks = {};
-        let p7Simultan = null;
-        for (const pid of ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7']) {
-          const rP = await page.evaluate(async (pId) => {
-            const THREE = await import('three');
-            const v = window.__viewer;
-            const worldBox = (asset) => {
-              asset.root.updateMatrixWorld(true);
-              const b = new THREE.Box3();
-              asset.root.traverse((o) => {
-                if (!o.isMesh || !o.visible || o.name.startsWith('penanda:') || ['seaWater', 'seaBed', 'landContext'].includes(o.name)) return;
-                const ob = new THREE.Box3().setFromObject(o);
-                if (!ob.isEmpty()) b.union(ob);
-              });
-              return b;
-            };
-            v.loadWorld({ layoutPreset: pId, play: false });
-            const cw = v.world;
-            cw.root.updateMatrixWorld(true);
-            let p7 = null;
-            if (pId === 'P7') {
-              const loadShipBox = worldBox(cw.assets.SHIP_load);
-              const unloadShipBox = worldBox(cw.assets.SHIP_unload);
-              p7 = {
-                mainVis: cw.assets.SHIP_main.root.visible,
-                loadVis: cw.assets.SHIP_load.root.visible,
-                unloadVis: cw.assets.SHIP_unload.root.visible,
-                loadMaxX: Number(loadShipBox.max.x.toFixed(2)),
-                loadMinX: Number(loadShipBox.min.x.toFixed(2)),
-                unloadMinX: Number(unloadShipBox.min.x.toFixed(2)),
-                unloadMaxX: Number(unloadShipBox.max.x.toFixed(2)),
-              };
-            }
-            const h1Pos = cw.assets.H1_hopper.root.position;
-            const h2Pos = cw.assets.H2_hopper.root.position;
-            const uPos = cw.assets.U_unloader.root.position;
-            const lPos = cw.assets.L_loader.root.position;
-            const fcPos = cw.assets.FC_1.root.position;
-            const craneReachDist = pId === 'P2'
-              ? Number(Math.abs(cw.assets.SHIP_main.root.position.z - h1Pos.z).toFixed(2))
-              : null;
-            return {
-              p7,
-              info: {
-                uX: uPos.x, lX: lPos.x,
-                h1: [h1Pos.x, h1Pos.z], h2: [h2Pos.x, h2Pos.z],
-                fcZ: fcPos.z, transVis: cw.assets.N_transship.root.visible,
-                craneReachDist,
-              },
-            };
-          }, pid);
-          presetChecks[pid] = rP.info;
-          if (rP.p7) p7Simultan = rP.p7;
-        }
-        const res2 = { presetChecks, p7Simultan };
+        // 2. Dunia tunggal 'base' (S160): kapal tersembunyi sampai dipicu, FC/kapal bongkar barat/tongkang dihapus,
+        //    seluruh alat di garis parkirnya masing-masing (MHC → kotak merah dekat VTS, eco-hopper → kotak kuning).
+        const res2 = await page.evaluate(async () => {
+          const v = window.__viewer;
+          const { EQUIP_POSES, LAYOUT_PRESETS } = await import('/src/dunia/layout.js');
+          v.loadWorld({ play: false });
+          const cw = v.world;
+          const at = (key, pose) => {
+            const r = cw.assets[key]?.root;
+            if (!r) return { key, ok: false, why: 'tidak ada' };
+            const err = Math.max(Math.abs(r.position.x - pose.x), Math.abs(r.position.z - pose.z), Math.abs(r.rotation.y - (pose.rotY ?? 0)));
+            return { key, ok: err < 0.02, err: Number(err.toFixed(3)) };
+          };
+          return {
+            base: {
+              presetIds: Object.keys(LAYOUT_PRESETS),
+              shipsHidden: !cw.assets.SHIP_main.root.visible && !cw.assets.SHIP_load.root.visible,
+              removedGone: ['FC_1', 'SHIP_unload', 'N_transship', 'G2_hook'].filter((k) => cw.assets[k]),
+              parked: [
+                at('G_mhc', EQUIP_POSES.G.park), at('G2_mhc', EQUIP_POSES.G2.park),
+                at('H1_hopper', EQUIP_POSES.H1.park), at('H2_hopper', EQUIP_POSES.H2.park),
+                at('U_unloader', EQUIP_POSES.U.park), at('L_loader', EQUIP_POSES.L.park),
+              ],
+            },
+          };
+        });
 
         const res3 = await page.evaluate(async () => {
           const v = window.__viewer;
-          // 3. Performa 30 frame pada P1
-          v.loadWorld({ layoutPreset: 'P1', play: false });
+          // 3. Performa 30 frame pada dunia 'base'
+          v.loadWorld({ play: false });
           const bench = async (aoOn) => {
             v.state.ao = aoOn;
             const gpuDev = v.renderer.backend?.device;
@@ -324,28 +352,57 @@ export async function runWorldQc({ port = 5173 } = {}) {
           const perfAoOff = await bench(false);
           const perfAoOn = await bench(true);
 
-          // 4. Uji Mode Edit Pelabuhan
+          // 4. Uji Mode Edit Pelabuhan (geser + taruh/duplikat/hapus objek baru; isolasi localStorage agar tak hapus editan user)
+          const prevWeStore = localStorage.getItem('portsim.worldEditor.v7');
+          localStorage.removeItem('portsim.worldEditor.v7');
           const we = v.worldEditor;
-          we.enter();
-          const weItemsCount = we.items().length;
-          const weSelOk = we.selectById('GH_main');
-          we.moveById('GH_main', 4, 0, -2, 90);
-          const wePrompt = we.buildPrompt();
-          const weChangedAfterMove = we.changed().length;
-          we.undo();
-          const weChangedAfterUndo = we.changed().length;
-          we.redo();
-          const weChangedAfterRedo = we.changed().length;
-          we.revertAll();
-          const weChangedAfterRevert = we.changed().length;
-          we.exit();
-          const weTest = {
-            itemsCount: weItemsCount,
-            selOk: weSelOk,
-            promptOk: wePrompt.includes('GH_main') && wePrompt.includes('+4.00 m') && wePrompt.includes('-2.00 m') && wePrompt.includes('+90.0°'),
-            undoRedoOk: weChangedAfterMove === 1 && weChangedAfterUndo === 0 && weChangedAfterRedo === 1 && weChangedAfterRevert === 0,
-            exitedOk: !we.isEditing(),
-          };
+          let weTest;
+          try {
+            we.enter();
+            const weItemsCount = we.items().length;
+            const weCatalogCount = we.catalog().length;
+            const weSelOk = we.selectById('GH_main');
+            we.moveById('GH_main', 4, 0, -2, 90);
+            const wePrompt = we.buildPrompt();
+            const weChangedAfterMove = we.changed().length;
+            we.undo();
+            const weChangedAfterUndo = we.changed().length;
+            we.redo();
+            const weChangedAfterRedo = we.changed().length;
+            // Uji taruh kendaraan (PV) & props (PD), duplikat, undo/redo, hapus, & prompt
+            const placedPv = we.placeAsset('portVehicle', { presetName: 'Pikap Patroli ISPS / K3 (4×4)', x: 10, y: 3.5, z: -40, rotY: 45 });
+            const dupPv = we.duplicateSelected();
+            const placedPd = we.placeAsset('portDecor', { presetName: '1. Traffic Cone (Baris 4)', x: 16, y: 3.5, z: -40, rotY: 0 });
+            const weAddedAfterPlace = we.added().length;
+            const wePromptWithNew = we.buildPrompt();
+            const delOk = we.deleteById(dupPv);
+            const weAddedAfterDel = we.added().length;
+            we.undo(); // kembalikan dupPv yang dihapus
+            const weAddedAfterDelUndo = we.added().length;
+            we.revertAll();
+            const weChangedAfterRevert = we.changed().length;
+            const weAddedAfterRevert = we.added().length;
+            we.exit();
+            weTest = {
+              itemsCount: weItemsCount,
+              catalogCount: weCatalogCount,
+              selOk: weSelOk,
+              promptOk: wePrompt.includes('GH_main') && wePrompt.includes('+4.00 m') && wePrompt.includes('-2.00 m') && wePrompt.includes('+90.0°'),
+              undoRedoOk: weChangedAfterMove === 1 && weChangedAfterUndo === 0 && weChangedAfterRedo === 1 && weChangedAfterRevert === 0,
+              placeOk: Boolean(placedPv && dupPv && placedPd)
+                && weAddedAfterPlace === 3
+                && delOk && weAddedAfterDel === 2 && weAddedAfterDelUndo === 3
+                && weAddedAfterRevert === 0
+                && wePromptWithNew.includes('Tambahkan objek baru (3)')
+                && wePromptWithNew.includes(placedPv)
+                && wePromptWithNew.includes('defId: portVehicle')
+                && wePromptWithNew.includes('defId: portDecor'),
+              exitedOk: !we.isEditing(),
+            };
+          } finally {
+            if (prevWeStore !== null) localStorage.setItem('portsim.worldEditor.v7', prevWeStore);
+            else localStorage.removeItem('portsim.worldEditor.v7');
+          }
 
           // 5. Kembali ke single asset
           v.show('ecoHopper');
@@ -366,12 +423,6 @@ export async function runWorldQc({ port = 5173 } = {}) {
         const lRailErr = Math.max(Math.abs(res.rails.lSea[0] - 213.5), Math.abs(res.rails.lLand[0] - 225.5));
         check(uRailErr < 0.05 && lRailErr < 0.05, `Roda U & L tepat di rel 12 m (uErr=${uRailErr.toFixed(3)}m, lErr=${lRailErr.toFixed(3)}m)`);
         check(res.shipMinZ > 0.5 && res.shipMinZ < 2.0, `Lambung kapal utama menempel fender tanpa tembus dermaga (minZ=${res.shipMinZ}m)`);
-        check(
-          res.p7Simultan.mainVis && res.p7Simultan.loadVis && res.p7Simultan.unloadVis &&
-          res.p7Simultan.loadMaxX < 210.0 && res.p7Simultan.loadMinX > 170.0 && res.p7Simultan.unloadMinX > 265.0,
-          `P7 Simultan: Kapal Muat (+210) & Kapal Bongkar (+265) bebas dinding`,
-        );
-        check(res.laybyMinZ > 340.0, `Kapal tunggu (Anchorage) bebas di luar breakwater (minZ=${res.laybyMinZ}m)`);
         check(res.serviceMinZ > 0.5, `Kapal layanan bebas dinding dermaga Z=0 (minZ=${res.serviceMinZ}m)`);
         const sc = res.screenCheck;
         const coordOk = sc.vt.x > sc.wh.x && sc.s1.x < sc.wh.x && sc.wOut.x < sc.wIn.x && sc.ghOut.x < sc.ghIn.x && sc.ship.y > sc.gh.y;
@@ -383,14 +434,16 @@ export async function runWorldQc({ port = 5173 } = {}) {
         const swKeys = ['sidewalk_curb', 'sidewalk_deck', 'sidewalk_edging'];
         const swOk = swKeys.every((k) => res.swAudit[k] && res.swAudit[k].vol > 0 && res.swAudit[k].topUp > 100 && res.swAudit[k].topDown === 0);
         check(swOk, `Trotoar Dunia padat & tidak terbalik R-MESH-02 (${swKeys.map((k) => `${k}:vol=${res.swAudit[k]?.vol ?? '?'},up=${res.swAudit[k]?.topUp ?? 0},down=${res.swAudit[k]?.topDown ?? '?'}`).join(' | ')})`);
+        check(res.propOnSw.length === 0, `0 properti (TR/PD) di atas trotoar/jalan (${res.propOnSw.length === 0 ? 'bersih' : res.propOnSw.slice(0, 6).join(', ')})`);
         check(res.rpTowardSilo, `2× Receiving Pit (RP1 & RP2) menghadap silo (+Z)`);
         check(res.overlaps.length === 0, `0 overlap antar bangunan utama (overlaps=${JSON.stringify(res.overlaps)})`);
-        const p2 = res.presetChecks.P2;
-        check(p2.h1[1] === -8 && p2.h2[1] === -8 && p2.craneReachDist <= 26.5, `P2 Supramax Geared: H1 & H2 dalam jangkauan crane (dist=${p2.craneReachDist}m)`);
-        check(res.presetChecks.P5.transVis === true && res.presetChecks.P5.fcZ === 49, `P5 Transshipment: FC di Z=+49 m & Tongkang N tampil`);
-        check(res.presetChecks.P6.uX === 255.5 && res.presetChecks.P6.lX === 213.5, `P6 Hujan: U & L parkir aman di ujung rel`);
+        const bs = res.base;
+        check(bs.presetIds.length === 1 && bs.presetIds[0] === 'base', `Satu menu Dunia saja (preset=${bs.presetIds.join(',')})`);
+        check(bs.shipsHidden, `Kapal utama & kapal muat tersembunyi sampai dipicu tombol skenario`);
+        check(bs.removedGone.length === 0, `FC, kapal bongkar barat, tongkang & G2 kait sudah dihapus (${bs.removedGone.join(',') || 'bersih'})`);
+        check(bs.parked.every((q) => q.ok), `Seluruh alat di garis parkir (${bs.parked.map((q) => `${q.key}:${q.ok ? 'ok' : q.err ?? q.why}`).join(' ')})`);
         const wt = res.weTest;
-        check(wt.itemsCount >= 40 && wt.selOk && wt.promptOk && wt.undoRedoOk && wt.exitedOk, `Mode Edit Pelabuhan: ${wt.itemsCount} objek, geser/putar, prompt, undo/redo OK (sel=${wt.selOk}, prompt=${wt.promptOk}, undoRedo=${wt.undoRedoOk}, exit=${wt.exitedOk})`);
+        check(wt.itemsCount >= 40 && wt.catalogCount >= 35 && wt.selOk && wt.promptOk && wt.undoRedoOk && wt.placeOk && wt.exitedOk, `Mode Edit Pelabuhan: ${wt.itemsCount} objek, katalog ${wt.catalogCount} aset, geser/putar, taruh/duplikat/hapus, prompt, undo/redo OK (sel=${wt.selOk}, prompt=${wt.promptOk}, undoRedo=${wt.undoRedoOk}, place=${wt.placeOk}, exit=${wt.exitedOk})`);
         check(res.returnOk, `Kembali ke Viewer single-asset (ecoHopper) & dispose bersih`);
         console.log(`  Performa 30 frame: AO OFF = ${res.perfAoOff.ms} ms (${res.perfAoOff.fps} fps) | AO ON = ${res.perfAoOn.ms} ms (${res.perfAoOn.fps} fps)`);
       } finally {

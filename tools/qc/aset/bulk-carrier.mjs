@@ -802,7 +802,7 @@ try {
 
       // 10. Cek jumlah socket bertipe sesuai model-domain.md (ditambah crane_1..N_drop jika memakai grab)
       const socketCount = Object.keys(a.sockets).length;
-      const expectedSockets = cfg.expectHolds + 1 + 4 + (cfg.expectGrab ? cfg.expectCranes : 0);
+      const expectedSockets = cfg.expectHolds + 1 + 4 + 8 + (cfg.expectGrab ? cfg.expectCranes : 0); // 4 chock + 8 tiang bitt (bitt_*_a/b, §161)
 
       // Uji siklus demo(t) tanpa NaN
       let demoOk = true;

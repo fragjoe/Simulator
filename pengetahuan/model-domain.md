@@ -79,6 +79,18 @@ Setiap *socket* memiliki tipe agar aset hanya tersambung ke pasangan yang masuk 
 1. Katup bawah `S` Silo membuka ke `V` Conveyor bawah → diangkat `E` Bucket Elevator menuju `V` Conveyor dermaga tertutup.
 2. `L` Shiploader bergeser di `rail_track` (`D`) menuju `hatch_opening` target, menurunkan *boom* (*luffing*) dan memanjangkan *telescopic trimming chute* mendekati dasar/tumpukan palka → biji mengalir pelan masuk palka kapal (`K`).
 
+### Prosedur Sandar & Berangkat Kapal (dipakai simulasi `src/sim/skenario.js`, §159)
+1. **Sandar:** kapal pandu (`PB`) menjemput lebih dulu. **Dua kapal tunda (`HT`)** menempel di kiri & kanan badan kapal, sekitar **±45 m dari tengah kapal** (dekat titik putar, agar dorongan efektif memutar lambung). Kapal besar **menunggu kedua tunda menempel** sebelum berputar atau mendekat ke dermaga. 📐 (praktik umum pemanduan) · jarak ±45 m ❓
+2. **Berangkat:** setelah tali dilepas, tunda **menarik kapal menjauh dari dermaga** lebih dulu, lalu kapal **berputar di kolam putar**, bukan di depan dermaga. Alasannya, lingkar putar lambung Panamax ±116 m akan menyapu bibir dermaga. Setelah lurus menghadap alur, kapal melaju bertahap sampai keluar alur. 📐 · kecepatan akhir 6 m/dtk (±12 knot) ❓ dipercepat untuk tontonan, aslinya di alur pelabuhan umumnya lebih pelan.
+3. **Jarak aman kapal kecil:** kapal pandu & tunda memutari haluan/buritan dengan jarak **±22 m** dari badan kapal besar, tidak pernah melintas di bawah/menembus lambung. ❓
+
+### Urutan Siaga Alat Saat Kapal Datang & Pergi (dipakai `src/sim/alat-sim.js`, §159)
+1. **Selama berlayar & menunggu:** palka tertutup, semua alat di parkir dengan boom/kaki terlipat. 📐
+2. **Kapal datang:** kapal tambat → **palka dibuka** → alat **berjalan dari parkir** (eco-hopper di jalur apron, mobile crane mundur ke posisi kerja, shiploader/unloader bergeser di rel) → kaki penopang (*outrigger*) turun → boom naik → kerja. 📐
+3. **Kerja (Bongkar):** mobile crane `G` mengambil dari palka 4 ke eco-hopper H2 (±42 dtk/siklus ❓); crane kapal #2 mengambil dari palka 2 ke H1 (±37 dtk/siklus ❓). Crane kapal **hanya ada di kapal ber-crane** (mis. Supramax/*geared*); Panamax di preset P1 tidak punya crane dek. Isi palka berkurang saat bongkar dan bertambah saat muat. 📐
+4. **Kapal pergi (urutan terbalik):** aliran berhenti → grab dikosongkan & disimpan → **palka ditutup** → alat kembali ke parkir/pose awal → kapal berangkat. 📐
+5. Kecepatan jalan shiploader/unloader di rel dipercepat (±2 m/dtk) agar tidak terlalu lama ditonton; aslinya jauh lebih pelan. ❓
+
 ### Mode 3 — Skenario Hujan (`👤`)
 1. Pemicu hujan aktif → aliran biji di `G` / `U` / `L` dihentikan segera.
 2. Lengan `G` / `U` / `L` ditarik mundur/naik ke posisi parkir aman di atas dermaga (keluar dari ruang `hatch_opening`).

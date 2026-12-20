@@ -20,7 +20,7 @@
  *             cargoHold1..N (0..1), craneSlew (-180..+180°), craneLuff (15..75°),
  *             rudderAngle (-35..+35°)
  * Socket    : hold_1..hold_N (hatch_opening), portHullContact (hull_fender),
- *             chock_bow_1/2 & chock_stern_1/2 (mooring_line)
+ *             chock_bow_1/2 & chock_stern_1/2 (mooring_line), bitt_bow_1/2_a/b & bitt_stern_1/2_a/b (mooring_bitt, tiang bitt sisi Port)
  * Pakai ulang: addSea (src/komponen/sea.js), createBulkCargoVolume (src/komponen/bulk-cargo.js),
  *              mergeStaticByMaterial (helpers.js)
  * ============================================================================ */
@@ -814,7 +814,8 @@ export default {
     }
     a.addSocket('portHullContact', shipBody, 0, spec.draftLoaded + 1.8, -spec.beam / 2, { type: 'hull_fender' });
     for (const [name, c] of Object.entries(hull.mooringSockets)) {
-      a.addSocket(name, shipBody, c.x, c.y, c.z, { type: 'mooring_line' });
+      const type = name.startsWith('towBitt') ? 'tow_bitt' : name.startsWith('towChock') ? 'tow_chock' : name.startsWith('bitt') ? 'mooring_bitt' : 'mooring_line';
+      a.addSocket(name, shipBody, c.x, c.y, c.z, { type });
     }
     if (spec.craneCount > 0 && useGrab) {
       for (let c = 1; c <= cranes.count; c++) {

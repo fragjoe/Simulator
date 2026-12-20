@@ -2,7 +2,7 @@
 // sesuai spek/dunia-curah-kering.md.
 import * as THREE from 'three';
 import { applyBoxUV } from '../core/helpers.js';
-import { optimizeWorldShadows } from './optimasi.js';
+import { optimizeWorldShadows, createDetailCull, DETAIL_LAYER } from './optimasi.js';
 import { buildPerairan } from './perairan.js';
 import { buildDermaga } from './dermaga.js';
 import { buildDaratan } from './daratan.js';
@@ -11,6 +11,7 @@ import { buildGudangGerbang } from './gudang-gerbang.js';
 import { buildArmadaKapal } from './armada-kapal.js';
 import { buildDekorasi } from './dekorasi.js';
 import { LAYOUT_PRESETS, WORLD_QUICK_VIEWS, Y_DECK, RAIL, Z_FENDER, ROAD_WAYPOINTS, buildSmoothPath } from './layout.js';
+import { createSimulation } from '../sim/index.js';
 
 export { LAYOUT_PRESETS, WORLD_QUICK_VIEWS, Y_DECK, RAIL, Z_FENDER };
 
@@ -64,12 +65,11 @@ function buildRouteOverlay() {
 }
 
 export function createDryBulkWorld(opts = {}) {
-  const presetKey = opts.layoutPreset && LAYOUT_PRESETS[opts.layoutPreset] ? opts.layoutPreset : 'P1';
+  const presetKey = opts.layoutPreset && LAYOUT_PRESETS[opts.layoutPreset] ? opts.layoutPreset : 'base';
   const preset = LAYOUT_PRESETS[presetKey];
   const shipClass = opts.shipClass || preset.shipClass || 'Panamax';
   const cargoType = opts.cargoType || 'Gandum';
   const cutawaySilo3 = Boolean(opts.cutawaySilo3);
-  const showLaybyShip = opts.showLaybyShip !== false;
 
   const root = new THREE.Group();
   root.name = 'world:terminalCurahKering';
@@ -96,8 +96,8 @@ export function createDryBulkWorld(opts = {}) {
   const gudang = buildGudangGerbang(assets, { cargoType });
   root.add(gudang.group);
 
-  // 6. Armada Kapal Aktif (K/N), Service Berth (PB, 2× HT, A, FC), & Kapal Parkir Lay-by
-  const armada = buildArmadaKapal(assets, { shipClass, cargoType, showLaybyShip });
+  // 6. Armada Kapal Aktif (K/N, tersembunyi sampai dipicu skenario) & Service Berth (PB, 2× HT, A)
+  const armada = buildArmadaKapal(assets, { shipClass, cargoType });
   root.add(armada.group);
 
   // 6B. Penghijauan (TR) & Dekorasi/Perlengkapan Pelabuhan (PD)
@@ -116,18 +116,19 @@ export function createDryBulkWorld(opts = {}) {
     }
   });
   optimizeWorldShadows(root, 0.65);
+  const detailCull = createDetailCull(root);
 
   // Terapkan preset posisi parkir/kerja awal
   let currentPreset = preset;
   function applyPreset(key) {
-    const p = LAYOUT_PRESETS[key] || LAYOUT_PRESETS.P1;
+    const p = LAYOUT_PRESETS[key] || LAYOUT_PRESETS.base;
     currentPreset = p;
     dermaga.applyEquipmentMode(p);
     armada.applyFleetPreset(p);
     jaringan.setUnloaderZ?.(dermaga.equipment.U.root.position.z);
     const hasLoad = p.activeEquip.includes('L');
     const hasUnload = p.activeEquip.some((k) => k === 'U' || k === 'G' || k === 'H1' || k === 'H2');
-    const flowMode = p.rain ? 'stop' : (hasLoad && hasUnload ? 'both' : hasLoad ? 'load' : 'unload');
+    const flowMode = p.rain ? 'stop' : (hasLoad && hasUnload ? 'both' : hasLoad ? 'load' : hasUnload ? 'unload' : 'stop');
     jaringan.setFlow(flowMode);
   }
   applyPreset(presetKey);
@@ -156,6 +157,7 @@ export function createDryBulkWorld(opts = {}) {
         sun.shadow.camera.near = 1;
         sun.shadow.camera.far = 1650;
         sun.shadow.camera.updateProjectionMatrix();
+        sun.shadow.camera.layers.enable(DETAIL_LAYER); // detail yang di-cull kamera tetap menghasilkan bayangan
         sun.target.position.set(25, 0, 10);
         sun.position.set(280, 340, 200);
       }
@@ -176,15 +178,18 @@ export function createDryBulkWorld(opts = {}) {
     armada.setTide(tideM);
   }
 
+  let sim = null;
   function update(t, dt) {
     perairan.update(t, dt);
     jaringan.update(t, dt);
     gudang.update(t, dt);
     armada.update(t, dt);
     dekorasi.update(t, dt);
+    // sim di-update dari Viewer (src/viewer/sim-ui.js) agar tetap jalan walau 'Ombak & Radar' dimatikan
   }
 
   function dispose() {
+    sim?.dispose();
     for (const a of Object.values(assets)) a.dispose?.();
     perairan.dispose?.();
     dermaga.dispose?.();
@@ -196,7 +201,7 @@ export function createDryBulkWorld(opts = {}) {
     routeOverlay.group.visible = Boolean(show);
   }
 
-  return {
+  const api = {
     root,
     assets,
     modules: { perairan, dermaga, daratan, jaringan, gudang, armada, dekorasi },
@@ -206,6 +211,9 @@ export function createDryBulkWorld(opts = {}) {
     setShowRoutes,
     update,
     dispose,
+    // Culling detail jarak jauh (dipanggil viewer tiap beberapa frame): mesh mungil yang tampil < ±2 piksel dipindah ke
+    //   layer 1 (tidak digambar kamera, tetap ikut peta bayangan). pxFactor = (tinggi layar/2)/tan(fov/2). off=true → semua tampil.
+    updateDetailCull(camera, pxFactor, off = false) { detailCull.update(camera, pxFactor, off); },
     getSummary() {
       const totalInstances = Object.values(assets).reduce((sum, a) => sum + (a?.instanceCount ?? 1), 0);
       return {
@@ -213,9 +221,12 @@ export function createDryBulkWorld(opts = {}) {
         shipClass,
         cargoType,
         cutawaySilo3,
-        showLaybyShip,
         assetCount: totalInstances,
       };
     },
   };
+  // Lapis Suasana + Skenario + Pameran (src/sim); lalu lintas diaktifkan dari UI Viewer
+  sim = createSimulation(api, { cargoType, seed: opts.simSeed ?? 7 });
+  api.sim = sim;
+  return api;
 }

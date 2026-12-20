@@ -39,6 +39,7 @@ import {
 } from './cat3-safety.js';
 import {
   buildFlagpole,
+  updateFlagCloth,
   buildWorkerShelter,
   buildWasteBin,
   buildPowerBox,
@@ -197,12 +198,14 @@ export default {
       value: 0,
       unit: '',
       apply: (v) => {
-        const rad = Math.sin(v * Math.PI * 2) * 0.20;
+        const sway = Math.sin(v * Math.PI * 2) * 0.055;
         for (let i = 0; i < flagPivots.length; i++) {
-          flagPivots[i].rotation.y = rad + Math.cos(v * Math.PI * 2 + i * 1.1) * 0.08;
+          const item = flagPivots[i];
+          item.pivot.rotation.y = sway + Math.cos(v * Math.PI * 2 + i * 1.35) * 0.025;
+          updateFlagCloth(item.cloth, v);
         }
       },
-      pivots: flagPivots.map((obj) => ({ obj, axis: 'y', sign: 1 })),
+      pivots: flagPivots.map((item) => ({ obj: item.pivot, axis: 'y', sign: 1 })),
     });
 
     a.addSocket('groundBase', R, 0, 0, 0, { type: 'ground_mount' });

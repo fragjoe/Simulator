@@ -18,15 +18,31 @@ function getFlagMat(kind) {
         ctx.fillStyle = '#f2f4f7';
         ctx.fillRect(0, h * 0.5, w, h * 0.5);
       } else if (kind === 'company') {
+        // Bendera perusahaan maritim simetris (tanpa teks agar tidak terbalik cermin di sisi belakang, R-MESH-02)
         ctx.fillStyle = '#1f548c';
         ctx.fillRect(0, 0, w, h);
         ctx.fillStyle = '#e5a91a';
-        ctx.fillRect(0, h * 0.68, w, h * 0.14);
+        ctx.fillRect(0, h * 0.72, w, h * 0.12);
+        // Emblem bintang kompas maritim 4-penjuru di tengah
+        const cx = w * 0.5;
+        const cy = h * 0.39;
+        ctx.strokeStyle = 'rgba(255,255,255,0.88)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 26, 0, Math.PI * 2);
+        ctx.stroke();
         ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 34px Inter, system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('PORT OPS', w / 2, h * 0.38);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 34);
+        ctx.lineTo(cx + 8, cy - 8);
+        ctx.lineTo(cx + 34, cy);
+        ctx.lineTo(cx + 8, cy + 8);
+        ctx.lineTo(cx, cy + 34);
+        ctx.lineTo(cx - 8, cy + 8);
+        ctx.lineTo(cx - 34, cy);
+        ctx.lineTo(cx - 8, cy - 8);
+        ctx.closePath();
+        ctx.fill();
       } else {
         ctx.fillStyle = '#f2f4f7';
         ctx.fillRect(0, 0, w, h);
@@ -37,27 +53,79 @@ function getFlagMat(kind) {
         ctx.fillRect(w * 0.44, h * 0.22, w * 0.12, h * 0.56);
         ctx.fillRect(w * 0.33, h * 0.42, w * 0.34, h * 0.16);
       }
+      // Serat tenun kain halus (deterministik) + pita penguat sisi tiang (hoist sleeve)
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.fillRect(0, 0, 10, h);
+      ctx.fillStyle = 'rgba(0,0,0,0.04)';
+      for (let x = 0; x < w; x += 4) ctx.fillRect(x, 0, 1, h);
+      for (let y = 0; y < h; y += 4) ctx.fillRect(0, y, w, 1);
     });
     flagTexCache.set(kind, new THREE.MeshStandardMaterial({
-      map: tex, roughness: 0.72, metalness: 0.0, side: THREE.DoubleSide,
+      map: tex, roughness: 0.86, metalness: 0.0, side: THREE.DoubleSide,
     }));
   }
   return flagTexCache.get(kind);
 }
 
-function makeFlagMesh(w, h, kind) {
-  const geo = new THREE.PlaneGeometry(w, h, 14, 6);
+// Deformasi gelombang kain berjalan (traveling waves) + konservasi panjang busur X agar seperti kain asli berkibar
+export function updateFlagCloth(mesh, phase = 0) {
+  const data = mesh?.userData?.flagClothData;
+  if (!data) return;
+  const { w, h, segX, segY, phaseOffset } = data;
+  const geo = mesh.geometry;
   const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i) + w * 0.5;
-    const y = pos.getY(i);
-    const u = x / w;
-    const wave = Math.sin(u * Math.PI * 2.4) * 0.075 * u + Math.sin(u * Math.PI * 4.2 + y * 2.0) * 0.025 * u;
-    pos.setXYZ(i, x, y, wave);
+  const cols = segX + 1;
+  const segW = w / segX;
+  const tau = phase * Math.PI * 2;
+
+  for (let iy = 0; iy <= segY; iy++) {
+    const v = 0.5 - iy / segY; // +0,5 atas .. -0,5 bawah
+    const baseY = v * h;
+    let prevX = 0;
+    let prevY = baseY;
+    let prevZ = 0;
+    const rowStart = iy * cols;
+    pos.setXYZ(rowStart, 0, baseY, 0);
+
+    for (let ix = 1; ix <= segX; ix++) {
+      const u = ix / segX;
+      const env = Math.pow(u, 1.18); // terkunci rapat di tiang (u=0), melambai bebas ke ujung (u=1)
+      const w1 = Math.sin(u * 5.0 - tau + phaseOffset) * 0.125;
+      const w2 = Math.sin(u * 9.2 + v * 3.2 - tau * 2.0 + phaseOffset * 1.7) * 0.045;
+      const w3 = Math.sin(u * 14.5 - v * 2.4 - tau * 3.0 + phaseOffset * 0.8) * 0.018 * u;
+      const pz = (w1 + w2 + w3) * env;
+
+      // Kelenturan gravitasi (drape) + kepakan vertikal ringan di ujung kain
+      const sag = -0.065 * u * u * (0.95 + (0.5 - v) * 0.45);
+      const flapY = Math.sin(u * 5.0 - tau + phaseOffset + 1.1) * 0.024 * env;
+      const py = baseY + sag + flapY;
+
+      // Pertahankan panjang busur kain agar tidak melar seperti karet saat bergelombang besar
+      const dy = py - prevY;
+      const dz = pz - prevZ;
+      const dx = Math.sqrt(Math.max(segW * segW * 0.25, segW * segW - dy * dy - dz * dz));
+      const px = prevX + dx;
+
+      pos.setXYZ(rowStart + ix, px, py, pz);
+      prevX = px;
+      prevY = py;
+      prevZ = pz;
+    }
   }
+  pos.needsUpdate = true;
   geo.computeVertexNormals();
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+}
+
+function makeFlagMesh(w, h, kind, phaseOffset = 0) {
+  const segX = 24;
+  const segY = 12;
+  const geo = new THREE.PlaneGeometry(w, h, segX, segY);
   const m = new THREE.Mesh(geo, getFlagMat(kind));
   m.name = 'flagCloth';
+  m.userData.flagClothData = { w, h, segX, segY, phaseOffset };
+  updateFlagCloth(m, 0);
   m.castShadow = true;
   m.receiveShadow = true;
   return m;
@@ -123,12 +191,12 @@ export function buildFlagpole({ subStyle, count, spacing }, mats) {
         ring.material.userData = { noMerge: true };
         piv.add(ring);
       }
-      const cloth = makeFlagMesh(1.48, 0.92, cfg.kind);
+      const cloth = makeFlagMesh(1.48, 0.92, cfg.kind, flagPivots.length * 1.35);
       cloth.material = cloth.material.clone();
       cloth.material.userData = { noMerge: true };
       piv.add(cloth);
       u.add(piv);
-      flagPivots.push(piv);
+      flagPivots.push({ pivot: piv, cloth });
     }
     return u;
   };

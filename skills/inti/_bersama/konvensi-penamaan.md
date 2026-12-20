@@ -54,6 +54,7 @@ Setiap aset yang didaftarkan di `REGISTRY` (`src/viewer/viewer.js`) memiliki kod
 | `PD` | Port Decor (*17 variasi dekorasi jalan, cone/barikade, K3 & fasilitas kantor*) | `properti/port-decor` |
 | `SW` | Sidewalk (*trotoar & kanstin jalan 4 bentuk + guiding block, drainase & pohon*) | `infrastruktur/sidewalk` |
 | `PV` | Port Vehicle (*kendaraan staf, patroli ISPS/K3, shuttle, road sweeper & pemadam ringan*) | `kendaraan/port-vehicle` |
+| `SP` | Guard Post (*5 variasi pos jaga & pemeriksaan pelabuhan: palang 1 lajur, lalu lintas 360°, dermaga ISPS, loket timbang, pejalan kaki + turnstile*) | `properti/guard-post` |
 
 ## 3. Penamaan Bagian (`mesh.name`) & Kode QC
 

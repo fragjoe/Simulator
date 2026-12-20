@@ -279,6 +279,8 @@ export const M = {
   },
   get safetyYel()  { return paint('#dfa60c', 0.44); },
   get rope()       { return std('rope',       { color: 0xd96b27, roughness: 0.86, metalness: 0.0 }); },
+  // Tali tambat/tunda poliester-nilon putih krem (👤 §161 dipilih user; ❓ warna dari foto umum tali tambat kapal curah)
+  get mooringRope() { return std('mooringRope', { color: 0xe6dcc3, roughness: 0.92, metalness: 0.0 }); },
   get wood()       { return std('wood',       { color: 0x866644, roughness: 0.86, metalness: 0.0 }); },
   get interior()   { return std('interior',   { color: 0x565a5e, roughness: 0.78, metalness: 0.32, side: THREE.BackSide }); },
   get water()      { return std('water',      { color: 0x2c869a, roughness: 0.14, metalness: 0.12, transparent: true, opacity: 0.86 }); },

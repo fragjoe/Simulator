@@ -7,7 +7,7 @@ import {
 import { bakeTrack, poseAt, nearestS, bakeSpeedProfile } from './pengemudi.js';
 import { createVehicle } from './kendaraan-profil.js';
 import { DESTINATIONS } from './peta-jalan.js';
-import { planTrip, planAtret, shedZone, laneOkFor } from './navigasi.js';
+import { planTrip, planAtret, shedZone, laneOkFor, NO_APRON_DEST } from './navigasi.js';
 import { buildPassMap } from './menyalip.js';
 import { SLOT_AREAS } from './slot-tujuan.js';
 import { zoneLimit, PROCEDURE_WEIGHTS, PROC_LABEL, SHED_DOORS, BU_EDGE, H_POINTS, RP_POINTS, RP_WAIT_X, HOLD_NOSE } from './lalu-lintas-aturan.js';
@@ -110,6 +110,7 @@ export function createSpawner({ S, parent, cargoType, agents, pool, trackCache, 
     const prof = veh.prof;
     const legs = [];
     let holdAlt = null;
+    let noApron = null;
     const fullAtStart = proc === 'R3' || ((proc === 'R4' || proc === 'R6') && S.rng() < 0.5);
     const wantFull = proc !== 'R3' && !fullAtStart;
 
@@ -171,6 +172,22 @@ export function createSpawner({ S, parent, cargoType, agents, pool, trackCache, 
           stH.sort((p, q) => p.s - q.s);
           holdAlt = { track: trH, stops: stH };
         }
+        // §171 lintasan pengganti tanpa apron (lewat Z-46) bila muat hopper dibatalkan; dipakai agen selama truk belum
+        //   melewati titik pisah sebelum simpang e46 (lalu-lintas-agen.js cancelReroute)
+        if (proc === 'R1') {
+          const alt = (hold) => {
+            const t = planTrip({ wIn, dest: NO_APRON_DEST, hold });
+            if (!t) return null;
+            const trN = bakeCached(`R1-${wIn}-Z46-${artic ? 'A' : 'R'}${hold ? '-H' : ''}`, laneifyRoute(t.center, { extraZones: zones, swingWide: artic, laneOk: TRUCK_LANE_PICK ? laneOkFor(t.edges) : null }), prof);
+            const st = [];
+            const gN = gateStop(trN, prof);
+            if (gN !== null) st.push({ s: gN, dwell: 5, kind: 'gate', label: 'Palang gerbang GH' });
+            st.push(...wStops(trN, prof, false));
+            st.sort((p, q) => p.s - q.s);
+            return { track: trN, stops: st };
+          };
+          noApron = [alt(false), holdAlt ? alt(true) : null].filter(Boolean);
+        }
       } else if (proc === 'R4') {
         // teluk di luar lajur (jalan tetap bebas untuk kendaraan lain)
         const bu = DESTINATIONS.find((d) => d.id === 'BU');
@@ -188,6 +205,7 @@ export function createSpawner({ S, parent, cargoType, agents, pool, trackCache, 
     }
     const a = makeAgent(veh, legs, { proc, kind: 'truck', label: `T-${String(++S.agentSeq).padStart(2, '0')}` });
     a.holdAlt = holdAlt;
+    a.noApron = noApron;
     a.wIn = wIn;
     a.bay = bay?.id ?? null;
     a.door = door?.id ?? null;

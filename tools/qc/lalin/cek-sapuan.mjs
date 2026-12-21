@@ -92,6 +92,9 @@ try {
       const dests = proc === 'R6' ? SHED_DOORS.map((d) => d.edge) : [{ R1: 'apron', R3: 'rpLane', R4: BU_EDGE }[proc]];
       for (const dest of dests) { const trip = N.planTrip({ wIn, dest }); const zones = proc === 'R6' ? [N.shedZone(dest)] : J.navLaneZones(proc, { artic });
         routes.push({ name: `${proc}/${wIn}/${type}${proc === 'R6' ? '/' + dest : ''}`, type, pts: J.laneifyRoute(trip.center, { extraZones: zones, swingWide: artic, laneOk: J.TRUCK_LANE_PICK ? N.laneOkFor(trip.edges) : null }) }); }
+      // §171 lintasan pengganti R1 tanpa apron (lewat Z-46) saat muat hopper dibatalkan (+ versi kantong untuk rigid W_in_2)
+      if (proc === 'R1') for (const hold of (wIn === 'inSouth' && !artic ? [false, true] : [false])) { const t = N.planTrip({ wIn, dest: N.NO_APRON_DEST, hold }); const zones = J.navLaneZones(proc, { artic });
+        routes.push({ name: `R1-Z46/${hold ? 'HOLD' : wIn}/${type}`, type, pts: J.laneifyRoute(t.center, { extraZones: zones, swingWide: artic, laneOk: J.TRUCK_LANE_PICK ? N.laneOkFor(t.edges) : null }) }); }
       // §169 lintasan kantong X-198 (rigid R1/R3 dari W_in_2)
       if (wIn === 'inSouth' && !artic && (proc === 'R1' || proc === 'R3')) { const dest = { R1: 'apron', R3: 'rpLane' }[proc]; const tH = N.planTrip({ wIn, dest, hold: true }); const zones = J.navLaneZones(proc, { artic });
         routes.push({ name: `${proc}/HOLD/${type}`, type, pts: J.laneifyRoute(tH.center, { extraZones: zones, laneOk: J.TRUCK_LANE_PICK ? N.laneOkFor(tH.edges) : null }) }); }

@@ -10,7 +10,7 @@ import { IDM_T, WEIGHT } from './lalu-lintas-aturan.js';
 export const zoneDist = (zn, x, z) => { let b = Infinity; for (const [px, pz] of zn.pts) { const d = Math.hypot(px - x, pz - z); if (d < b) b = d; } return b; };
 export const nearZone = (zn, body, m) => body.some(([x, z]) => zoneDist(zn, x, z) < zn.r + m);
 
-export function createAgentStep({ S, agents, wState, hopperClaim, bayBusy, doorBusy, slots, junctions, overtake, leaderGap, probe, barriers, obstacles, setCargo, holdLog, equipPassLog }) {
+export function createAgentStep({ S, agents, wState, hopperClaim, bayBusy, doorBusy, slots, junctions, overtake, leaderGap, probe, barriers, obstacles, setCargo, holdLog, cancelLog, equipPassLog }) {
   const obstacleSource = obstacles;
   // Terpal membuka/menutup 1,5 dtk dengan ease in-out (👤 tidak patah-patah); nilai awal dipasang langsung saat spawn
   const TARP_DUR = 1.5;
@@ -95,6 +95,24 @@ export function createAgentStep({ S, agents, wState, hopperClaim, bayBusy, doorB
     holdLog.push([a.label, a.proc, Math.round(S.simTime)]);
     return true;
   }
+  // §171 muat hopper dibatalkan (mode bukan bongkar): truk R1 yang belum melewati titik pisah sebelum simpang e46 pindah ke
+  //   lintasan Z-46 (tidak masuk apron). Syarat sama dengan kantong: posisi sekarang & ekor badan (s − 20 m) di kedua lintasan
+  //   berselisih ≤ 5 cm (awal rute identik) dan tidak memegang pesanan simpang. Truk yang sudah di apron tetap di garis tengah:
+  //   lajur kanan di bawah hopper hanya menyisakan ±0,3 m ke roda hopper (hopper masih di sana / sedang pulang lewat Z-8).
+  const sameAt = (t1, t2, s) => { poseAt(t1, s, swP); poseAt(t2, s, swQ); return Math.hypot(swP.x - swQ.x, swP.z - swQ.z) <= 0.05; };
+  function cancelReroute(a, leg) {
+    if (a.li !== 0 || a.jHeld?.size) return;
+    for (const alt of a.noApron) {
+      if (!sameAt(leg.track, alt.track, a.s) || !sameAt(leg.track, alt.track, Math.max(0, a.s - 20))) continue;
+      for (const st of alt.stops) st.done = st.s <= a.s + 0.7;
+      leg.track = alt.track; leg.stops = alt.stops; leg.label = 'Keluar lewat Z-46 · muat hopper dibatalkan';
+      a.noApron = null; a.holdAlt = null;
+      junctions.forget(a);
+      slots.release(a);
+      cancelLog.push([a.label, Math.round(S.simTime)]);
+      return;
+    }
+  }
   function stepAgent(a, dt) {
     const leg = a.legs[a.li];
     const prof = a.veh.prof;
@@ -102,8 +120,10 @@ export function createAgentStep({ S, agents, wState, hopperClaim, bayBusy, doorB
     if (a.state === 'dwell') {
       junctions.tick(a);
       a.dwellT += dt;
+      // §171 muat hopper dibatalkan: truk R1 yang menunggu slot (timbang / kantong) tidak menunggu lagi
+      if (S.mode !== 'bongkar' && a.proc === 'R1' && !a.slotDone) slots.release(a);
       // §169 titik tunggu kantong X-198: jalan begitu slot area tujuan didapat
-      if (a.stop?.hold) { if (slots.tryGrant(a, S.simTime)) slots.leaveHold(a); else a.dwellT = 0; }
+      if (a.stop?.hold) { if (a.slotDone || slots.tryGrant(a, S.simTime)) slots.leaveHold(a); else a.dwellT = 0; }
       // §169 timbang masuk selesai → pesan slot; penuh → kantong X-198 (lintasan alternatif) atau tunggu di atas timbangan
       if (a.stop?.kind === 'weigh' && a.stop.wId !== 'W_out' && a.dwellT >= a.dwell && slots.need(a) && !a.holding && !slots.tryGrant(a, S.simTime)) {
         if (!(a.holdAlt && slots.holdFits(a) && switchToHold(a))) { a.dwellT = a.dwell - 1e-3; a.slotWait = true; a.status = `Tunggu slot ${SLOT_AREAS[a.proc].label} · di ${a.stop.wId}`; return; }
@@ -134,6 +154,7 @@ export function createAgentStep({ S, agents, wState, hopperClaim, bayBusy, doorB
     let gStop = Infinity;
     // truk telat (kapal sudah pergi): titik muat hopper dilewati, langsung jalan keluar (dunia tetap mengalir) 👤 §160
     if (S.mode !== 'bongkar') for (const st of leg.stops) if (st.hopper && !st.done) { st.done = true; slots.release(a); if (a.claim && hopperClaim.get(a.claim) === a) { hopperClaim.delete(a.claim); a.claim = null; } }
+    if (S.mode !== 'bongkar' && a.noApron) cancelReroute(a, leg);
     // §169 slot didapat sebelum tiba di titik tunggu kantong → titik tunggu dilewati
     if (a.holding) { const hs = leg.stops.find((st) => st.hold && !st.done); if (hs && slots.tryGrant(a, S.simTime)) { slots.leaveHold(a); hs.done = true; } }
     let next = leg.stops.find((st) => !st.done && st.s >= a.s - 0.6);

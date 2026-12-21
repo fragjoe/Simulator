@@ -4,6 +4,8 @@
 //   Kecepatan 1× (langkah lalu lintas tetap 1/20 dtk; sim.update(0,1) × kecepatan dalam 2). Jangan ubah file .js saat uji jalan
 //   (live reload memutus uji).
 // Pemakaian: DEN=Ramai MODE=muat SEED=7 T=900 node tools/qc/lalin/cek-lalin.mjs   → baris terakhir: HASIL {json}
+//   BATAL=420 (§171): di detik itu mode lalu lintas → suasana (= Hentikan / Selesaikan): truk R1 dialihkan ke Z-46 (cancelN),
+//   truk R1 yang masih masuk apron setelahnya (apronAfter) & yang sudah di apron saat batal (apronAtStop)
 import { launchOrcaBrowser } from '../lib/orca-browser.mjs';
 
 const DEN = process.env.DEN || 'Ramai';
@@ -11,6 +13,7 @@ const MODE = process.env.MODE || 'suasana';
 const T = Number(process.env.T || 900);
 const SEED = Number(process.env.SEED || 7);
 const CHUNK = 60;
+const BATAL = Number(process.env.BATAL || 0);
 
 const browser = await launchOrcaBrowser({ port: 5173 });
 const errors = [];
@@ -19,7 +22,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   for (let i = 0; i < 140; i++) { let ok = false; try { ok = await page.evaluate(() => Boolean(window.__viewer)); } catch {} if (ok || errors.length) break; await page.waitForTimeout(250); }
-  await page.evaluate(async ({ DEN, MODE, SEED }) => {
+  await page.evaluate(async ({ DEN, MODE, SEED, BATAL }) => {
     const v = window.__viewer; v.loadWorld({ play: false, traffic: false });
     const tr = v.world.sim.traffic;
     const PJ = await import('/src/sim/peta-jalan.js');
@@ -29,12 +32,12 @@ try {
     for (const dest of ['apron', 'rpLane']) for (const t of JL.junctionTurns(JL.densePts(NV.planTrip({ wIn: 'inQueue', dest }).center, 1.0))) if (t.sign < 0) for (const id of t.ids) found.add(id);
     const articLeft = { found: [...found].sort(), listed: [...JL.ARTIC_LEFT_JUNCTIONS].sort() };
     tr.setSeed(SEED); tr.setDensity(DEN); tr.setMode(MODE); tr.setEnabled(true);
-    window.__L = { articLeft,
+    window.__L = { articLeft, batalAt: BATAL, batal: null,
       i: 0, PJ, boxes: Object.entries(PJ.ROAD_NODES).filter(([, n]) => n.box),
       overlaps: 0, ovS: [], boxStops: 0, boxS: {}, still: new Map(), maxStill: { t: 0 }, cycles: {}, procs: {}, seen: new Set(),
       doorMin: { WHL: 9, WHS: 9 }, shedTrips: 0, shedSeen: new Set(), slotOver: [], holdMax: 0,
     };
-  }, { DEN, MODE, SEED });
+  }, { DEN, MODE, SEED, BATAL });
 
   for (let t0 = 0; t0 < T; t0 += CHUNK) {
     await page.evaluate(({ n }) => {
@@ -45,6 +48,9 @@ try {
       for (let s = 0; s < n; s++) {
         const i = L.i++; const tt = i / 10;
         sim.update(0.1);
+        const onApron = (b) => b.pose.z > -41 && b.pose.x > -157 && b.pose.x < 101;
+        if (L.batalAt && !L.batal && tt >= L.batalAt) { tr.setMode('suasana'); L.batal = { atStop: new Set(tr.agents.filter((b) => b.active && b.proc === 'R1' && onApron(b))), after: new Set(), r1: tr.agents.filter((b) => b.active && b.proc === 'R1').length }; }
+        if (L.batal && i % 10 === 0) for (const b of tr.agents) if (b.active && b.proc === 'R1' && onApron(b) && !L.batal.atStop.has(b)) L.batal.after.add(b.label);
         const ag = tr.agents.filter((a) => a.active && a.body.length && a.pose.z > -213);
         for (const a of ag) {
           if (!L.seen.has(a)) { L.seen.add(a); if (a.proc) L.procs[a.proc] = (L.procs[a.proc] || 0) + 1; }
@@ -91,7 +97,7 @@ try {
     const L = window.__L; const st = window.__viewer.world.sim.traffic.stats();
     return { tons: Math.round(st.tons), overlaps: L.overlaps, ovS: L.ovS, boxStops: L.boxStops, boxS: Object.entries(L.boxS).slice(0, 6), maxStill: L.maxStill,
       cycles: L.cycles, procs: L.procs, doorMin: L.doorMin, shedTrips: L.shedTrips, slotOver: L.slotOver, holdMax: +L.holdMax.toFixed(1),
-      holdN: st.holdSwitchN, articLeft: L.articLeft, overtakeN: st.overtakeN, equipHeld30: st.equipPassN };
+      holdN: st.holdSwitchN, batal: L.batal ? { r1AtStop: L.batal.r1, apronAtStop: L.batal.atStop.size, cancelN: st.cancelN, apronAfter: [...L.batal.after] } : null, articLeft: L.articLeft, overtakeN: st.overtakeN, equipHeld30: st.equipPassN };
   });
   console.log('HASIL ' + JSON.stringify({ DEN, MODE, SEED, T, ...res, errors: errors.slice(0, 5) }));
 } finally { await browser.close(); }

@@ -30,6 +30,6 @@ export const TRAFFIC_RULES = [
 // Batas lulus uji (dipakai tools/qc/lib/cek-lalin.mjs)
 export const TRAFFIC_LIMITS = {
   maxStill: 300,   // ❓ dtk diam di jalan (LL-05)
-  sweepBase: 4,    // gesekan sapuan lama yang sudah tercatat (§167: 4) — lebih dari ini = gesekan baru (LL-10)
+  sweepBase: 5,    // gesekan sapuan lama yang sudah tercatat (§167: 4; §171 👤 ya: +1 positif palsu grid R1-Z46 truk gandeng × pulau GH, tepat 6,3 cm) — lebih dari ini = gesekan baru (LL-10)
   doorMin: 0.9,    // bukaan pintu gudang minimum saat truk melintas (LL-11)
 };

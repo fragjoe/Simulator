@@ -84,6 +84,9 @@ export function planTrip({ wIn = 'inQueue', dest, truck = true, hold = false }) 
   if (!r) return null;
   return { ...r, center: centerline(r.edges) };
 }
+// §171 muat hopper dibatalkan (Hentikan / Selesaikan): truk R1 yang belum masuk apron keluar lewat Z-46 (ruas sejajar apron,
+//   simpul ujung sama e46 → n46) — awal & akhir rute identik dengan rute apron, hanya potongan e46 → n46 yang beda
+export const NO_APRON_DEST = 'z46_1';
 // Rute atret SH: masuk sampai ruas X+124 (dipotong di titik lewat petak), keluar dari X+124 ke gerbang
 export function planAtret({ wIn = 'inQueue', pullPastZ, exitZ }) {
   const a = routeVia('spawnIn', [wIn, 'x124'], 's124');

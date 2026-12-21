@@ -310,7 +310,7 @@ export function buildGudangGerbang(assets, { cargoType = 'Gandum' } = {}) {
     { id: 'SP_6',  preset: 'trafficPost',     postNumber: 6, x:  -16.57, y: 3.53, z: -125.76, rotY: 0 },
     { id: 'SP_7',  preset: 'tallyBooth',      postNumber: 7, x:   35.06, y: 3.50, z: -145.47, rotY: 0 },
     { id: 'SP_8',  preset: 'trafficPost',     postNumber: 8, x:  245.59, y: 3.50, z: -143.01, rotY:  Math.PI * 0.5 },
-    { id: 'SP_9',  preset: 'checkpointBooth', postNumber: 9, x: -158.44, y: 3.50, z:  -94.82, rotY: 0 },
+    { id: 'SP_9',  preset: 'checkpointBooth', postNumber: 9, x: -158.44, y: 3.50, z:  -94.81, rotY: 0 },
     { id: 'SP_10', preset: 'checkpointBooth', postNumber: 1, x:  218.47, y: 3.58, z: -158.32, rotY:  Math.PI * 0.5 },
     { id: 'SP_11', preset: 'pedestrianPost',  postNumber: 2, x:  130.55, y: 3.50, z:  -42.33, rotY: 0 },
     { id: 'SP_12', preset: 'tallyBooth',      postNumber: 3, x:  118.26, y: 3.56, z:  -36.42, rotY:  Math.PI * 0.5 },

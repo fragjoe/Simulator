@@ -15,7 +15,7 @@ Salinan baca-manusia dari `src/sim/tabel-aturan.js` (sumber utama; ubah di sana 
 | LL-07 | Checker hopper/RP menetapkan titik layanan berurutan sesuai posisi antrean | `lalu-lintas-agen.js` | `cek-lalin` (lewat LL-03) | §169 |
 | LL-08 | Lajur kiri hanya untuk belok kiri di kotak simpang berpengatur; semua jenis kendaraan memakai aturan lajur yang sama (`TRUCK_LANE_PICK` aktif) | `jaringan-lajur.js` | `cek-sapuan`, `cek-lalin` | 👤 §164 · §170 |
 | LL-09 | Patroli menyalip hanya di ruas lurus 1 arah 2 lajur yang sah dan kembali sebelum ujung ruas | `menyalip.js` | `cek-salip` | 👤 §164 · 📐 model MOBIL |
-| LL-10 | Rute dari graf jalan; sapuan badan tidak menyentuh trotoar/kanstin/bangunan (4 gesekan lama tercatat) | `peta-jalan.js`, `navigasi.js`, `jaringan-lajur.js` | `cek-sapuan` | §164 |
+| LL-10 | Rute dari graf jalan; sapuan badan tidak menyentuh trotoar/kanstin/bangunan (5 gesekan lama tercatat, §171 +1 positif palsu grid) | `peta-jalan.js`, `navigasi.js`, `jaringan-lajur.js` | `cek-sapuan` | §164 |
 | LL-11 | Pintu gudang tembus terbuka penuh (≥ 0,9) saat truk melintas | `lalu-lintas.js` | `cek-lalin` | 👤 §165 |
 
 **Angka pendukung** (bukan aturan, di `src/sim/lalu-lintas-aturan.js`):

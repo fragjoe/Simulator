@@ -33,6 +33,7 @@ export function createTraffic({ parent, assets, cargoType = 'Gandum', seed = 7, 
   const equipPassLog = []; // jejak truk tertahan alat > 30 dtk (uji)
   const overtakeLog = []; // §167 jejak patroli menyalip (uji)
   const holdLog = [];     // §169 jejak truk masuk kantong X-198 (uji)
+  const cancelLog = [];   // §171 jejak truk R1 dialihkan ke Z-46 saat muat hopper dibatalkan (uji)
   const hopperClaim = new Map(); // hid → truk yang ditugaskan checker (dilepas saat selesai muat / keluar)
   const agents = [];
   const pool = { hopper: [], tipper: [], flatbed: [], pickup: [], suv: [] };
@@ -55,7 +56,7 @@ export function createTraffic({ parent, assets, cargoType = 'Gandum', seed = 7, 
   const { setCargo, spawnClear, spawnTruck, spawnPatrols, scheduleStaff, spawnStaff, staffPending } =
     createSpawner({ S, parent, cargoType, agents, pool, trackCache, bayBusy, doorBusy, slots, onEvent });
   const { stepAgent, stepTarp, release, updateStatus, inBay } = createAgentStep({
-    S, agents, wState, hopperClaim, bayBusy, doorBusy, slots, junctions, overtake, leaderGap, probe, barriers, obstacles, setCargo, holdLog, equipPassLog,
+    S, agents, wState, hopperClaim, bayBusy, doorBusy, slots, junctions, overtake, leaderGap, probe, barriers, obstacles, setCargo, holdLog, cancelLog, equipPassLog,
   });
 
   // Tampilan: interpolasi antara 2 langkah tetap (alpha = sisa akumulator / STEP) → gerak mulus di 60+ fps
@@ -232,7 +233,7 @@ export function createTraffic({ parent, assets, cargoType = 'Gandum', seed = 7, 
     stats() {
       const trucks = agents.filter((a) => a.kind === 'truck');
       return {
-        equipPass: equipPassLog.slice(-10), equipPassN: equipPassLog.length, overtakes: overtakeLog.slice(-10), overtakeN: overtakeLog.length, slots: slots.stats(), holdSwitch: holdLog.slice(-10), holdSwitchN: holdLog.length,
+        equipPass: equipPassLog.slice(-10), equipPassN: equipPassLog.length, overtakes: overtakeLog.slice(-10), overtakeN: overtakeLog.length, slots: slots.stats(), holdSwitch: holdLog.slice(-10), holdSwitchN: holdLog.length, cancelN: cancelLog.length,
         time: S.simTime,
         trucks: trucks.length,
         queue: trucks.filter((a) => a.state === 'drive' && a.v < 0.3).length,

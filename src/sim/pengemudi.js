@@ -19,16 +19,33 @@ function movingAverage(arr, hw) {
   return out;
 }
 
+// rata-rata bergerak simetris: jendela ±min(hw, jarak ke ujung) → garis lurus tetap persis, ujung = titik asli
+function movingAverageSym(arr, hw) {
+  const n = arr.length;
+  const pref = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) pref[i + 1] = pref[i] + arr[i];
+  const out = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const h = Math.min(hw, i, n - 1 - i);
+    out[i] = (pref[i + h + 1] - pref[i - h]) / (2 * h + 1);
+  }
+  return out;
+}
+
 /**
  * Panggang lintasan.
  * @param {Array<[number,number]>} pts  garis lajur (posisi gandar belakang)
  * @param {object} prof  profil kendaraan (wheelbase, maxSteer, trailerL?)
  * @param {object} opt   { reverse:false, trailerH0:null, smoothM:3 }
  */
-export function bakeTrack(pts, prof, { reverse = false, trailerH0 = null, smoothM = 3 } = {}) {
+export function bakeTrack(pts, prof, { reverse = false, trailerH0 = null, smoothM = 3, exactEnd = false } = {}) {
   const { dense, totalLen } = resamplePolyline(pts, TRACK_STEP);
   // resample seragam tepat TRACK_STEP
-  const n = Math.max(2, Math.floor(totalLen / TRACK_STEP) + 1);
+  // §171 exactEnd (mobil staf parkir): sampel terakhir = titik akhir asli. Bawaan (floor) membuang sisa < 0,5 m dan rata-rata
+  //   terpotong sepihak menarik ±3 m terakhir ke belakang → kendaraan berhenti ±1 m sebelum titik & meloncat saat ganti leg.
+  //   ❓ Bawaan TIDAK diubah untuk truk: uji §171 (semua lintasan exactEnd) menurunkan Ramai bongkar s7 420 → 387 t (alur ATRET SH
+  //   berubah, diam terlama 237 dtk) → perbaikan menyeluruh perlu penyetelan ATRET tersendiri.
+  const n = Math.max(2, (exactEnd ? Math.ceil(totalLen / TRACK_STEP - 1e-6) : Math.floor(totalLen / TRACK_STEP)) + 1);
   const rx = new Float64Array(n);
   const rz = new Float64Array(n);
   let j = 0;
@@ -41,12 +58,12 @@ export function bakeTrack(pts, prof, { reverse = false, trailerH0 = null, smooth
     rx[i] = a.x + (b.x - a.x) * k;
     rz[i] = a.z + (b.z - a.z) * k;
   }
-  // Haluskan posisi (mendekati lengkung transisi/spiral di ujung busur) — ujung tetap
+  // Haluskan posisi (mendekati lengkung transisi/spiral di ujung busur) — ujung tetap. exactEnd: jendela SIMETRIS menyempit di
+  //   dekat ujung (garis lurus tetap persis, tanpa lompatan di sampel terakhir)
   const hw = Math.max(1, Math.round(smoothM / TRACK_STEP));
-  const sx = movingAverage(rx, hw);
-  const sz = movingAverage(rz, hw);
-  sx[0] = rx[0]; sz[0] = rz[0];
-  sx[n - 1] = rx[n - 1]; sz[n - 1] = rz[n - 1];
+  const sx = exactEnd ? movingAverageSym(rx, hw) : movingAverage(rx, hw);
+  const sz = exactEnd ? movingAverageSym(rz, hw) : movingAverage(rz, hw);
+  if (!exactEnd) { sx[0] = rx[0]; sz[0] = rz[0]; sx[n - 1] = rx[n - 1]; sz[n - 1] = rz[n - 1]; }
 
   // Arah gerak (sudut garis), di-unwrap
   const hMove = new Float64Array(n);

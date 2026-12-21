@@ -387,22 +387,37 @@ function parkPath(roadWps, tailWps, slot, pre = 0) {
   const ux = Math.sign(slot[0] - t1[0]); const mid = [slot[0] - ux * pre, slot[1]];
   return joinPolylines(road, tail, sCurve(t1, mid), [mid, slot]);
 }
-// ekor OB Control: lajur kanan X -154,15 (menghadap +Z) → lajur kiri X -148,7 → belok kanan r 4,2 ke Z -97,46
-const OBC_TAIL = (z0, xEnd = -160.0) => [[-154.15, z0 + 4, 6], [-148.7, z0 + 8, 6], [-148.7, -97.46, 4.2], [xEnd, -97.46]]; // §166 STAF-2: ujung −155 (ruang kurva-S)
+// §171 👤 parkir OB Control MUNDUR (moncong menghadap jalan seperti PV, ban belakang di stopper — garis merah user):
+//   masuk mulut lajur Z -97,46 → belok kanan r 4,2 ke lorong X -162,4 (lorong X -165,45..-159,4 📐 parking.js) → maju ke
+//   selatan melewati petak → ganti gigi → mundur busur r 4,2 (≥ r min SUV 3,97 m) ke sumbu petak → lurus sampai poros belakang
+//   X -169,27 (muka stopper -169,68 📐 + jari ban 0,36 + celah 0,05 ❓) → root X -167,93 (PV parkir -167,8..-167,9).
+//   Petak 2,5 m: sumbu Z -95,70 (utara) & -98,20 (selatan) dari garis petak -94,45/-96,95/-99,45 📐.
+const OBC_AISLE_X = -162.4;
+const OBC_REV_R = 4.2;
+const OBC_AXLE_X = -169.27;
+function obcReversePark(roadWps, z0, slotZ) {
+  const road = buildLanePath(roadWps);
+  const e = road[road.length - 1];
+  const zF = Math.min(slotZ - OBC_REV_R, -97.46 - 4.2) - 1.0; // maju sampai lewat titik awal busur mundur (+1 m)
+  const tail = densePts(buildSmoothPath([[e[0], e[1]], [-154.15, z0 + 4, 6], [-148.7, z0 + 8, 6], [-148.7, -97.46, 4.2], [OBC_AISLE_X, -97.46, 4.2], [OBC_AISLE_X, zF]], 14), 1.0);
+  const rev = densePts(buildSmoothPath([[OBC_AISLE_X, zF], [OBC_AISLE_X, slotZ, OBC_REV_R], [OBC_AXLE_X, slotZ]], 14), 0.5);
+  return { pts: joinPolylines(road, tail), rev };
+}
+const obcRoot = (slotZ) => [OBC_AXLE_X + 1.34, slotZ];
 export const STAFF_ROUTES = [
-  // §164: mobil pertama ke slot utara (-95,64), kedua ke slot selatan (-98,17): kurva-S dari lajur -97,46 ke slot utara
-  //   menyapu tepi slot selatan (cek-lalin: STAF-2 menyerempet STAF-1 yang sudah parkir) → isi slot jauh dulu
-  { id: 'STAF-1', dest: 'Parkir OB Control', t0: 0, preset: 'SUV Kantor & Tamu (Parkir OB)', park: [-167.8, -95.64], pts: parkPath(
-    [[-21.4, -226], [-21.4, -152, 9], [-152, -152, 9], [-152, -120]], OBC_TAIL(-120), [-166.46, -95.64]) }, // slot utara: jalur lama (kurva-S lewat −155…−162 menyapu pulau beton x −160)
-  { id: 'STAF-2', dest: 'Parkir OB Control', t0: 22, preset: 'SUV Kantor & Tamu (Parkir OB)', park: [-167.8, -98.17], pts: parkPath(
-    [[-21.4, -226], [-21.4, -166, 9], [-152, -166, 9], [-152, -120]], OBC_TAIL(-120, -155.0), [-166.46, -98.17], 4.5) },
+  // mobil pertama ke petak utara, kedua ke petak selatan (busur mundur petak selatan tidak menyapu petak utara yang terisi)
+  { id: 'STAF-1', dest: 'Parkir OB Control', t0: 0, preset: 'SUV Kantor & Tamu (Parkir OB)', park: obcRoot(-95.70),
+    ...obcReversePark([[-21.4, -226], [-21.4, -152, 9], [-152, -152, 9], [-152, -120]], -120, -95.70) },
+  { id: 'STAF-2', dest: 'Parkir OB Control', t0: 22, preset: 'SUV Kantor & Tamu (Parkir OB)', park: obcRoot(-98.20),
+    ...obcReversePark([[-21.4, -226], [-21.4, -166, 9], [-152, -166, 9], [-152, -120]], -120, -98.20) },
   // OB Modular: dari U-turn X=+254 (menghadap −X) → lajur kiri Z -148,7 → belok kanan r 4,2 ke X 220,95 → slot 220,57
   { id: 'STAF-3', dest: 'Parkir OB Modular (dekat tower)', t0: 11, preset: 'SUV Inspeksi Karantina / Surveyor', park: [220.57, -166.7], pts: parkPath(
     [[-21.4, -226], [-21.4, -152, 9], [-152, -152, 9], [-152, -134, 9], [254, -134, 9.2], [254, -152, 9.2], [242, -152]],
     [[239, -154.15, 8], [229, -148.7, 8], [220.95, -148.7, 4.2], [220.95, -159.0]], [220.57, -165.36]) },
 ];
-// Palang pos jaga yang dilewati mobil staf (dibuka saat mobil staf mendekat): SP_10 menutup lajur masuk OB Modular
-export const STAFF_BARRIERS = [{ id: 'SP_10', x: 220.9, z: -159.5, r: 11 }];
+// Palang pos jaga yang dilewati mobil staf (dibuka saat mobil staf mendekat): SP_10 menutup lajur masuk OB Modular;
+//   §171 👤 SP_9 (pos palang parkir OB Control, digeser user) ikut membuka saat mobil staf lewat / manuver di lorong parkir
+export const STAFF_BARRIERS = [{ id: 'SP_10', x: 220.9, z: -159.5, r: 11 }, { id: 'SP_9', x: -158.4, z: -94.8, r: 11 }];
 
 // ---------- Rute prosedur truk (R1–R6) ----------
 const SMOOTH_ROADS = Object.fromEntries(Object.entries(ROAD_WAYPOINTS).map(([k, wps]) => [k, buildSmoothPath(wps, 14)]));

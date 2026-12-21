@@ -106,12 +106,12 @@ try {
       for (let i = 1; i + 1 < P.length; i++) { const [x, z] = P[i]; const h = Math.atan2(P[i + 1][1] - P[i - 1][1], P[i + 1][0] - P[i - 1][0]);
         const ok = RG.some((r) => x > r[0] && x < r[1] && z > r[2] && z < r[3]);
         if (ok) { (cur ??= []).push([x + Math.sin(h) * 4.3, z - Math.cos(h) * 4.3]); } else if (cur) { if (cur.length > 10) routes.push({ name: `patroli-salip-${++k}`, type: 'pickup', pts: cur }); cur = null; } } }
-    for (const st of J.STAFF_ROUTES) routes.push({ name: st.id, type: 'suv', pts: st.pts });
+    for (const st of J.STAFF_ROUTES) { routes.push({ name: st.id, type: 'suv', pts: st.pts, exact: true }); if (st.rev) routes.push({ name: `${st.id}/mundur`, type: 'suv', pts: st.rev, reverse: true, exact: true }); } // §171 parkir mundur
     const out = { routes: {}, clusters: {}, first: {} };
     let clamps = {};
     for (const rt of routes) {
       const prof = K.PROFILES[rt.type];
-      const tr = P.bakeTrack(rt.pts, prof, { reverse: !!rt.reverse });
+      const tr = P.bakeTrack(rt.pts, prof, { reverse: !!rt.reverse, exactEnd: !!rt.exact });
       clamps[rt.name] = { steer: tr.steerClamp, artic: tr.articClamp, maxArtic: +Math.max(...Array.from(tr.artic).map(Math.abs)).toFixed(1) };
       let bad = 0; const pose = {};
       for (let s = 0; s <= tr.len; s += 1) {

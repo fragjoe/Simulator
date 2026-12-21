@@ -251,11 +251,16 @@ export function createSpawner({ S, parent, cargoType, agents, pool, trackCache, 
   }
   function spawnStaff(r) {
     const veh = takeVehicle('suv', r.preset);
-    const track = bakeCached(`staff-${r.id}`, r.pts, veh.prof, undefined, 'staff');
+    const track = bakeCached(`staff-${r.id}`, r.pts, veh.prof, { exactEnd: true }, 'staff'); // §171 berhenti tepat di titik akhir
     const stops = [];
     const g = gateStop(track, veh.prof);
     if (g !== null) stops.push({ s: g, dwell: 3, kind: 'gate', label: 'Palang gerbang GH' });
-    const a = makeAgent(veh, [{ track, stops, label: `Menuju ${r.dest}`, final: true, park: true }], { kind: 'staff', label: r.id });
+    // §171 parkir mundur (OB Control): maju lewat petak → ganti gigi → mundur ke petak (moncong menghadap jalan)
+    const legs = r.rev
+      ? [{ track, stops, label: `Menuju ${r.dest}`, endDwell: 1.2, endLabel: 'Ganti gigi mundur' },
+        { track: bakeCached(`staff-${r.id}-R`, r.rev, veh.prof, { reverse: true, exactEnd: true }, 'staff'), stops: [], label: `Parkir mundur · ${r.dest}`, final: true, park: true }]
+      : [{ track, stops, label: `Menuju ${r.dest}`, final: true, park: true }];
+    const a = makeAgent(veh, legs, { kind: 'staff', label: r.id });
     agents.push(a);
   }
 

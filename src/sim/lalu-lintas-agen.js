@@ -241,7 +241,8 @@ export function createAgentStep({ S, agents, wState, hopperClaim, bayBusy, doorB
       return;
     }
     if (leg.loop && a.s >= leg.track.len) { a.s -= leg.track.len; junctions.onLoopWrap(a); return; }
-    if (a.s >= leg.track.len - 0.3) {
+    // §171 leg parkir berakhir hampir tepat di ujung (posisi parkir = titik akhir lintasan, mis. ban belakang di stopper)
+    if (a.s >= leg.track.len - (leg.park ? 0.05 : 0.3)) {
       if (leg.park) { a.state = 'park'; a.v = 0; a.status = 'Parkir'; return; }
       if (leg.final) { release(a); return; }
       if (a.v < 0.2) {

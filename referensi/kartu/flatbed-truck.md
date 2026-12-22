@@ -30,3 +30,7 @@ REF-034  flatbed-truck-hino-500-isuzu-giga-semi-trailer-pallet-cargo
   dipakai di  : spek/flatbed-truck.md
   belum jelas : warna armada target dan apakah perlu opsi penutup terpal — ditandai ❓
 ```
+
+
+### Interior kabin, 23 Desember 2026 (§208)
+👤 Revisi interior T dan FT. ❓ Posisi kursi, setir, panel instrumen dan pedal disesuaikan terhadap ambang kaca dan lengkung roda setiap kabin. Ukuran interior adalah perkiraan desain.

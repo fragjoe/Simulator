@@ -250,14 +250,14 @@ export default {
 
     const a = new Asset('portVehicle');
     const mats = {
-      body: paintedPlate(bodyHex, 0.36),
+      body: paintedPlate(bodyHex, 0.28),
       cabInterior: new THREE.MeshStandardMaterial({ color: 0x13171e, roughness: 0.94, metalness: 0.05 }),
       glass: new THREE.MeshStandardMaterial({
-        color: 0x9abfd4,
+        color: 0x54748a,
         roughness: 0.10,
         metalness: 0.22,
         transparent: true,
-        opacity: 0.36,
+        opacity: 0.48,
       }),
       headlamp: new THREE.MeshStandardMaterial({ color: 0xfff8e2, emissive: 0xffecc0, emissiveIntensity: 1.1, roughness: 0.25 }),
       taillamp: new THREE.MeshStandardMaterial({ color: 0xcc2018, emissive: 0xb81812, emissiveIntensity: 0.85, roughness: 0.28 }),

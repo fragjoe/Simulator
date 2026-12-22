@@ -1,9 +1,10 @@
 // Kabin cab-over-engine (COE) modern untuk aset FT Truk Flatbed & Palet Karung (📐 spek/flatbed-truck.md).
 // Mengikuti kualitas kabin halus bulk-truck: profil extrude melengkung, bingkai kaca utuh ber-ceruk interior gelap,
 // kaca samping trapesium miring sejajar pilar A, wiper 3-bagian, spion tanduk, sun visor, strobo atap, & knalpot.
+import { buildTruckInterior } from '../truck-interior.js';
 import * as THREE from 'three';
 import { M } from '../../../core/materials.js';
-import { rbox, cyl, extrude, tube, pipeBetween, arcSeg, BEVEL_PRESET, at, nm, pivot, decal, canvasTexture, mergeStaticByMaterial } from '../../../core/helpers.js';
+import { rbox, cyl, extrude, tube, pipeBetween, BEVEL_PRESET, at, nm, pivot, decal, canvasTexture, mergeStaticByMaterial } from '../../../core/helpers.js';
 
 const PI = Math.PI;
 
@@ -218,29 +219,7 @@ export function buildTruckCab(parent, spec, mats) {
     staticG.add(nm('cabPillarC', at(rbox(0.18, wsH + 0.12, 0.12, mats.cab, BEVEL_PRESET.plate), cabX0 + 0.09, wsMidY, sz * (hw - 0.06))));
   }
 
-  // Interior kokpit di balik kaca transparan: dek interior, dasbor, panel instrumen, setir kanan (RHD), & 2 kursi (R-DETAIL-01)
-  const intW = cabW - 0.26;
-  staticG.add(nm('cabInteriorFloor', at(rbox(cabX1 - cabX0 - 0.34, 0.06, intW, mats.cabInterior, { bevel: 0.004, seg: 1 }), (cabX0 + cabX1) * 0.5 - 0.04, wsY0 - 0.02, 0)));
-  staticG.add(nm('cabDashboard', at(rbox(0.36, 0.20, intW, mats.cabInterior, BEVEL_PRESET.plate), wsMidX - 0.24, wsY0 + 0.06, 0)));
-  const driverZ = hw * 0.44; // 📐 posisi setir kanan truk Hino Indonesia
-  staticG.add(nm('cabGaugeHood', at(rbox(0.24, 0.11, 0.46, M.darkSteel, BEVEL_PRESET.plate), wsMidX - 0.22, wsY0 + 0.19, driverZ)));
-  staticG.add(pipeBetween(new THREE.Vector3(wsMidX - 0.26, wsY0 + 0.04, driverZ), new THREE.Vector3(wsMidX - 0.44, wsY0 + 0.24, driverZ), 0.026, M.darkSteel, 'cabSteeringColumn'));
-  const stWheel = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.020, 10, arcSeg(0.16)), M.rubber);
-  stWheel.position.set(wsMidX - 0.45, wsY0 + 0.23, driverZ);
-  stWheel.rotation.y = PI * 0.5;
-  stWheel.rotation.z = -0.45;
-  staticG.add(nm('cabSteeringWheel', stWheel));
-  const seatBackH = Math.min(0.54, wsH * 0.66);
-  for (const sz of [-1, +1]) {
-    const seatZ = sz * (hw * 0.44);
-    const seatX = cabX0 + 0.50;
-    staticG.add(nm('cabSeatBase', at(rbox(0.46, 0.10, 0.48, M.rubber, BEVEL_PRESET.plate), seatX + 0.12, wsY0 + 0.05, seatZ)));
-    const back = rbox(0.10, seatBackH, 0.46, M.rubber, BEVEL_PRESET.plate);
-    back.position.set(seatX - 0.10, wsY0 + 0.06 + seatBackH * 0.5, seatZ);
-    back.rotation.z = 0.16;
-    staticG.add(nm('cabSeatBack', back));
-    staticG.add(nm('cabSeatHeadrest', at(rbox(0.08, 0.13, 0.26, M.darkSteel, BEVEL_PRESET.plate), seatX - 0.14, wsY0 + 0.06 + seatBackH + 0.075, seatZ)));
-  }
+  buildTruckInterior(staticG, cabLow, mats, { hw, lowTopY, wsY0, wsY1, wsMidX, archCy, archR });
 
   // Bibir karet lengkung roda depan
   for (const sz of [-1, +1]) {

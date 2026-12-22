@@ -32,3 +32,8 @@ REF-014  bulk-grain-truck-tipper-6x4-and-hopper-trailer-portacaba
   diambil     : adaptasi mekanik bak berongga, tailgate, & silinder 4 tingkat dari Portacaba site-shared/machines.js sambil memperbaiki skala dari 3,5 m (toy) ke 2,5 m (nyata) dan menambah ban ganda, terpal anti-hujan, serta varian grain hopper trailer [👤/📐]
   belum jelas : detail bagian bawah mesin/gardan (disederhanakan dengan balok gardan, tangki BBM, tangki udara rem, & kotak aki agar hemat segitiga ❓)
 ```
+
+
+### Interior kabin, 23 Desember 2026 (§208)
+👤 Revisi interior T dan FT. ❓ Posisi kursi, setir, panel instrumen dan pedal disesuaikan terhadap ambang kaca dan lengkung roda setiap kabin. Ukuran interior adalah perkiraan desain.
+👤 Perbaikan khusus `hopperBowl_2`. ❓ Ketebalan proyeksi dinding 12 mm ke dalam agar dimensi luar tetap.

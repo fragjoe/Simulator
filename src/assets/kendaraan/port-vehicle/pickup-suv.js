@@ -1,3 +1,4 @@
+import { shapeBody } from './body-contour.js';
 // Bodi Pikap Double Cabin 4×4 (Patroli ISPS/K3 & Teknisi) dan SUV / MPV Kantor (OB)
 // Dinding samping 1-bagian berlubang jendela (0 pilar menonjol) + kabin berongga dalam (📐 REF-046).
 import * as THREE from 'three';
@@ -165,7 +166,7 @@ export function buildPickupPatrol(parent, spec, opts, mats) {
   }, mats);
   buildWheelArchFlares(staticG, [frontAxleX, rearAxleX], archCy, archR, hw, yBot);
   buildSideMirrors(staticG, { x: 1.02, y: beltY + 0.04, hw: hw - 0.01, tall: false });
-  buildFrontFascia(staticG, lightG, { xFront, yBot, yTop: noseTopY, bodyW, bumperH: 0.24 }, mats);
+  buildFrontFascia(staticG, lightG, { xFront, yBot, yTop: noseTopY, bodyW, style: 'pickup', bumperH: 0.24 }, mats);
   buildRearBumper(staticG, lightG, { xBack, yBot, lampY: 0.96, bodyW, bumperH: 0.22 }, mats);
 
   const tgPivot = pivot('tailgatePivot', xBack + 0.05, bedFloorY + 0.02, 0);
@@ -174,7 +175,6 @@ export function buildPickupPatrol(parent, spec, opts, mats) {
   tgBody.add(nm('pickupTailgatePanel', at(rbox(0.09, tgH, bodyW - bedWallT * 2 - 0.01, mats.body, BEVEL_PRESET.plate), 0, tgH * 0.5, 0)));
   tgBody.add(nm('pickupTailgateCap', at(rbox(0.10, 0.028, bodyW - bedWallT * 2, M.rubber, BEVEL_PRESET.plate), 0, tgH + 0.005, 0)));
   tgBody.add(nm('pickupTailgateHandle', at(rbox(0.03, 0.05, 0.18, M.darkSteel, BEVEL_PRESET.plate), -0.052, tgH - 0.08, 0)));
-  mergeStaticByMaterial(tgBody, 'tailgate');
   tgPivot.add(tgBody);
   parent.add(tgPivot);
 
@@ -234,6 +234,8 @@ export function buildPickupPatrol(parent, spec, opts, mats) {
     buildRoofLightbar(staticG, lightG, { x: 0.18, yBase: roofTopY - 0.01, singleBeacon: true, mode: 'amber' }, mats);
   }
 
+  shapeBody([staticG, glassG, lightG, tgPivot], { hw, beltY, roofTopY, xFront, xBack, hoodX, cabX0, style: 'pickup' });
+  mergeStaticByMaterial(tgBody, 'tailgate');
   mergeStaticByMaterial(staticG, 'pickup');
   parent.add(staticG, glassG, lightG);
   return {
@@ -294,7 +296,7 @@ export function buildOfficeSuv(parent, spec, opts, mats) {
     windows: [
       { pts: [[0.08, winY0], [0.98, winY0], [0.58, winY1], [0.08, winY1]], r: 0.028 },
       { pts: [[-0.92, winY0], [-0.06, winY0], [-0.06, winY1], [-0.92, winY1]], r: 0.028 },
-      { pts: [[-2.08, winY0], [-1.06, winY0], [-1.06, winY1], [-1.96, winY1]], r: 0.028 },
+      { pts: [[-2.05, winY0+0.115], [-1.06, winY0], [-1.06, winY1], [-1.82, winY1]], r: 0.078 },
     ],
     hw, wallT, bevel: 0.022, matBody: mats.body, matGlass: mats.glass,
     name: 'suvSideShell', winPrefix: 'suvSideWin',
@@ -331,14 +333,18 @@ export function buildOfficeSuv(parent, spec, opts, mats) {
   staticG.add(nm('suvSharkFinAntenna', at(rbox(0.18, 0.06, 0.035, M.darkSteel, BEVEL_PRESET.plate), -1.78, roofTopY + 0.025, 0)));
 
   // Garis celah pintu + roof rail + gagang + cladding bawah
-  addDoorOutline(staticG, { x0: 0.01, x1: 1.02, y0: yBot + 0.12, y1: beltY - 0.02, hw });
-  addDoorOutline(staticG, { x0: -0.98, x1: 0.01, y0: yBot + 0.12, y1: beltY - 0.02, hw });
+  addDoorOutline(staticG, { x0: 0.01, x1: 1.02, wheelArch: { ax: frontAxleX, cy: archCy, r: archR }, y0: yBot + 0.12, y1: beltY - 0.02, hw });
+  addDoorOutline(staticG, { x0: -0.98, x1: 0.01, wheelArch: { ax: rearAxleX, cy: archCy, r: archR }, y0: yBot + 0.12, y1: beltY - 0.02, hw });
   for (const sz of [-1, +1]) {
+    // ❓ Pilar B dan C gelap menyambungkan bidang kaca samping.
+    for (const px of [0.01, -0.99]) {
+      staticG.add(nm('suvPillarTrim', at(rbox(0.154, winY1-winY0, 0.014, M.rubber, { bevel: 0 }), px, (winY1+winY0)*0.5, sz*(hw+0.005))));
+    }
     const rz = sz * (hw - 0.24);
     for (const rx of [-1.86, -0.78, 0.30]) {
       staticG.add(nm('roofRailFoot', at(rbox(0.11, 0.06, 0.05, M.darkSteel, BEVEL_PRESET.plate), rx, roofTopY + 0.015, rz)));
     }
-    staticG.add(nm('roofRailBar', at(rbox(2.26, 0.04, 0.045, M.steel, BEVEL_PRESET.plate), -0.78, roofTopY + 0.055, rz)));
+    staticG.add(nm('roofRailBar', at(rbox(2.26, 0.045, 0.052, M.darkSteel, BEVEL_PRESET.plate), -0.78, roofTopY + 0.055, rz)));
     for (const hx of [0.10, -0.78]) {
       staticG.add(nm('doorHandle', at(rbox(0.13, 0.03, 0.032, M.steel, BEVEL_PRESET.plate), hx, beltY - 0.10, sz * (hw + 0.02))));
     }
@@ -373,7 +379,6 @@ export function buildOfficeSuv(parent, spec, opts, mats) {
   liftBody.add(nm('suvLiftgateSpoiler', at(rbox(0.18, 0.055, bodyW - 0.16, mats.body, BEVEL_PRESET.plate), -0.04, 0.03, 0)));
   liftBody.add(nm('suvRearGarnish', at(rbox(0.03, 0.045, bodyW - 0.54, M.steel, BEVEL_PRESET.plate), xBack - rearTopX - 0.03, -winH - 0.08, 0)));
   liftBody.add(nm('suvRearWiper', at(rbox(0.022, 0.022, 0.34, M.rubber, { bevel: 0.003, seg: 1 }), xBack - rearTopX - 0.04, -winH + 0.06, 0.12)));
-  mergeStaticByMaterial(liftBody, 'suvLiftgate');
   liftPivot.add(liftBody);
   const rwGlass = nm('suvRearWinGlass', new THREE.Mesh(new THREE.BoxGeometry(0.016, dH - 0.10, rwW - 0.08), mats.glass));
   rwGlass.position.set((xBack - rearTopX) * 0.5 - 0.008, -winH * 0.5, 0);
@@ -393,7 +398,7 @@ export function buildOfficeSuv(parent, spec, opts, mats) {
   staticG.add(nm('suvRearCargoDeck', at(rbox(1.18, 0.05, bodyW - wallT * 2, mats.cabInterior, BEVEL_PRESET.plate), -1.56, 0.80, 0)));
   buildWheelArchFlares(staticG, [frontAxleX, rearAxleX], archCy, archR, hw, yBot);
   buildSideMirrors(staticG, { x: 0.88, y: beltY + 0.04, hw: hw - 0.01, tall: false });
-  buildFrontFascia(staticG, lightG, { xFront, yBot, yTop: noseTopY, bodyW, bumperH: 0.24 }, mats);
+  buildFrontFascia(staticG, lightG, { xFront, yBot, yTop: noseTopY, bodyW, style: 'suv', bumperH: 0.24 }, mats);
   buildRearBumper(staticG, lightG, { xBack, yBot, lampY: 0.94, bodyW, bumperH: 0.22 }, mats);
 
   if (opts.roleKit === 'patroli') {
@@ -403,6 +408,8 @@ export function buildOfficeSuv(parent, spec, opts, mats) {
     buildRoofLightbar(staticG, lightG, { x: 0.05, yBase: roofTopY - 0.01, singleBeacon: true, mode: 'amber' }, mats);
   }
 
+  shapeBody([staticG, glassG, lightG, liftPivot], { hw, beltY, roofTopY, xFront, xBack, hoodX, style: 'suv' });
+  mergeStaticByMaterial(liftBody, 'suvLiftgate');
   mergeStaticByMaterial(staticG, 'suv');
   parent.add(staticG, glassG, lightG);
   return {

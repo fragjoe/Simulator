@@ -45,7 +45,7 @@ REF-0xx  <nama-file-atau-sumber>
 | `REF-011` | `K` Kapal Curah — Klasifikasi 10 kelas DWT | Infografis (`📷`/`📐`) | `referensi/kartu/bulk-carrier.md` | `curah-kering.md`, `spek/bulk-carrier.md` | Aktif |
 | `REF-012` | Lintas Jenis Kapal & Tongkang — Parameter & 9 kategori | PDF (`📷`/`📐`) | `referensi/kartu/lintas-domain.md` | `curah-kering.md`, `taksonomi.md` | Aktif |
 | `REF-013` | `G` Grab Crane (MHC) — Liebherr LHM 550 & LHM 420 | Datasheet (`📐`/`👤`) | `referensi/kartu/grab-crane.md` | `spek/grab-crane.md` | Aktif |
-| `REF-014` | `T` Truk Curah — Tipper 6×4 & Hopper Trailer 40 ft | Datasheet (`📐`/`👤`) | `referensi/kartu/bulk-truck.md` | `spek/bulk-truck.md` | Aktif |
+| `REF-014` | `T` Truk Curah (§208) — Tipper 6×4 & Hopper Trailer 40 ft | Datasheet (`📐`/`👤`) | `referensi/kartu/bulk-truck.md` | `spek/bulk-truck.md` | Aktif |
 | `REF-015` | `V` Conveyor Tertutup — Hi Roller / Bruks Belt & Bühler / Tramco Chain | Datasheet (`📐`/`👤`) | `referensi/kartu/enclosed-conveyor.md` | `spek/enclosed-conveyor.md` | Aktif |
 | `REF-016` | `S` Silo & Gudang — GSI 40-Series Flat/Hopper & Flat Storage Warehouse | Datasheet (`📐`/`❓`) | `referensi/kartu/grain-silo.md` | `spek/grain-silo.md` | Aktif |
 | `REF-017` | `E` Bucket Elevator — Bühler RGEL / AGI Sweet / Chief (NFPA 61) | Datasheet (`📐`/`👤`) | `referensi/kartu/bucket-elevator.md` | `spek/bucket-elevator.md` | Aktif |
@@ -65,7 +65,7 @@ REF-0xx  <nama-file-atau-sumber>
 | `REF-031` | `BU` Mobile Bagging Unit — Nectar Compac M140 / XL 120 & Chronos Richardson kontainer 20 ft kembar | Datasheet (`📐`/`👤`/`❓`) | `referensi/kartu/bagging-unit.md` | `spek/bagging-unit.md` | Aktif |
 | `REF-032` | `FC` Floating Crane Ponton — Liebherr CBG 300 / CBG 350 ponton baja + spud + hopper & conveyor buang | Datasheet (`📐`/`👤`/`❓`) | `referensi/kartu/floating-crane.md` | `spek/floating-crane.md` | Aktif |
 | `REF-033` | `FL` Forklift Pelabuhan — Hyster H5.0FT / Toyota 8FD50 (3 / 5 / 7 t, mast 2-tingkat, palet karung & FIBC) | Datasheet (`📐`/`👤`/`❓`) | `referensi/kartu/forklift.md` | `spek/forklift.md` | Aktif |
-| `REF-034` | `FT` Truk Flatbed & Palet Karung — Hino 500 6×4, Semi-Trailer 40 ft & Rigid 4×2 7,5 m (palet karung 50 kg / FIBC 1 t) | Datasheet (`📐`/`👤`/`❓`) | `referensi/kartu/flatbed-truck.md` | `spek/flatbed-truck.md` | Aktif |
+| `REF-034` | `FT` Truk Flatbed & Palet Karung (§208) — Hino 500 6×4, Semi-Trailer 40 ft & Rigid 4×2 7,5 m (palet karung 50 kg / FIBC 1 t) | Datasheet (`📐`/`👤`/`❓`) | `referensi/kartu/flatbed-truck.md` | `spek/flatbed-truck.md` | Aktif |
 | `REF-035` | `NB` Pelampung Alur Navigasi — IALA Region A/B (Lateral Kanan/Kiri & Perairan Aman, Ø 2,6–3,0 m, solar LED) | Standar (`📐`/`👤`/`❓`) | `referensi/kartu/nav-buoy.md` | `spek/nav-buoy.md` | Aktif |
 | `REF-036` | `PB` Kapal Pandu (*Pilot Boat*) — Damen Stan Pilot 1505 / 1705 & Safehaven Interceptor 48 (deep-V 13 / 15 / 17 m, COLREG Rule 29) | Datasheet (`📐`/`👤`/`❓`) | `referensi/kartu/pilot-boat.md` | `spek/pilot-boat.md` | Aktif |
 | `REF-037` | `HT` Kapal Tunda Pelabuhan (*ASD Harbor Tug*) — Damen ASD Tug 2411 / 2810 / 2813 (50 / 60 / 80 t BP, azimuth thruster, FiFi-1) | Datasheet (`📐`/`👤`/`❓`) | `referensi/kartu/harbor-tug.md` | `spek/harbor-tug.md` | Aktif |
@@ -77,6 +77,6 @@ REF-0xx  <nama-file-atau-sumber>
 | `REF-043` | `TR` Tumbuhan Jalan & Kantor Pelabuhan — 6 spesies (Ketapang Kencana, Palem Raja, Glodokan Tiang, Tabebuya, Trembesi Parkir, Semak/Pot Kantor) + 4 alas tanam & parameter penuh | Standar (`📐`/`👤`/`❓`) | `referensi/kartu/port-vegetation.md` | `spek/port-vegetation.md` | Aktif |
 | `REF-044` | `PD` Dekorasi & Perlengkapan Pelabuhan — 17 variasi dalam 4 kategori (Cone/Patok/Barikade, Jalan/Rambu/Bollard, K3/Darurat, Halaman Kantor/Utilitas) dalam 1 tab aset | Standar (`📐`/`👤`/`❓`) | `referensi/kartu/port-decor.md` | `spek/port-decor.md` | Aktif |
 | `REF-045` | `SW` Trotoar & Kanstin Jalan Pelabuhan — 4 bentuk (Lurus, Tikungan 90° Fillet, Pulau Median Ujung Bulat, Turunan Zebra Cross Ramp) + parameter penuh | Standar (`📐`/`👤`/`❓`) | `referensi/kartu/sidewalk.md` | `spek/sidewalk.md` | Aktif |
-| `REF-046` | `PV` Kendaraan Staf, Patroli & Servis Pelabuhan — 5 tipe bodi dalam 1 tab (Double Cabin Patroli/Teknisi, SUV Kantor, Van Shuttle/Ambulans, Road Sweeper, Pemadam Ringan) | Standar (`📐`/`👤`/`❓`) | `referensi/kartu/port-vehicle.md` | `spek/port-vehicle.md` | Aktif |
+| `REF-046` | `PV` Kendaraan Staf, Patroli & Servis Pelabuhan — 5 tipe bodi, kontur §207 (Double Cabin Patroli/Teknisi, SUV Kantor, Van Shuttle/Ambulans, Road Sweeper, Pemadam Ringan) | Standar (`📐`/`👤`/`❓`) | `referensi/kartu/port-vehicle.md` | `spek/port-vehicle.md` | Aktif |
 | `REF-047` | `SP` Pos Jaga & Pemeriksaan Pelabuhan — 5 variasi pos kecil (Pemeriksaan + Palang 1 Lajur, Lalu Lintas 360°, Dermaga ISPS, Loket Muatan/Tally, Pejalan Kaki + Turnstile) | Standar (`📐`/`👤`/`❓`) | `referensi/kartu/guard-post.md` | `spek/guard-post.md` | Aktif |
 | `REF-048` | Sistem tali proyek, contoh tunda HT ↔ kapal curah K | 📷 Dua tangkapan layar simulasi dan 👤 arahan pengguna | `referensi/kartu/sistem-tali.md` | `R-ROPE-01` | Aktif |

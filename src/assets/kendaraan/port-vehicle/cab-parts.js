@@ -135,14 +135,14 @@ export function addDoorOutline(staticG, { x0, x1, y0, y1, hw, sides = [-1, +1], 
     const z = sz * (hw + 0.005); // duduk rapat di kulit luar bodi (tidak menabrak list yang terpotong di x0/x1!)
     const y0Back = archTopAt(x0);
     if (y1 - y0Back > 0.06) {
-      staticG.add(nm(name, at(rbox(t, y1 - y0Back, d, M.darkSteel, { bevel: 0.001, seg: 1 }), x0, (y0Back + y1) * 0.5, z)));
+      staticG.add(nm(name, at(rbox(t, y1 - y0Back, d, M.darkSteel, { bevel: 0 }), x0, (y0Back + y1) * 0.5, z)));
     }
     const y0Front = archTopAt(x1);
     if (y1 - y0Front > 0.06) {
-      staticG.add(nm(name, at(rbox(t, y1 - y0Front, d, M.darkSteel, { bevel: 0.001, seg: 1 }), x1, (y0Front + y1) * 0.5, z)));
+      staticG.add(nm(name, at(rbox(t, y1 - y0Front, d, M.darkSteel, { bevel: 0 }), x1, (y0Front + y1) * 0.5, z)));
     }
     if (!wheelArch) {
-      staticG.add(nm(name, at(rbox(x1 - x0 - 0.012, t, d, M.darkSteel, { bevel: 0.001, seg: 1 }), (x0 + x1) * 0.5, y0, z)));
+      staticG.add(nm(name, at(rbox(x1 - x0 - 0.012, t, d, M.darkSteel, { bevel: 0 }), (x0 + x1) * 0.5, y0, z)));
     }
   }
 }
@@ -162,7 +162,7 @@ export function addSideStripe(staticG, { x0, x1, y, h, hw, mat, name = 'safetySt
   for (const [sx0, sx1] of segs) {
     const len = sx1 - sx0, midX = (sx0 + sx1) * 0.5;
     for (const sz of sides) {
-      staticG.add(nm(name, at(rbox(len, h, 0.009, mat, { bevel: 0.002, seg: 1 }), midX, y, sz * (hw + 0.006))));
+      staticG.add(nm(name, at(rbox(len, h, 0.015, mat, { bevel: 0 }), midX, y, sz * (hw + 0.009))));
     }
   }
 }
@@ -325,11 +325,17 @@ export function buildRoofLightbar(staticG, lightParent, { x, yBase, width = 1.05
   lightParent.add(nm('lightbarLensRight', at(rbox(0.20, 0.072, lensW, rightMat, BEVEL_PRESET.plate), x, yBase + 0.105, +width * 0.305)));
 }
 
-export function buildWheelArchFlares(staticG, axles, archCy, archR, hw, bodyBotY) {
+export function buildWheelArchFlares(staticG, axles, archCy, archR, hw, bodyBotY, dualRear = false) {
   const aStart = PI - Math.asin(THREE.MathUtils.clamp((bodyBotY - archCy) / archR, -0.92, 0.92)) - 0.08;
   const aEnd = Math.asin(THREE.MathUtils.clamp((bodyBotY - archCy) / archR, -0.92, 0.92)) + 0.08;
   for (const ax of axles) {
+    // ❓ Pelapis gelap di belakang roda, masuk ke arah sasis agar ban bebas berbelok.
+    const liner = new THREE.Shape();
+    liner.absarc(ax, archCy, archR + 0.012, 0, PI, false);
+    liner.closePath();
     for (const sz of [-1, +1]) {
+      const shell = extrude(liner, 0.022, M.rubber, { bevel: 0, curveSegments: 18 });
+      staticG.add(nm('archLiner', at(shell, 0, 0, sz * (hw - (dualRear && ax < 0 ? 0.62 : 0.51)) - 0.011)));
       const pts = [];
       for (let i = 0; i <= 10; i++) {
         const a = THREE.MathUtils.lerp(aStart, aEnd, i / 10);
@@ -341,32 +347,52 @@ export function buildWheelArchFlares(staticG, axles, archCy, archR, hw, bodyBotY
   }
 }
 
-export function buildFrontFascia(staticG, lightParent, { xFront, yBot, yTop, bodyW, bumperH = 0.24 }, mats) {
-  const hw = bodyW * 0.5;
+// ❓ Asumsi desain orisinal. Koordinat panel di muka mobil berupa [z, y].
+// Ujung lampu ikut lekukan kap sewaktu shapeBody membentuk seluruh kabin.
+export function buildFrontFascia(staticG, lightParent, { xFront, yBot, yTop, bodyW, bumperH, style }, mats) {
+  const hw = bodyW / 2;
+  const suv = style === 'suv', pickup = style === 'pickup';
+  const truck = style === 'fireRescue' || style === 'sweeper';
+  function panel(name, points, front, depth, mat, group = staticG) {
+    const shape = roundedPolyPath(points.map(([z,y]) => [-z,y]), 0.036);
+    const m = extrude(shape, depth, mat, { bevel: 0, curveSegments: 2 });
+    m.rotation.y = PI / 2;
+    group.add(nm(name, at(m, xFront + front - depth, 0, 0)));
+  }
+  const bottom = yBot + bumperH * 0.9;
+  const top = yTop - 0.055;
+  const h = top - bottom;
+  const w = hw * (suv ? 0.49 : pickup ? 0.52 : truck ? 0.46 : 0.42);
+  const foot = w * (suv ? 0.72 : pickup ? 0.94 : truck ? 0.86 : 1.13);
   const bumperY = yBot + bumperH * 0.44;
-  staticG.add(nm('frontBumper', at(rbox(0.15, bumperH, bodyW + 0.03, M.darkSteel, BEVEL_PRESET.rubber), xFront + 0.02, bumperY, 0)));
-  staticG.add(nm('frontLowerIntake', at(rbox(0.03, bumperH * 0.44, bodyW * 0.44, mats.cabInterior, { bevel: 0.003, seg: 1 }), xFront + 0.09, bumperY - 0.02, 0)));
-  staticG.add(nm('frontLicensePlate', at(rbox(0.018, 0.095, 0.38, M.steel, { bevel: 0.003, seg: 1 }), xFront + 0.105, bumperY - 0.01, 0)));
-  for (const sz of [-1, +1]) {
-    lightParent.add(nm('frontFogLamp', at(new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.065, 0.11), mats.headlamp), xFront + 0.095, bumperY - 0.02, sz * (hw - 0.24))));
+  staticG.add(nm('frontBumper', at(rbox(0.15, bumperH, bodyW + 0.03, mats.body, { bevel: 0.055 }), xFront + 0.02, bumperY, 0)));
+  panel('frontLowerIntake', [[-0.57,yBot+0.02],[0.57,yBot+0.02],[0.44,bottom-0.025],[-0.44,bottom-0.025]], 0.099, 0.034, M.rubber);
+  staticG.add(nm('frontLicensePlate', at(rbox(0.018, 0.095, 0.38, M.steel, BEVEL_PRESET.plate), xFront + 0.105, bumperY, 0)));
+  function grille(pad) {
+    return [[-foot-pad,bottom-pad],[foot+pad,bottom-pad],[w+pad,top-h*0.24],[w-0.045+pad,top+pad],[-w+0.045-pad,top+pad],[-w-pad,top-h*0.24]];
   }
-  const grilY0 = bumperY + bumperH * 0.52;
-  const grilY1 = Math.max(grilY0 + 0.20, yTop - 0.06);
-  const grilH = grilY1 - grilY0, grilY = (grilY0 + grilY1) * 0.5, grilW = bodyW * 0.48;
-  const gFrame = buildWindowFrame(grilW + 0.08, grilH + 0.06, 0.034, 0.04, 0.042, M.darkSteel);
-  gFrame.rotation.y = PI / 2;
-  staticG.add(nm('frontGrilleFrame', at(gFrame, xFront + 0.008, grilY, 0)));
-  staticG.add(nm('frontGrilleRecess', at(rbox(0.035, grilH - 0.02, grilW, mats.cabInterior, { bevel: 0.003, seg: 1 }), xFront - 0.006, grilY, 0)));
-  for (let k = 0; k < 3; k++) {
-    const sy = THREE.MathUtils.lerp(grilY0 + 0.045, grilY1 - 0.045, k / 2);
-    staticG.add(nm('frontGrilleSlat', at(rbox(0.03, 0.026, grilW - 0.04, M.steel, BEVEL_PRESET.plate), xFront + 0.016, sy, 0)));
+  panel('frontGrilleFrame', grille(0.025), 0.033, 0.052, pickup ? M.castIron : M.steel);
+  panel('frontGrilleRecess', grille(0), 0.041, 0.016, mats.cabInterior);
+  const rows = pickup ? 2 : truck ? 4 : 3;
+  for (let i = 1; i <= rows; i++) {
+    const t = i/(rows+1);
+    const span = THREE.MathUtils.lerp(foot,w,t) - 0.04;
+    staticG.add(nm('frontGrilleSlat', at(rbox(0.026, pickup ? 0.048 : 0.018, span*2, pickup ? M.steel : M.castIron, BEVEL_PRESET.plate), xFront + 0.045, bottom+t*h, 0)));
   }
-  staticG.add(nm('frontEmblem', at(rbox(0.024, 0.07, 0.14, M.steel, BEVEL_PRESET.plate), xFront + 0.024, grilY, 0)));
-  for (const sz of [-1, +1]) {
-    const lz = sz * (hw - 0.24);
-    staticG.add(nm('headlampHousing', at(rbox(0.055, 0.17, 0.34, M.castIron, BEVEL_PRESET.plate), xFront + 0.004, grilY, lz)));
-    lightParent.add(nm('headlampLens', at(new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.12, 0.20), mats.headlamp), xFront + 0.034, grilY, lz - sz * 0.045)));
-    lightParent.add(nm('frontTurnSignal', at(new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.12, 0.085), mats.amberLight), xFront + 0.034, grilY, lz + sz * 0.105)));
+  staticG.add(nm('frontEmblem', at(rbox(0.024, 0.07, 0.115, M.steel, BEVEL_PRESET.plate), xFront+0.063, bottom+h*0.55, 0)));
+  for (const side of [-1,1]) {
+    const z0 = w+0.015, z1 = hw-0.045;
+    const y = truck ? bottom+0.23 : top-0.045;
+    const rise = suv ? 0.061 : truck ? 0.012 : 0.038;
+    const drop = pickup || truck ? 0.18 : 0.105;
+    const lens = (name, points, front, mat, group) => panel(name,
+      points.map(([u,v]) => [side*(z0+u*(z1-z0)), y+rise*u+v]), front + 0.016, group ? 0.022 : 0.05, mat, group);
+    lens('headlampHousing', [[0,0.04],[1,0.04],[0.92,-drop],[0.24,-drop],[0,-0.045]], 0.032, M.rubber);
+    lens('headlampLens', [[0.04,0.02],[0.93,0.02],[0.86,-0.025],[0.31,-0.035],[0.21,-drop+0.035]], 0.048, mats.headlamp, lightParent);
+    lens('frontTurnSignal', [[0.73,-0.047],[0.9,-0.047],[0.86,-drop+0.016],[0.72,-drop+0.016]], 0.049, mats.amberLight, lightParent);
+    const z = side*(hw-0.205);
+    staticG.add(nm('fogLampTrim', at(rbox(0.048,0.127,0.216,M.rubber,{bevel:0.02}),xFront+0.077,bumperY,z)));
+    lightParent.add(nm('frontFogLamp', at(rbox(0.025,0.038,0.125,mats.headlamp,BEVEL_PRESET.plate),xFront+0.101,bumperY,z)));
   }
 }
 

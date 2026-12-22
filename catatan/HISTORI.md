@@ -1403,3 +1403,29 @@ Atas permintaan user untuk membangun gedung kantor staf pekerja pelabuhan dengan
 - 👤 Saat Client dan Studio dibuka, kekuatan ombak mulai pada 70%. Pengatur tetap 0–100%. Nilai awal permukaan, angka di layar dan penggeser memakai satu sumber di `src/dunia/gelombang.js`.
 - Angka 38% pada §203–204 tetap merekam kondisi uji sebelumnya. Pembagi 0,38 pada gerak kapal mempertahankan kalibrasi semula untuk tiap pilihan ombak.
 - 📐 QC Orca lulus. Dunia WebGPU dan WebGL2 2 menit 8 detik, Viewer 5 detik, pemeriksaan awal 2 menit 10 detik. Client kedua mode menunjukkan 70%, permukaan 0,70, penggeser 0 → 100 → 70. Studio WebGPU membuka Dunia pada 70. Cek dokumen tanpa galat. Uji lalin penuh §202 tidak diulang karena perubahan ini hanya menyentuh nilai awal ombak dan tampilan.
+
+### §207. Kontur bodi armada PV (23 Desember 2026)
+- 📷 Parkiran OB pada gambar Joe memperlihatkan kap datar dan wajah kendaraan yang seragam. 👤 Seluruh lima tipe dan delapan varian PV mendapat revisi bentuk. ❓ Profil bodi dan gaya muka orisinal, lihat REF-046.
+- Bidang lebar perlu dibagi sebelum dilengkungkan. `body-contour.js` membentuk pelat, kaca, lampu dan lis pada penampang yang sama sebelum penggabungan. Pintu geser dan kaca bagasi dibentuk saat tertutup. Pijakan pemadam dipertahankan di posisi semula setelah uji pertama mendeteksi benturan ban. Titik roda, joint, socket dan spesifikasi lalu lintas tetap.
+- 📐 Orca rutin dan khusus PV lulus 8/8, gap 0 m, tanpa benturan yang terdeteksi. Tiga catatan ringan pita bayangan pada ban tunggal, panel samping SUV dan plafon. Maksimum naik dari 54,8 ribu ke 90,2 ribu segitiga, tetap 58 mesh. [Galeri](../out/qc/visual/pv/index.html) berisi tampak serong depan kedelapan varian.
+- QC Dunia sempat kehilangan akses ke Viewer saat pemeriksaan lain berjalan. Uji ulang terpisah lulus tanpa kegagalan. QC visual tambahan enam sudut pada penyapu jalan selesai tanpa galat JS. Cek dokumen tanpa galat.
+
+### §208. Interior FT dan T serta corong kedua T (23 Desember 2026)
+- 👤 Kabin §114 dan §118 memiliki kursi tetapi bagian padat bodi bawah mencapai ambang kaca. Modul kendaraan `truck-interior.js` membuka dua segitiga penutup atas, memasang lantai di atas lengkung roda, pelapis, kursi, sabuk, dasbor, setir kanan, konsol, tuas dan pedal. ❓ Proporsi mengikuti ruang tiap varian. Jika profil ekstrusi berubah, periksa kembali dua segitiga penutup dan bevel.
+- 👤 `T:hopperBowl_2` terlihat transparan karena muka pelat menghadap muatan. Ditambah pelat luar, sisi atas dan bibir bawah dengan orientasi keluar serta bukaan ke flens. ❓ Proyeksi ketebalan 12 mm ke dalam. Corong pertama masih memakai geometri semula sesuai lingkup kode QC.
+- QC rutin Orca dan khusus aset lulus T 4/4 dan FT 3/3, gap 0 m, tanpa temuan besar. Temuan ringan permukaan T 8 dan FT 2. [Galeri pemeriksaan](../out/qc/visual/trucks/index.html).
+- QC Dunia sempat memuat ulang dan percobaan bersamaan mengalami batas waktu. Uji ulang terpisah WebGPU dan WebGL2 lulus. Pemeriksaan visual dari kedua sisi menunjukkan dinding corong kedua utuh. Cek dokumen tanpa galat.
+
+### §209. Rencana varian T dan FT serta material lapangan (23 Desember 2026)
+- 👤 Joe meminta mencatat enam usulan, belum meminta pembuatan. T mencakup truk silo pneumatik, trailer lantai bergerak (Walking Floor), trailer jungkit belakang (End Dump) dan truk bak tinggi berterpal Indonesia. FT mencakup Wing Box dan sasis kontainer 20/40 kaki. ❓ Truk silo diusulkan untuk tepung, perlu rancangan fasilitas penerima dan kecocokan komoditas.
+- Kandidat lain dari diskusi awal ialah truk pakan berulir, trailer tirai samping dan truk boks tertutup.
+- 👤 Pertanyaan lanjutan tentang besi dan material di lapangan. Di layout Dunia, MS sudah memiliki baja gulung, pelat, balok H, besi beton, pipa serta barang berpalet. FT baru menawarkan karung dan jumbo bag. ❓ Usulan terpisah untuk dibahas berupa pilihan muatan FT dari MS, tiang samping dan dek bercekung khusus gulungan. Rak gudang tetap di lapangan. Belum diputuskan.
+
+### §210. Temuan armada dan muatan lapangan (23 Desember 2026)
+- 👤 Joe meminta seluruh usulan dicatat sebagai temuan. [Tujuh kelompok di kotak temuan](temuan.md) meliputi §209, angkutan baja, pilihan muatan FT dari MS, truk crane, angkutan alat berat dan panjang, serta besi tua.
+- ❓ Prioritas yang diusulkan untuk lapangan ialah Stake Flatbed, Coil Carrier, Self Loader Crane dan Lowbed. CT dan LB masih kode sementara. Status Baru berarti menunggu keputusan Joe sebelum pembuatan.
+
+### §211. Ancang-ancang staf, giliran simpang dan rencana animasi truk (23 Desember 2026)
+- 👤 Joe meminta analisis dan dokumentasi. [Pengetahuan gerak kendaraan](../pengetahuan/domain/gerak-kendaraan.md) melanjutkan §165–167, §170 dan §172. 📐 Dalam uji Orca tikungan kanan 90° radius 9 m, SUV dan rigid melebar sama 1,96 m. Eksperimen SUV tetap di lajur sendiri melebar mendekati nol, setir 22,01°. Belum diuji terhadap kanstin dan lalu lintas seluruh terminal.
+- 📐 Pada 160 detik awal Ramai suasana seed 7, STAF-3 menunggu STAF-2 di eSel 5,4 detik. Kedua rute mendekat saat keluar. Tidak cukup bukti untuk menghapus giliran. Data, metode dan batas kesimpulan ada di catatan gerak.
+- ❓ [Rencana armada](../pengetahuan/domain/rencana-armada.md) memperinci §209–210, parameter, gerak di jalan dan saat bekerja, muatan antarobjek serta tahapan uji. Tiga temuan Baru. Belum ada perubahan perilaku simulasi.

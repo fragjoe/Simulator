@@ -1,3 +1,4 @@
+import { shapeBody } from './body-contour.js';
 // Bodi Minibus / Van Shuttle Pekerja & Ambulans K3 (Toyota HiAce Commuter)
 // Dinding samping 1-bagian berlubang jendela + lubang pintu geser nyata tembus ke kabin dalam! (📐 REF-046)
 import * as THREE from 'three';
@@ -125,7 +126,6 @@ export function buildCrewVan(parent, spec, opts, mats) {
   slideDoorG.add(nm('vanSlidingDoorHandle', at(rbox(0.13, 0.032, 0.03, M.darkSteel, BEVEL_PRESET.plate), 0.36, beltY - 0.12, 0.045)));
   const sdWin = buildSlopedSideWindow([[-0.51, winY0], [0.51, winY0], [0.51, winY1], [-0.51, winY1]], 0.036, 0.055, 0.028, { matFrame: M.rubber, matGlass: mats.glass });
   slideDoorG.add(nm('vanSlidingWinFrame', at(sdWin.frameMesh, 0, 0, -0.008)));
-  mergeStaticByMaterial(slideDoorG, 'vanSlidingDoor');
   slidePivot.add(slideDoorG);
   slidePivot.add(nm('vanSlidingWinGlass', at(sdWin.glassMesh, 0, 0, -0.008)));
   parent.add(slidePivot);
@@ -193,9 +193,11 @@ export function buildCrewVan(parent, spec, opts, mats) {
 
   buildWheelArchFlares(staticG, [frontAxleX, rearAxleX], archCy, archR, hw, yBot);
   buildSideMirrors(staticG, { x: 1.88, y: beltY + 0.06, hw: hw - 0.01, tall: true });
-  buildFrontFascia(staticG, lightG, { xFront, yBot, yTop: noseTopY, bodyW, bumperH: 0.24 }, mats);
+  buildFrontFascia(staticG, lightG, { xFront, yBot, yTop: noseTopY, bodyW, style: 'van', bumperH: 0.24 }, mats);
   buildRearBumper(staticG, lightG, { xBack, yBot, lampY: 0.98, bodyW, bumperH: 0.22 }, mats);
 
+  shapeBody([staticG, glassG, lightG, slidePivot], { hw, beltY, roofTopY, xFront, xBack, hoodX, style: 'van' });
+  mergeStaticByMaterial(slideDoorG, 'vanSlidingDoor');
   mergeStaticByMaterial(staticG, 'van');
   parent.add(staticG, glassG, lightG);
   return {

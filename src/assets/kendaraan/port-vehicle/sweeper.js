@@ -1,3 +1,4 @@
+import { shapeBody } from './body-contour.js';
 // Bodi Road Sweeper Curah Kering (Dulevo 5000 / Bucher CityCat — 2 sikat putar + hopper jungkit)
 // Dinding kabin 1-bagian berlubang jendela (0 pilar menonjol) + kabin berongga dalam (📐 REF-046).
 import * as THREE from 'three';
@@ -103,7 +104,7 @@ export function buildRoadSweeper(parent, spec, opts, mats) {
   }, mats);
   buildWheelArchFlares(staticG, [frontAxleX], archCy, archR, hw, yBot);
   buildSideMirrors(staticG, { x: cabX1 - 0.14, y: beltY + 0.06, hw: hw - 0.01, tall: true });
-  buildFrontFascia(staticG, lightG, { xFront: cabX1, yBot, yTop: beltY - 0.06, bodyW, bumperH: 0.24 }, mats);
+  buildFrontFascia(staticG, lightG, { xFront: cabX1, yBot, yTop: beltY - 0.06, bodyW, style: 'sweeper', bumperH: 0.24 }, mats);
   buildRearBumper(staticG, lightG, { xBack: -2.44, yBot: 0.44, lampY: 0.68, bodyW: bodyW - 0.08, bumperH: 0.20 }, mats);
   buildRoofLightbar(staticG, lightG, { x: 1.54, yBase: roofTopY - 0.01, width: 1.08, mode: 'amber' }, mats);
   addSideStripe(staticG, { x0: cabX0 + 0.08, x1: cabX1 - 0.14, y: 0.98, h: 0.075, hw, mat: M.darkSteel, cutXs: [1.04, 2.34] });
@@ -209,6 +210,7 @@ export function buildRoadSweeper(parent, spec, opts, mats) {
   };
   updateHoist(0);
 
+  shapeBody([staticG, glassG, lightG], { hw, beltY, roofTopY, xFront: cabX1, cabX0, style: 'sweeper' });
   mergeStaticByMaterial(staticG, 'sweeper');
   parent.add(staticG, glassG, lightG);
 

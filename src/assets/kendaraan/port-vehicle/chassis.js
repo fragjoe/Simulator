@@ -13,7 +13,7 @@ const DUAL_GAP = 0.045;
 function buildWheelGeometries(wheelR, tireW, { dual = false, lugs = 6 } = {}) {
   const r = wheelR;
   const hw = tireW * 0.5;
-  const rimR = r * 0.55;
+  const rimR = r * (lugs === 6 ? 0.61 : 0.55); // ❓ proporsi velg armada modern
   const offsets = dual ? [-(tireW + DUAL_GAP) * 0.5, +(tireW + DUAL_GAP) * 0.5] : [0];
 
   // Profil ban standar bulk-truck (R-MESH-02 outward-wound: y naik -hw -> +hw, menempel rapat ke rimR)
@@ -56,6 +56,17 @@ function buildWheelGeometries(wheelR, tireW, { dual = false, lugs = 6 } = {}) {
     rm.rotation.x = PI / 2;
     rimG.add(at(rm, 0, 0, dz));
 
+    // ❓ Enam palang per sisi, memakai instans velg yang sama.
+    if (lugs === 6) {
+      for (const side of [-1,1]) {
+        for (let j = 0; j < 6; j++) {
+          const angle = j * PI / 3;
+          const spoke = new THREE.Mesh(new THREE.BoxGeometry(rimR*0.63,0.042,0.035), M.steel);
+          spoke.rotation.z = angle + 0.15;
+          rimG.add(at(spoke, rimR*0.62*Math.cos(angle), rimR*0.62*Math.sin(angle), dz+side*hw*0.69));
+        }
+      }
+    }
     const hb = cyl(r * 0.22, r * 0.24, tireW * 0.84, M.darkSteel);
     hb.rotation.x = PI / 2;
     hubG.add(at(hb, 0, 0, dz));

@@ -38,3 +38,7 @@ REF-046  port-staff-patrol-service-vehicles-5-types
   dipakai di  : spek/port-vehicle.md, src/assets/kendaraan/port-vehicle/
   belum jelas : penempatan massal di parkir OB & jalan Dunia Curah Kering menunggu QC visual user
 ```
+
+### Kontur armada, 23 Desember 2026 (§207)
+
+📷 Tangkapan layar Joe pukul 01.35 memperlihatkan barisan SUV, pikap, minibus dan pemadam di parkiran kantor. 👤 Joe meminta lekukan modern di semua varian PV, termasuk penyapu jalan. ❓ Kelengkungan atap, lebar bahu, bentuk gril dan lampu serta palang velg adalah rancangan orisinal. Dimensi acuan REF-046 tetap dipakai.

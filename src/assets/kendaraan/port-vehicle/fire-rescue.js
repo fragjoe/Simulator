@@ -1,3 +1,4 @@
+import { shapeBody } from './body-contour.js';
 // Bodi Mobil Pemadam Ringan Terminal (Hino 300 / Isuzu Elf Fire 3,5kL, NFPA 61)
 // Dinding kabin 1-bagian berlubang jendela pintu proporsional + jendela kuarter (selaras T),
 // kabin berongga dalam seperti WL, 0 pilar menonjol, & meriam air atap 2 sumbu (📐 REF-046).
@@ -108,7 +109,7 @@ export function buildFireRescue(parent, spec, opts, mats) {
     seats: [{ x: 1.94, baseY: 1.22 }],
   }, mats);
   buildSideMirrors(staticG, { x: cabX1 - 0.14, y: beltY + 0.06, hw: hw - 0.01, tall: true });
-  buildFrontFascia(staticG, lightG, { xFront: cabX1, yBot, yTop: beltY - 0.08, bodyW, bumperH: 0.26 }, mats);
+  buildFrontFascia(staticG, lightG, { xFront: cabX1, yBot, yTop: beltY - 0.08, bodyW, style: 'fireRescue', bumperH: 0.26 }, mats);
   buildRoofLightbar(staticG, lightG, { x: 2.34, yBase: roofTopY - 0.01, width: 1.40, mode: 'redBlue' }, mats);
 
   // 2. Bodi kompartemen pompa & tangki air/busa 3.500 L (tinggi rata kabin 2,44 m)
@@ -236,13 +237,14 @@ export function buildFireRescue(parent, spec, opts, mats) {
   monYaw.add(monPitch);
   parent.add(monYaw);
 
-  buildWheelArchFlares(staticG, [frontAxleX, rearAxleX], archCy, archR, hw, yBot);
+  buildWheelArchFlares(staticG, [frontAxleX, rearAxleX], archCy, archR, hw, yBot, spec.dualRear);
   buildRearBumper(staticG, lightG, { xBack: bX0, yBot: 0.48, lampY: 0.72, bodyW, bumperH: 0.22 }, mats);
   buildRoofLightbar(staticG, lightG, { x: bX0 + 0.14, yBase: bY1 - 0.01, singleBeacon: true, mode: 'redBlue' }, mats);
   addSideStripe(staticG, { x0: cabX0 + 0.08, x1: cabX1 - 0.14, y: 1.06, h: 0.085, hw, mat: mats.stripeYellow, cutXs: [1.66, 2.86] });
   addSideStripe(staticG, { x0: -2.14, x1: -0.84, y: 1.06, h: 0.085, hw, mat: mats.stripeYellow });
   addSideStripe(staticG, { x0: bX0 + 0.08, x1: bX1 - 0.08, y: 2.26, h: 0.085, hw, mat: mats.stripeYellow });
 
+  shapeBody([staticG, glassG, lightG], { hw, beltY, roofTopY, xFront: cabX1, cabX0, style: 'fireRescue' });
   mergeStaticByMaterial(staticG, 'fireRescue');
   parent.add(staticG, glassG, lightG);
   return {

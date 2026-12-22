@@ -25,8 +25,8 @@ const PI = Math.PI;
 const OUTLET_X = 0.84; // lubang bersih corong bawah (ceruk hopperThroatRecess)
 const OUTLET_Z = 0.78;
 
-// Geometri piramida terpancung berongga (corong bawah hopper miring ~38°, winding 100% keluar).
-function buildHopperBowlMesh(lenTop, widTop, lenBot, widBot, height, mat) {
+// Geometri piramida terpancung berongga (corong bawah hopper miring ~38°, sisi dalam menghadap muatan).
+function buildHopperBowlMesh(lenTop, widTop, lenBot, widBot, height, mat, lined) {
   const ax = lenTop * 0.5;
   const az = widTop * 0.5;
   const bx = lenBot * 0.5;
@@ -35,11 +35,22 @@ function buildHopperBowlMesh(lenTop, widTop, lenBot, widBot, height, mat) {
   const b0 = [-bx, 0, -bz], b1 = [+bx, 0, -bz], b2 = [+bx, 0, +bz], b3 = [-bx, 0, +bz];
   const pos = [];
   const quad = (a, b, c, d) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
-  quad(b0, b1, t1, t0);
-  quad(b1, b2, t2, t1);
-  quad(b2, b3, t3, t2);
-  quad(b3, b0, t0, t3);
-  quad(b0, b3, b2, b1); // dasar mulut bawah
+  // 👤 hopperBowl_2: sisi luar menghadap jalan, pelapis dalam menghadap muatan.
+  // ❓ Tebal proyeksi pelat 12 mm ke dalam agar batas luar dan flens tetap.
+  const top = [t0,t1,t2,t3], bottom = [b0,b1,b2,b3];
+  const inset = ([x,y,z]) => [x-Math.sign(x)*0.012,y,z-Math.sign(z)*0.012];
+  const innerTop = lined ? top.map(inset) : top;
+  const innerBottom = lined ? bottom.map(inset) : bottom;
+  for (let i=0; i<4; i++) {
+    const j=(i+1)%4;
+    quad(innerBottom[i],innerBottom[j],innerTop[j],innerTop[i]);
+    if (lined) {
+      quad(bottom[j],bottom[i],top[i],top[j]);
+      quad(top[j],top[i],innerTop[i],innerTop[j]);
+      quad(bottom[i],bottom[j],innerBottom[j],innerBottom[i]);
+    }
+  }
+  if (!lined) quad(b0,b3,b2,b1);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.computeVertexNormals();
@@ -127,7 +138,7 @@ export function buildHopperTrailer(parent, cfg, mats, { showCargo = true, grain 
 
   for (let i = 0; i < hopperCenters.length; i++) {
     const hx = hopperCenters[i];
-    const bowl = buildHopperBowlMesh(2.80, bodyW - wallT * 2 + 0.04, 0.92, 0.86, bowlH + 0.04, mats.hopperBody);
+    const bowl = buildHopperBowlMesh(2.80, bodyW - wallT * 2 + 0.04, 0.92, 0.86, bowlH + 0.04, mats.hopperBody, i === 1);
     bowl.position.set(hx, hopperBotY, 0);
     trailerStatic.add(nm(`hopperBowl_${i + 1}`, bowl));
 

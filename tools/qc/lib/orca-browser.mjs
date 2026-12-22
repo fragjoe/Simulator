@@ -85,6 +85,12 @@ export async function ensureServer(preferredPort = 5173) {
   };
 }
 
+// Alamat pembuka yang memasang perekam error sebelum halaman tujuan dimuat (lihat buka.html).
+function recordedUrl(url) {
+  const u = new URL(url);
+  return `${u.origin}/tools/qc/lib/buka.html?ke=${encodeURIComponent(u.pathname + u.search + u.hash)}`;
+}
+
 function makeLocator(page, steps) {
   const resolveExpr = `((steps) => {
     let nodes = [document];
@@ -195,6 +201,8 @@ class OrcaPage {
     this.listeners = { console: [], pageerror: [], response: [] };
     this.initScripts = [];
     this.seenConsole = 0;
+    this.recorded = new Set(); // teks yang sudah dicatat perekam, agar tidak terhitung dua kali dari konsol Orca
+    this.unheard = []; // error tanpa pendengar
     this.closed = false;
     this.mouse = {
       click: async (x, y) => {
@@ -204,13 +212,53 @@ class OrcaPage {
   }
 
   on(event, fn) {
-    if (this.listeners[event]) this.listeners[event].push(fn);
+    if (!this.listeners[event]) return;
+    this.listeners[event].push(fn);
+    // Error yang datang sebelum pendengar dipasang tetap disampaikan.
+    const early = this.unheard.filter((m) => m.event === event);
+    this.unheard = this.unheard.filter((m) => m.event !== event);
+    for (const m of early) fn(m.payload);
   }
 
   async addInitScript(fn) {
     this.initScripts.push(fn);
   }
 
+  _emit(event, payload, text, isError = true) {
+    const fns = this.listeners[event];
+    if (fns.length && !this.closing) for (const fn of fns) fn(payload);
+    else if (isError) this.unheard.push({ event, payload, text });
+  }
+
+  _emitConsole(type, text) {
+    this._emit('console', { type: () => type, text: () => text }, text, type === 'error');
+  }
+
+  // Teruskan catatan perekam di halaman. null = perekam hilang karena halaman memuat ulang sendiri (live reload).
+  async _deliver(log) {
+    if (!log) {
+      const text = 'Halaman memuat ulang sendiri saat QC (ada berkas yang berubah). Error di awalnya mungkin terlewat, ulangi QC.';
+      this._emit('pageerror', new Error(text), text);
+      await runOrca(['eval', '--page', this.pageId, '--expression', "import('/tools/qc/lib/perekam-error.js').then(() => 1)", '--json']);
+      return;
+    }
+    for (const { kind, text } of log) {
+      this.recorded.add(text.slice(0, 80));
+      if (kind === 'uncaught') this._emit('pageerror', new Error(text), text);
+      else if (kind === 'http') {
+        const [status, url] = text.split(' ');
+        this._emit('response', { status: () => Number(status), url: () => url }, `HTTP ${text}`);
+      } else this._emitConsole(kind, text);
+    }
+  }
+
+  async _syncRecorder() {
+    if (this.closed) return;
+    const res = await runOrca(['eval', '--page', this.pageId, '--expression', 'JSON.stringify(window.__qcDrain?.() ?? null)', '--json']);
+    await this._deliver(JSON.parse(res?.result ?? 'null'));
+  }
+
+  // Konsol Orca melengkapi perekam dengan pesan dari browser sendiri, misalnya peringatan GPU.
   async _syncConsole() {
     if (this.closed) return;
     try {
@@ -221,11 +269,8 @@ class OrcaPage {
         const e = entries[i];
         const level = String(e.level || e.type || 'log').toLowerCase();
         const text = e.text || e.message || JSON.stringify(e);
-        const msgObj = { type: () => (level === 'warn' ? 'warning' : level), text: () => text };
-        for (const fn of this.listeners.console) fn(msgObj);
-        if (level === 'error' && /uncaught|exception|typeerror|referenceerror|syntaxerror/i.test(text)) {
-          for (const fn of this.listeners.pageerror) fn(new Error(text));
-        }
+        if (this.recorded.has(text.slice(0, 80))) continue;
+        this._emitConsole(level === 'warn' ? 'warning' : level, text);
       }
       this.seenConsole = entries.length;
     } catch {
@@ -247,19 +292,18 @@ class OrcaPage {
   async goto(url) {
     // Normalisasi 127.0.0.1 -> localhost bila port sama dengan baseUrl agar origin seragam
     const normUrl = url.replace(/^http:\/\/127\.0\.0\.1:/, 'http://localhost:');
-    await runOrca(['goto', '--page', this.pageId, '--url', normUrl, '--json']);
+    await this._syncRecorder(); // jangan sampai error halaman sebelumnya hilang
+    await runOrca(['goto', '--page', this.pageId, '--url', recordedUrl(normUrl), '--json']);
     await runOrca(['wait', '--page', this.pageId, '--load', 'load', '--json']);
     this.seenConsole = 0;
+    await this._syncRecorder();
     await this._runInitScripts();
     await this._syncConsole();
   }
 
   async reload() {
-    await runOrca(['reload', '--page', this.pageId, '--json']);
-    await runOrca(['wait', '--page', this.pageId, '--load', 'load', '--json']);
-    this.seenConsole = 0;
-    await this._runInitScripts();
-    await this._syncConsole();
+    const res = await runOrca(['eval', '--page', this.pageId, '--expression', 'location.href', '--json']);
+    await this.goto(res.result);
   }
 
   async waitForTimeout(ms) {
@@ -281,19 +325,25 @@ class OrcaPage {
   }
 
   async evalExpression(expression, { timeout = 120000 } = {}) {
+    // Beri satu giliran setelah perintah selesai, supaya error yang menyusul ikut terbaca sebelum hasil dinilai.
     const wrapped = `(async () => {
+      let __r;
       try {
         const __v = await (${expression});
-        return JSON.stringify({ ok: true, value: __v === undefined ? null : __v });
+        __r = { ok: true, value: __v === undefined ? null : __v };
       } catch (e) {
-        return JSON.stringify({ ok: false, error: e?.stack || e?.message || String(e) });
+        __r = { ok: false, error: e?.stack || e?.message || String(e) };
       }
+      await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
+      __r.log = window.__qcDrain?.() ?? null;
+      return JSON.stringify(__r);
     })()`;
     const res = await runOrca(['eval', '--page', this.pageId, '--expression', wrapped, '--json'], { timeout });
-    await this._syncConsole();
     const raw = res?.result;
-    if (typeof raw !== 'string') return raw;
-    const parsed = JSON.parse(raw);
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : null;
+    if (parsed) await this._deliver(parsed.log);
+    await this._syncConsole();
+    if (!parsed) return raw;
     if (!parsed.ok) throw new Error(parsed.error);
     return parsed.value;
   }
@@ -329,8 +379,19 @@ class OrcaPage {
 
   async close() {
     if (this.closed) return;
+    this.closing = true; // hasil sudah dinilai: error yang tersisa dicetak sendiri dan menggagalkan QC
+    try {
+      await this._syncRecorder();
+    } catch (err) {
+      this.unheard.push({ event: 'pageerror', text: `Perekam error tidak terbaca: ${err.message}` });
+    }
     await this._syncConsole();
     this.closed = true;
+    if (this.unheard.length) {
+      console.log(`[FAIL] ${this.unheard.length} error halaman di luar penilaian QC:`);
+      for (const m of this.unheard.slice(0, 10)) console.log(`  - ${m.text}`);
+      process.exitCode = 1;
+    }
     try {
       await runOrca(['tab', 'close', '--page', this.pageId, '--json']);
     } catch {
@@ -347,7 +408,7 @@ export async function launchOrcaBrowser({ port = 5173 } = {}) {
     port: server.port,
     async newPage({ url } = {}) {
       const target = url || `${server.baseUrl}/tools/qc/runner.html`;
-      const created = await runOrca(['tab', 'create', '--url', target, '--json']);
+      const created = await runOrca(['tab', 'create', '--url', recordedUrl(target), '--json']);
       const pageId = created?.browserPageId || created?.tab?.browserPageId || created?.pageId;
       if (!pageId) throw new Error(`Gagal membaca browserPageId dari orca tab create: ${JSON.stringify(created)}`);
       await runOrca(['wait', '--page', pageId, '--load', 'load', '--json']);

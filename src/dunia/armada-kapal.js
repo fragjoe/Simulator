@@ -31,7 +31,9 @@ export function buildArmadaKapal(assets, { shipClass = 'Panamax', cargoType = 'G
       grainType: cargoType,
       showSea: false,
     });
-    mainShip.root.position.set(-25, 0, Z_FENDER + SHIP_HALF_BEAM.Barge);
+    // x = 10: tepat di antara dua MHC (−32 & +52) → palka 3 & 1 dalam jangkauan. Di −25 capit G2 meleset 16,6 m & menggali
+    //   dinding tongkang (📐 §198)
+    mainShip.root.position.set(10, 0, Z_FENDER + SHIP_HALF_BEAM.Barge);
   } else {
     const presetName = shipClass === 'Supramax'
       ? 'Ultramax 63k DWT (Supramax · 4 Crane Grab)'

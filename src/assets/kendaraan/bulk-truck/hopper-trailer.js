@@ -17,10 +17,13 @@ import {
   mergeStaticByMaterial,
 } from '../../../core/helpers.js';
 import { createBulkCargoVolume } from '../../../komponen/bulk-cargo.js';
+import { createGrainStream } from '../../../komponen/aliran-biji.js';
 import { createWheelSet, buildRollTarp, buildCurvedTandemFender, createReflectorTexture, createBogie, WHEEL_R, FIFTH_PITCH_DY } from './cab.js';
 export const ARTIC_MAX = 70; // 📐 belok tajam semitrailer di plasa/simpang; dicek R-COLL-03 (kabin & spakbor)
 
 const PI = Math.PI;
+const OUTLET_X = 0.84; // lubang bersih corong bawah (ceruk hopperThroatRecess)
+const OUTLET_Z = 0.78;
 
 // Geometri piramida terpancung berongga (corong bawah hopper miring ~38°, winding 100% keluar).
 function buildHopperBowlMesh(lenTop, widTop, lenBot, widBot, height, mat) {
@@ -51,7 +54,7 @@ function buildHopperBowlMesh(lenTop, widTop, lenBot, widBot, height, mat) {
 // kingpin hanya ±8 cm di atas spakbor tandem traktor (R-COLL-03); puncak/kaki ramp 5 % hanya butuh ±2,9°).
 export const TRAILER_PITCH_MAX = 4;
 
-export function buildHopperTrailer(parent, cfg, mats, { showCargo = true, fifthTilt = null } = {}) {
+export function buildHopperTrailer(parent, cfg, mats, { showCargo = true, grain = 'Gandum', fifthTilt = null } = {}) {
   const {
     fifthX,       // +2.75 m (pusat kingpin di atas fifth wheel traktor)
     fifthY,       // 1.24 m
@@ -120,7 +123,7 @@ export function buildHopperTrailer(parent, cfg, mats, { showCargo = true, fifthT
   const hopperCenters = [-3.90, -6.70]; // [-5.30..-2.50] & [-8.10..-5.30] -> 0 celah ke dek depan/belakang & divider!
   const bowlH = tubYBot - hopperBotY; // 0.88 m
   const trapGates = [];
-  const pourMeshes = [];
+  const streams = [];
 
   for (let i = 0; i < hopperCenters.length; i++) {
     const hx = hopperCenters[i];
@@ -135,7 +138,7 @@ export function buildHopperTrailer(parent, cfg, mats, { showCargo = true, fifthT
     for (const dz of [-0.44, +0.44]) {
       trailerStatic.add(nm(`hopperOutletFrame_${i + 1}`, at(rbox(0.86, 0.08, 0.10, M.darkSteel, BEVEL_PRESET.plate), hx, hopperBotY, dz)));
     }
-    trailerStatic.add(nm(`hopperThroatRecess_${i + 1}`, at(rbox(0.84, 0.02, 0.78, mats.cabInterior, { bevel: 0.002, seg: 1 }), hx, hopperBotY + 0.015, 0)));
+    trailerStatic.add(nm(`hopperThroatRecess_${i + 1}`, at(rbox(OUTLET_X, 0.02, OUTLET_Z, mats.cabInterior, { bevel: 0.002, seg: 1 }), hx, hopperBotY + 0.015, 0)));
 
     // 2 rel pemandu geser memanjang + palang stopper belakang + gantungan ke dinding hopper agar pintu tidak pernah melayang (R-MATE-01)
     const railLen = 1.92;
@@ -182,14 +185,11 @@ export function buildHopperTrailer(parent, cfg, mats, { showCargo = true, fifthT
     trailerPivot.add(gate);
     trapGates.push(gate);
 
-    // Aliran tuang biji vertikal ke lubang terima bawah (berhenti tepat di y = 0.02 m!)
-    const pGeo = new THREE.CylinderGeometry(0.28, 0.44, hopperBotY - 0.04, 10, 1, true);
-    pGeo.translate(0, -(hopperBotY - 0.04) * 0.5, 0);
-    const pMesh = nm(`hopperCargoPour_${i + 1}`, new THREE.Mesh(pGeo, mats.grain));
-    pMesh.position.set(hx, hopperBotY - 0.02, 0);
-    pMesh.visible = false;
-    trailerPivot.add(pMesh);
-    pourMeshes.push(pMesh);
+    // Aliran tuang (§202) lewat lubang corong 0,84 × 0,78 m; lebar X mengikuti bagian yang sudah dilewati pintu geser
+    const stream = createGrainStream({ name: `hopperCargoPour_${i + 1}`, grain, shape: { x: OUTLET_X, z: OUTLET_Z }, v0: 1.5, dust: 0.6, seed: 13 + i }); // ❓ 1,5 m/s
+    stream.group.position.set(hx, hopperBotY - 0.02, 0);
+    trailerPivot.add(stream.group);
+    streams.push(stream);
   }
 
   // --- 4. Rangka Tandem Belakang Trailer (menempel rapat 0 celah ke dek belakang!), Spakbor ber-braket, Tangga & Platform ---
@@ -371,6 +371,8 @@ export function buildHopperTrailer(parent, cfg, mats, { showCargo = true, fifthT
   let pitchDeg = 0; // + = ekor trailer turun (puncak ramp), - = ekor naik (kaki ramp)
   let lgFrac = 0;
 
+  const isPouring = () => cargoEnabled && gateFrac > 0.10 && cargoLvl > 0.04;
+
   const sync = () => {
     const pitchRad = THREE.MathUtils.degToRad(pitchDeg);
     trailerPivot.rotation.set(0, THREE.MathUtils.degToRad(artDeg), pitchRad);
@@ -383,16 +385,15 @@ export function buildHopperTrailer(parent, cfg, mats, { showCargo = true, fifthT
     lgLowerG.position.y = THREE.MathUtils.lerp(0.46, 0.0, lgFrac);
 
     // 2 pintu geser corong bawah + aliran tuang biji
-    const pouring = cargoEnabled && gateFrac > 0.10 && cargoLvl > 0.04;
     for (let i = 0; i < trapGates.length; i++) {
       const g = trapGates[i];
       g.position.x = g.userData.baseX - gateFrac * 0.88;
-      const pm = pourMeshes[i];
-      pm.visible = pouring;
-      if (pouring) {
-        const s = THREE.MathUtils.clamp(gateFrac, 0.2, 1.0) * Math.sqrt(cargoLvl);
-        pm.scale.set(s, 1, s);
-      }
+      // tepi pintu (setengah lebar 0,47) bergeser ke -X, jadi lubang terbuka mulai dari sisi +X
+      const gap = Math.min(OUTLET_X, gateFrac * 0.88 - 0.47 + OUTLET_X / 2);
+      if (isPouring() && gap > 0.04) {
+        streams[i].group.position.x = g.userData.baseX + OUTLET_X / 2 - gap / 2;
+        streams[i].set({ flow: Math.min(1, 0.5 + cargoLvl), shape: { x: gap, z: OUTLET_Z } });
+      } else streams[i].set({ flow: 0 });
     }
 
     for (const cv of cargoVolumes) {
@@ -403,6 +404,8 @@ export function buildHopperTrailer(parent, cfg, mats, { showCargo = true, fifthT
   sync();
 
   return {
+    streams,
+    cargoVolumes,
     trailerPivot,
     lgLowerG,
     wheelSet,
@@ -443,7 +446,7 @@ export function buildHopperTrailer(parent, cfg, mats, { showCargo = true, fifthT
       artDeg,
       pitchDeg,
       lgFrac,
-      pouring: cargoEnabled && gateFrac > 0.10 && cargoLvl > 0.04,
+      pouring: isPouring(),
     }),
   };
 }

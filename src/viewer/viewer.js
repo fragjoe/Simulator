@@ -54,6 +54,7 @@ import sidewalk from '../assets/infrastruktur/sidewalk/index.js';
 import portVehicle from '../assets/kendaraan/port-vehicle/index.js';
 import guardPost from '../assets/properti/guard-post/index.js';
 import { createDryBulkWorld, LAYOUT_PRESETS, WORLD_QUICK_VIEWS } from '../dunia/index.js';
+import { DEFAULT_WAVES_PERCENT } from '../dunia/gelombang.js';
 import { setupSimUi } from './sim-ui.js';
 
 const REGISTRY = [
@@ -288,7 +289,7 @@ const state = {
   worldCutawaySilo3: false,
   worldShowRoutes: false,
   worldTide: 0,
-  worldWaves: 38,
+  worldWaves: DEFAULT_WAVES_PERCENT,
   worldReflection: 1,
 };
 const isWorldMode = () => state.mode === 'Dunia';

@@ -77,6 +77,9 @@ function computeSpec(p) {
   const turretZ = gauge / 2 - 6.0; // turret selalu 6 m di belakang rel laut → jangkauan sama di kedua gauge
   const boomLen = 28.5; // 📐 Vigan NIV 600
   const carrierH = { pneumatic: 0.92, chainLeg: 0.8, screw: 1.32 }[type];
+  const armLen = 22.0, pneuOuterLen = 15.4, nozzleH = 0.6;
+  const teleMax = 6.0;     // ❓ langkah teleskopik
+  const teleOverlap = 1.4; // ❓ sisa pipa dalam di dalam pipa luar saat memanjang penuh (R-KIN-02)
   return {
     type,
     gauge,
@@ -93,9 +96,11 @@ function computeSpec(p) {
     outY: 1.2, // 👤 tinggi feedIn V Conveyor
     pivotY,
     boomLen,
-    armLen: 22.0, // ❓ lengan vertikal (spek §2.3)
-    pneuOuterLen: 15.4,
-    pneuInnerLen: 7.4,
+    armLen, // ❓ lengan vertikal (spek §2.3)
+    pneuOuterLen,
+    teleMax,
+    teleOverlap,
+    pneuInnerLen: armLen - nozzleH - pneuOuterLen + teleMax + teleOverlap, // dihitung dari pose memanjang penuh → tidak pernah lepas
     bootH: 1.6,
     feederH: 1.2,
     luffCylX: 1.0,
@@ -276,7 +281,7 @@ export default {
     });
     if (type === 'pneumatic') {
       a.addJoint('armTelescope', {
-        label: 'Pipa teleskopik', type: 'fn', min: 0, max: 6, value: 0, unit: 'm',
+        label: 'Pipa teleskopik', type: 'fn', min: 0, max: S.teleMax, value: 0, unit: 'm',
         apply: (v) => { st.tele = v; refreshArm(); },
       });
     }

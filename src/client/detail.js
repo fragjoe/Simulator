@@ -1,7 +1,7 @@
 import { Box3, BufferAttribute, Vector3 } from 'three';
 
 // ❓ asumsi: batas kelompok detail, yaitu diagonal bagian dalam meter, dari besar ke kecil.
-const LIMITS = [3.2, 1.6, 1.1, 0.8, 0.55, 0.4, 0.28, 0.2, 0.14, 0.1, 0.07, 0.05];
+export const LIMITS = [3.2, 1.6, 1.1, 0.8, 0.55, 0.4, 0.28, 0.2, 0.14, 0.1, 0.07, 0.05];
 export const newBins = () => Array.from({ length: LIMITS.length + 1 }, () => []);
 export function binOf(size) {
   const i = LIMITS.findIndex(limit => size >= limit);
@@ -10,7 +10,7 @@ export function binOf(size) {
 // Urutkan segitiga benda berulang per potongan yang saling menempel, dari besar ke kecil.
 export function sortInstanced(mesh) {
   const g = mesh.geometry, p = g.attributes.position, n = g.index?.count ?? p.count;
-  if (mesh.userData.detailCounts || n < 900 || n / 3 * mesh.count < 15000 || g.groups.length || g.drawRange.count !== Infinity) return;
+  if (mesh.userData.detailCounts || n < 900 || n / 3 * mesh.count < 4000 || g.groups.length || g.drawRange.count !== Infinity) return;
   const at = i => g.index ? g.index.getX(i) : i;
   const ids = new Map(), parent = [], corner = new Uint32Array(n);
   const find = i => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
@@ -52,7 +52,7 @@ export function createClientDetail(root) {
     const g = node.geometry;
     // Mesh gabungan (gabung.js) sudah diurutkan dari besar ke kecil.
     if (node.userData.detailCounts) {
-      items.push({ g, node, counts: node.userData.detailCounts });
+      items.push({ g, node, counts: node.userData.detailCounts, far: node.userData.farShapes });
       return;
     }
     if (!node.isMesh || node.isInstancedMesh || !parts?.length || seen.has(g) ||
@@ -85,7 +85,8 @@ export function createClientDetail(root) {
   root.traverse(register);
   // Kendaraan baru masuk kolam pada saat dibutuhkan.
   const registered = new WeakSet();
-  return (camera, factor, agents) => {
+  // full = gambar semuanya, dipakai saat peta bayangan bangunan dibekukan.
+  return (camera, factor, agents, full = false) => {
     for (const a of agents) {
       const holder = a.veh.holder;
       if (!registered.has(holder)) {
@@ -93,15 +94,18 @@ export function createClientDetail(root) {
         registered.add(holder);
       }
     }
-    for (const { g, node, counts } of items) {
+    for (const { g, node, counts, far } of items) {
       const sphere = node.isInstancedMesh ? node.boundingSphere : g.boundingSphere;
       center.copy(sphere.center).applyMatrix4(node.matrixWorld);
       const scale = node.matrixWorld.getMaxScaleOnAxis();
       const distance = Math.max(0, center.distanceTo(camera.position) - sphere.radius * scale);
-      const min = distance / (factor * scale);
+      const min = full ? 0 : distance / (factor * scale);
       const tier = binOf(min);
-      g.setDrawRange(0, counts[tier]);
-      if (node.userData.detailCounts) node.visible = counts[tier] > 0;
+      // Bentuk sederhana dari jauh (jarak-jauh.js), saat petaknya tampil paling besar satu piksel.
+      const shape = far?.findLast(f => f.cell <= min);
+      const start = shape?.start ?? 0, end = (shape?.counts ?? counts)[tier];
+      g.setDrawRange(start, end - start);
+      if (node.userData.detailCounts) node.visible = end > start;
     }
   };
 }

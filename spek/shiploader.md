@@ -68,7 +68,7 @@ Sudut khas: boom kerja `-12°..+15°` (`📐` Qinhuangdao), parkir `+70°` (`❓
 | `towBar` | Batang tarik | Pipa + 2 pin | Portal ↔ tripper | `darkSteel` | `📐` |
 | `accessStairs` | Tangga & bordes | Tangga miring kaki portal → bordes → tangga pilon berkurung → kabin & boom | Portal & pilon | `grating`, `safetyYel` | `📐` |
 | `cableReel` | Gulungan kabel listrik | Drum kabel besar + kabel ke parit dermaga | Kaki darat portal | `darkSteel`, `rubber` | `📐` umum alat rel |
-| `grainFlow` | Aliran biji | Tirai biji di chute & kerucut tumpukan kecil di bawah rok | Ujung chute | `grainMat` | `📐` R-BULK-01 |
+| `grainFlow` | Aliran biji | Kolom `grainPour` dari `src/komponen/aliran-biji.js`, bulat Ø 0,79 m di mulut dalam chute Ø 0,84 m (§202) | Ujung chute, jatuh sampai permukaan biji di palka | `grainMat` | `📐` R-BULK-01 |
 
 ## 5. Palet (`R-LOOK-01`) — `❓` semua (belum ada foto)
 
@@ -101,7 +101,7 @@ Sudut khas: boom kerja `-12°..+15°` (`📐` Qinhuangdao), parkir `+70°` (`❓
 | `boomShuttle` | Geser ujung boom | `pos` | rel dalam boom | `0 .. 6 m` | `~0,3 m/dtk` | `❓` |
 | `chuteTelescope` | Panjang chute | `fn` | sendi gantung `headChute` (selalu tegak) | `0 .. 1` (3 → 16 m) | `~0,3 m/dtk` | `📐`/`❓` |
 | `chuteKick` | Ayun chute (kick) | `rot` | sendi gantung | `-15° .. +15°` | lambat | `📐` Neuero |
-| `cargoFlow` | Aliran biji | `fn` | sabuk + tirai biji | `0 .. 1` | — | `📐` |
+| `cargoFlow` | Aliran biji | `fn` | sabuk + kolom biji | `0 .. 1` | — | `📐` |
 
 **`demo(t)`:** parkir (boom naik +70°, slew 90° sejajar dermaga) → jalan ke palka → slew ke laut → luff turun ke ~0° → chute memanjang → aliran biji (sabuk & idler berputar) → berhenti → chute memendek → luff naik → slew balik parkir (= skenario hujan) [`📐` model-domain].
 

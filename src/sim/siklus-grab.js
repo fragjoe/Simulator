@@ -76,7 +76,10 @@ export function buildGrabCycle(u, hold, hopperId, period, delay, { ship, shipKey
   const kk = calib[ck] || (calib[ck] = { hold: solveSlewLuff(G, gm, hp, 'slew', 'luff', 25, 75), hop: solveSlewLuff(G, gm, inl, 'slew', 'luff', 25, 75) });
   const S = kk.hold.s; const L = kk.hold.l; const S2 = kk.hop.s; const L2 = kk.hop.l;
   const pH = { jS: 'slew', s: S, jL: 'luff', l: L }; const pP = { jS: 'slew', s: S2, jL: 'luff', l: L2 };
-  const yT = Math.max(hp.y, inl.y) + 6; // tinggi lintas di atas ambang palka & corong
+  // tinggi lintas: di atas ambang palka & corong, dan di atas puncak crane kapal bila ada (§198, Supramax/Handysize)
+  let craneTop = -Infinity; const cb = new THREE.Box3();
+  if (ship.craneStow?.length) ship.root.traverse((o) => { if (/^deckCraneHouse_/.test(o.name)) craneTop = Math.max(craneTop, cb.setFromObject(o).max.y); });
+  const yT = Math.max(hp.y + 6, inl.y + 6, craneTop + 5); // ❓ +5 m: kapal naik ±2 m saat muatan berkurang
   const level = () => ship.get(`cargoHold${hold}`) ?? ship.get('cargoLevel') ?? 0.5;
   const yDig = () => hp.y - 2.5 - (0.85 - level()) * 9; // ❓ permukaan muatan turun ±9 m dari penuh ke kosong
   const hT = Math.max(hoistFor(G, gm, 'hoist', yT, pH), 4.5); const hT2 = Math.max(hoistFor(G, gm, 'hoist', yT, pP), 4.5);

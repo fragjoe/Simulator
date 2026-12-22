@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 
 const DEG2RAD = Math.PI / 180;
+const _point = new THREE.Vector3();
 
 /**
  * Buat mesh volume curah kering dinamis yang mengikuti bentuk rongga wadahnya.
@@ -197,5 +198,28 @@ export function createBulkCargoVolume({
   // Inisialisasi awal di level 0.85 agar bounding box langsung valid
   setLevel(0.85);
 
-  return { mesh, setLevel };
+  /** Tinggi permukaan biji (lokal mesh) di titik (x, z); kosong = lantai wadah. Dipakai ujung aliran biji (§202). */
+  const heightAt = (x, z) => {
+    if (!mesh.visible) return yFloorFn(x, z);
+    const pos = geo.attributes.position;
+    let y = pos.getY((nz >> 1) * cols + (nx >> 1));
+    for (let iter = 0; iter < 2; iter++) {
+      const gx = THREE.MathUtils.clamp((x / Math.max(0.1, cavity.xHalf(y)) + 1) / 2, 0, 1) * nx;
+      const gz = THREE.MathUtils.clamp((z / Math.max(0.1, cavity.zHalf(y)) + 1) / 2, 0, 1) * nz;
+      const i = Math.min(nx - 1, Math.floor(gx)); const j = Math.min(nz - 1, Math.floor(gz));
+      const at = (a, b) => pos.getY(b * cols + a);
+      y = THREE.MathUtils.lerp(THREE.MathUtils.lerp(at(i, j), at(i + 1, j), gx - i), THREE.MathUtils.lerp(at(i, j + 1), at(i + 1, j + 1), gx - i), gz - j);
+    }
+    return y;
+  };
+
+  /** Tinggi dunia permukaan biji tepat di bawah/atas titik dunia p. */
+  const surfaceAt = (p) => {
+    mesh.updateWorldMatrix(true, false);
+    mesh.worldToLocal(_point.copy(p));
+    _point.y = heightAt(_point.x, _point.z);
+    return mesh.localToWorld(_point).y;
+  };
+
+  return { mesh, setLevel, heightAt, surfaceAt };
 }

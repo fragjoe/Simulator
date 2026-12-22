@@ -2,7 +2,7 @@
 // 📐 Pakai muka asli termasuk bulb, pelat miring tongkang dan buritan datar.
 import { createRng } from '../core/rng.js';
 import * as THREE from 'three';
-import { Fn, If, materialColor, materialRoughness, mix, positionWorld, smoothstep, texture, uniform, vec2, vec4 } from 'three/tsl';
+import { Fn, If, float, materialColor, materialRoughness, mix, positionWorld, smoothstep, texture, uniform, vec2, vec4 } from 'three/tsl';
 
 // ❓ asumsi: satu sisi simetris, jarak maksimum yang disimpan 5 m.
 const W=256, H=48, ROWS=24, RANGE=5;
@@ -72,6 +72,7 @@ function bake(body,L,B,index,data,stride,wet) {
   });
   // Kapal kecil tidak memerlukan pita sebesar Panamax. Sisakan margin di luar buih.
   const band=Math.min(RANGE,2.2+B*0.12);
+  const widths=new Float32Array(W*ROWS);
   const width=new Float32Array(W), dist=new Float32Array(W*H);
   for(let row=0;row<ROWS;row++){
     const lines=layers[row];
@@ -95,12 +96,22 @@ function bake(body,L,B,index,data,stride,wet) {
         }
       }
     }
+    widths.set(width,row*W);
     for(let j=0;j<H;j++)for(let i=0;i<W;i++){
       const signed=Math.sqrt(dist[j*W+i])*(j*sz<width[i]?-1:1);
       data[(row*H+j)*stride+index*W+i]=Math.round((signed/RANGE+1)*127.5);
     }
   }
-  return {low,step};
+  // Batas basah bisa jauh lebih pendek dari panjang kapal, terutama pada haluan tinggi.
+  const ends = new Float32Array(2*ROWS);
+  for(let row=0;row<ROWS;row++){
+    const span=widths.subarray(row*W,(row+1)*W);
+    const wet=w=>w>0;
+    const toX=col=>col*sx-L/2-RANGE;
+    ends[2*row]=toX(span.findIndex(wet));
+    ends[2*row+1]=toX(span.findLastIndex(wet));
+  }
+  return {low,step,widths,ends};
 }
 
 export function createHullFoam(count,weather,elapsed,power,tide) {
@@ -146,7 +157,17 @@ export function createHullFoam(count,weather,elapsed,power,tide) {
           if(mesh.isMesh && (shell.has(mesh.name)||mesh.userData.mergedParts?.some(part=>shell.has(part.name))))wet(mesh);
         });
       }else profiles.set(key,{index:i,...bake(body,L,B,i,data,stride,wet)});
-      const {low,step}=profiles.get(key);
+      const {low,step,widths,ends}=profiles.get(key);
+      // 📐 Asal percikan memakai lebar penampang pada lapisan air terdekat.
+      function layerAt(x){
+        const m=body.matrixWorld.elements;
+        return THREE.MathUtils.clamp(Math.round(((tide.value-m[13]-x*m[1])/m[5]-low)/step),0,ROWS-1);
+      }
+      fleet[i].waterEnd=sign=>ends[2*layerAt(sign*L*0.43)+(sign>0?1:0)];
+      fleet[i].halfWidth=x=>{
+        const col=THREE.MathUtils.clamp(Math.round((x/(L+2*RANGE)+0.5)*(W-1)),0,W-1);
+        return widths[layerAt(x)*W+col];
+      };
       slots[i].body=body;
       slots[i].size.value.set(L,B,low,1/step);
     });
@@ -168,6 +189,38 @@ export function createHullFoam(count,weather,elapsed,power,tide) {
       slot.motion.value.set(v.forward,v.speed,v.turn||0,v.drift||0);
     });
   }
+  // 📐 Irisan yang sama untuk perpindahan titik air dan buih, termasuk sarat dan oleng.
+  function distanceToHull(p,x,z,size,i){
+    const layer=p.y.sub(size.z).mul(size.w).clamp(0,ROWS-1.001);
+    const uv=vec2(x.mul(W-1).add(i*W+0.5).div(stride),z.mul(H-1).add(0.5).div(H*ROWS).add(layer.floor().div(ROWS)));
+    const a=texture(atlas,uv).level(0).r,b=texture(atlas,uv.add(vec2(0,1/ROWS))).level(0).r;
+    return mix(a,b,layer.fract()).sub(0.5).mul(2*RANGE).max(0);
+  }
+  // ❓ Asumsi visual: air naik di ujung yang mendorong air dan turun di belakang bahu.
+  // Hitung hanya di sekitar kapal bergerak. Saat mundur, buritan menjadi sisi depan.
+  const bowLift=Fn(([point])=>{
+    const lift=float(0).toVar();
+    slots.forEach(({center,inverse,size,motion},i)=>{
+      const offset=point.xz.sub(center.xy);
+      If(offset.dot(offset).lessThan(center.z).and(motion.x.abs().greaterThan(0.04)),()=>{
+        const p=inverse.mul(vec4(point,1)).xyz.toVar();
+        const x=p.x.div(size.x.add(2*RANGE)).add(0.5);
+        const z=p.z.abs().div(size.y.mul(0.5).add(RANGE));
+        const head=p.x.mul(motion.x.sign()).div(size.x);
+        If(head.greaterThan(0.14).and(x.greaterThan(0)).and(x.lessThan(1)).and(z.lessThan(1)),()=>{
+          const d=distanceToHull(p,x,z,size,i);
+          const width=size.y.mul(0.095).add(1.4).min(4.7);
+          const falloff=smoothstep(0,width,d).oneMinus();
+          const front=smoothstep(0.29,0.46,head);
+          const shoulder=smoothstep(0.14,0.29,head).mul(front.oneMinus());
+          const speed=smoothstep(0.04,3.8,motion.x.abs());
+          const rise=size.y.mul(0.008).add(0.145).min(0.42);
+          lift.addAssign(front.sub(shoulder.mul(0.28)).mul(falloff).mul(speed).mul(rise));
+        });
+      });
+    });
+    return lift;
+  });
   // Hitung kontak hanya di dekat kapal. Tinggi air berasal dari titik laut yang sudah bergelombang.
   const contact=Fn(()=>{
     const hit=vec4(0).toVar();
@@ -177,10 +230,7 @@ export function createHullFoam(count,weather,elapsed,power,tide) {
         const p=inverse.mul(vec4(positionWorld,1)).xyz.toVar();
         const x=p.x.div(size.x.add(2*RANGE)).add(0.5),z=p.z.abs().div(size.y.mul(0.5).add(RANGE));
         If(x.greaterThan(0).and(x.lessThan(1)).and(z.lessThan(1)),()=>{
-          const layer=p.y.sub(size.z).mul(size.w).clamp(0,ROWS-1.001);
-          const uv=vec2(x.mul(W-1).add(i*W+0.5).div(stride),z.mul(H-1).add(0.5).div(H*ROWS).add(layer.floor().div(ROWS)));
-          const a=texture(atlas,uv).level(0).r,b=texture(atlas,uv.add(vec2(0,1/ROWS))).level(0).r;
-          const d=mix(a,b,layer.fract()).sub(0.5).mul(2*RANGE).max(0);
+          const d=distanceToHull(p,x,z,size,i);
           const scale=size.y.mul(0.029).add(0.43).min(1.25);
           const head=p.x.mul(motion.x.sign()).div(size.x);
           const bow=smoothstep(0.25,0.46,head).mul(motion.x.abs().mul(0.38).min(1));
@@ -202,5 +252,5 @@ export function createHullFoam(count,weather,elapsed,power,tide) {
     });
     return hit;
   })();
-  return {contact,dots,bind,sync,dispose(){dots.dispose();atlas.dispose();for(const m of materials.values())m.dispose();}};
+  return {contact,bowLift,dots,bind,sync,dispose(){dots.dispose();atlas.dispose();for(const m of materials.values())m.dispose();}};
 }

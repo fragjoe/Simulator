@@ -33,7 +33,7 @@ export function createAgentStep({ S, agents, wState, hopperClaim, bayBusy, doorB
     const asset = a.veh.asset;
     if (st.kind === 'load') {
       setTarp(a, 1);
-      if (!st.hopper) setCargo(a, Math.max(a.cargo, 0.85 * Math.min(1, k * 1.15))); // eco-hopper: isi dari tuangan capit (loadTruck)
+      if (!st.hopper) setCargo(a, Math.max(a.cargo, 0.85 * Math.min(1, k * 1.15))); // eco-hopper: isi dari aliran hopper (aliran-sim.js)
     } else if (st.kind === 'unload') {
       setTarp(a, 1);
       if (asset.joints.hopperGate) asset.set('hopperGate', k < 0.15 ? k / 0.15 : k > 0.85 ? (1 - k) / 0.15 : 1);
@@ -133,7 +133,8 @@ export function createAgentStep({ S, agents, wState, hopperClaim, bayBusy, doorB
       // kapal sudah pergi (bukan mode bongkar) → tidak menunggu muatan lagi; batas aman 5 menit
       if (a.stop?.hopper) {
         a.hopWait = (a.hopWait || 0) + dt;
-        if (S.mode !== 'bongkar' || a.cargo >= 0.84 || a.hopWait > 300) a.dwellT = Math.max(a.dwellT, a.dwell);
+        if (a.hopperPour) a.dwellT = Math.min(a.dwellT, a.dwell * 0.5); // aliran dari hopper belum habis (§202)
+        else if (S.mode !== 'bongkar' || a.cargo >= 0.84 || a.hopWait > 300) a.dwellT = Math.max(a.dwellT, a.dwell);
         else a.dwellT = Math.min(a.dwellT, a.dwell * 0.5);
       }
       const k = Math.min(1, a.dwellT / a.dwell);

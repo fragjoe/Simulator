@@ -24,6 +24,7 @@ import { buildHull } from './hull.js';
 import { buildAzimuthThrusters } from './thrusters.js';
 import { buildDeckGear } from './deck.js';
 import { buildHouse } from './house.js';
+import { buildAnchors } from './anchor.js';
 
 const DEG = Math.PI / 180;
 
@@ -109,7 +110,14 @@ export default {
     bollardPair: 'Bollard ganda',
     superstructure: 'Bangunan atas',
     deckHouse: 'Rumah akomodasi (tumblehome)',
-    bridgeDeck: 'Dek anjungan & tangga luar',
+    bridgeDeck: 'Dek anjungan & pagar',
+    mooringChock: 'Lubang tali tambat',
+    anchor: 'Jangkar',
+    anchorPocket: 'Ceruk jangkar',
+    anchorChain: 'Rantai jangkar',
+    anchorWindlass: 'Mesin jangkar (windlass)',
+    bridgeStair: 'Tangga luar dek anjungan',
+    roofLadder: 'Tangga atap anjungan',
     wheelhouse360: 'Anjungan kaca 360° panoramik',
     bridgeConsole: 'Konsol kemudi ASD interior',
     funnel: 'Cerobong kembar ramping',
@@ -177,6 +185,7 @@ export default {
 
     const hull = buildHull(spec, mats, { name: `TB. ASD ${spec.regNo}`, regPort: 'TANJUNG PRIOK' });
     const deck = buildDeckGear(spec, hull, mats);
+    deck.group.add(buildAnchors(spec, hull.form, mats));
     const house = buildHouse(spec, hull, mats);
     const thrusters = buildAzimuthThrusters(spec, mats, hull.form);
 

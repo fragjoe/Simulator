@@ -53,7 +53,8 @@ export function createEquipmentSim(world) {
   let apronBusy = () => false;
   const waitLog = [];
   let truckAt_ = () => true;      // lalu lintas mati → tidak menunggu truk
-  let loadTruck_ = () => false;
+  let hopperDump_ = () => {};
+  let pouring_ = () => false;
   const GRAB_TO_TRUCK = 0.52;     // ❓ 1 capit ±15 t gandum (grab 20 m³ × 0,78 t/m³) ÷ muatan truk 24,6 t × 0,85 → ±2 capit/truk
   const units = {};
   for (const id of ['G', 'G2', 'H1', 'H2', 'L']) {
@@ -65,7 +66,12 @@ export function createEquipmentSim(world) {
   let craneHold = {}; // MHC → nomor palka (dipilih yang terdekat dengan posisi kerjanya saat kapal tertambat)
   let cycles = [];
   let fill = null; // muat: palka yang diisi shiploader
-  const gates = new Map();
+  // §202 chute turun mengikuti tumpukan (kosong → panjang, terisi → naik) seperti sensor level di kepala muat (📐 Cimbria)
+  const CHUTE_GAP = 1.4;   // ❓ jarak rok debu ke tumpukan (m); palka kosong lebih dalam dari chute terpanjang → jatuh bebas lebih jauh
+  const CHUTE_SPEED = 0.4; // ❓ m/s laju winch chute
+  const FLOW = 0.8;        // ❓ laju tuang shiploader (0..1)
+  let berthed = false; // kapal sudah tertambat (moored) dan belum bersiap berangkat
+  const hatchesOpen = () => holds.every((h) => (A[shipKey]?.get(`hatchHold${h}`) ?? 1) > 0.98);
   const calib = {};
   let clock = 0;
   const shipTweens = [];
@@ -82,8 +88,20 @@ export function createEquipmentSim(world) {
   function shipJoint(name, to, at, dur) {
     const s = A[shipKey];
     if (!s?.joints?.[name]) return;
-    shipTweens.push({ s, name, to, at: clock + at, dur, from: null });
+    shipTweens.push({ s, name, to, at: clock + at, dur, from: null, wrap: /Slew$/.test(name) });
   }
+  // Crane milik kapal (Supramax/Handysize, §198): berlayar & sandar dengan boom di sandaran; saat alat darat bekerja boom
+  //   ditegakkan lalu diputar ke sisi laut (+Z kapal) → bebas dari capit MHC. Dulu tetap terentang ke dermaga (slew 75°).
+  const CRANE_AWAY = { slew: -90, luff: 65 }; // ❓ asumsi: radius boom ±14 m, tidak menyentuh crane sebelahnya (jarak ±30 m)
+  const shipCranes = () => A[shipKey]?.craneStow ?? [];
+  function shipCranesAway(at) { // angkat keluar dari sandaran → putar
+    for (const c of shipCranes()) { shipJoint(`crane${c.idx}Luff`, CRANE_AWAY.luff, at, 8); shipJoint(`crane${c.idx}Slew`, CRANE_AWAY.slew, at + 8, 14); }
+    return shipCranes().length ? at + 22 : 0;
+  }
+  function shipCranesStow(at) { // putar kembali selagi tegak → rebahkan ke sandaran setelah palka tertutup
+    for (const c of shipCranes()) { shipJoint(`crane${c.idx}Luff`, CRANE_AWAY.luff, at, 6); shipJoint(`crane${c.idx}Slew`, c.slew, at + 6, 14); shipJoint(`crane${c.idx}Luff`, c.luff, at + 20, 8); }
+  }
+  const shipCranesAt = (luffOf) => shipCranes().every((c) => Math.abs((A[shipKey].get(`crane${c.idx}Luff`) ?? 0) - luffOf(c)) < 0.5);
 
   function startTask(u, t) {
     u.cur = t; t.t = 0;
@@ -346,7 +364,7 @@ export function createEquipmentSim(world) {
     // dipanggil dari keadaan apa pun (kerja, masih berangkat, setengah jalan): langkah simpan hanya bila kaki terpasang
     const deployed = (u.a.get?.('outriggerJack') ?? 0) > 0.01 || (u.a.get?.('outriggerSwing') ?? 0) > 0.01 || u.state === 'ready' || u.state === 'arrived';
     call(u, () => { u.state = 'stowing'; });
-    joints(u, { hoist: 6, grabOpen: 0.25, grabPayload: 0 }, 5);
+    joints(u, { hoist: 6, grabOpen: 0, grabPayload: 0 }, 5); // capit tetap menutup supaya biji tidak tumpah ke dermaga (§202)
     if (deployed) {
       joints(u, { slew: 0, luff: 62 }, 9); // boom keluar dari atas kapal dulu
       call(u, () => { u.clear = true; });
@@ -366,6 +384,7 @@ export function createEquipmentSim(world) {
   }
   function hopperHome(u) {
     call(u, () => { u.state = 'stowing'; });
+    waitFor(u, () => !pouring_(u.id)); // habiskan dulu aliran ke truk
     joints(u, { flexFlap: 0, dischargeGate: 0 }, 3);
     drive(u, [...ROUTES[u.id]].reverse(), { endRy: 0, after: 'parking' });
     call(u, () => { u.state = 'park'; });
@@ -375,7 +394,11 @@ export function createEquipmentSim(world) {
     joints(u, { cargoFlow: 0, chuteTelescope: pk.chute, boomShuttle: pk.shuttle }, 5);
     joints(u, { slew: pk.slew ?? 0, luff: pk.luff }, 8);
     drive(u, ROUTES.L, { rail: true, after: 'arrived' });
-    joints(u, { slew: w.slew, luff: w.luff }, 9);
+    // §198 👤 boom menunggu TERANGKAT di titik kerja selama kapal digeser ke tambatan. Dulu chute (mulut Y 8,4) sudah turun
+    //   sebelum kapal tiba → haluan & tutup palka menembusnya. Turun hanya bila tertambat & palkanya sudah terbuka.
+    waitFor(u, () => berthed && hatchesOpen());
+    joints(u, { slew: w.slew }, 6); // putar dulu selagi boom tinggi, baru turun tepat di atas palka
+    joints(u, { luff: w.luff }, 8);
     joints(u, { boomShuttle: w.shuttle }, 5);
     joints(u, { chuteTelescope: w.chute }, 7);
     call(u, () => { u.state = 'ready'; });
@@ -385,7 +408,8 @@ export function createEquipmentSim(world) {
     call(u, () => { u.state = 'stowing'; });
     joints(u, { cargoFlow: 0 }, 3);
     joints(u, { chuteTelescope: pk.chute, boomShuttle: pk.shuttle }, 6);
-    joints(u, { slew: pk.slew ?? 0, luff: pk.luff }, 9);
+    joints(u, { luff: pk.luff }, 8); // kebalikan loaderOut: naik dulu, baru putar
+    joints(u, { slew: pk.slew ?? 0 }, 6);
     call(u, () => { u.clear = true; });
     drive(u, [...ROUTES.L].reverse(), { rail: true, after: 'parking' });
     call(u, () => { u.state = 'park'; });
@@ -397,10 +421,26 @@ export function createEquipmentSim(world) {
     if (id === 'G' || id === 'G2') craneHome(u); else if (id === 'L') loaderHome(u); else hopperHome(u);
   }
 
+  const mouth = new THREE.Vector3();
+  function stepFill(dt) {
+    const L = units.L.a; const s = A[shipKey]; const n = `cargoHold${fill.hold}`;
+    const pile = s.cargoVolume(fill.hold);
+    L.sockets.chuteOutlet.getWorldPosition(mouth);
+    const range = L.chuteRange.max - L.chuteRange.min; const v = L.get('chuteTelescope');
+    const goal = clamp01(v + (mouth.y - pile.surfaceAt(mouth) - CHUTE_GAP) / range);
+    const move = CHUTE_SPEED * dt / range;
+    L.set('chuteTelescope', v + Math.max(-move, Math.min(move, goal - v)));
+    if (Math.abs(goal - v) < 0.02) fill.pour = true; // chute turun dulu, baru biji mengalir
+    const full = s.get(n) >= 0.92;
+    const f = L.get('cargoFlow');
+    L.set('cargoFlow', Math.max(0, Math.min(FLOW, f + (fill.pour && !full ? 1 : -1) * FLOW * dt / 3)));
+    if (!full && L.grainStreams[0].state.landed) s.set(n, Math.min(0.92, s.get(n) + fill.rate * dt)); // naik selama aliran menyentuh tumpukan
+  }
+
   // ---------- API ----------
   return {
     // lalu lintas → sumber badan kendaraan (agar alat mengalah)
-    setTraffic({ bodies, busy, truckAt, loadTruck }) { trafficBodies = bodies; apronBusy = busy; truckAt_ = truckAt || truckAt_; loadTruck_ = loadTruck || loadTruck_; },
+    setTraffic({ bodies, busy, truckAt, hopperDump, pouring }) { trafficBodies = bodies; apronBusy = busy; truckAt_ = truckAt || truckAt_; hopperDump_ = hopperDump || hopperDump_; pouring_ = pouring || pouring_; },
     cycleWait() { return Object.fromEntries(cycles.map((c) => [c.uid, +(c.waitT || 0).toFixed(1)])); },
     hoppersReady() { return ['H1', 'H2'].every((id) => !units[id] || units[id].state === 'ready'); },
     // alat yang sedang/akan jalan → rintangan untuk lalu lintas (alat diam di parkir/kerja tidak menghalangi jalur)
@@ -409,12 +449,13 @@ export function createEquipmentSim(world) {
     waits() { return waitLog; }, // jejak alat menunggu lama (uji)
     // awal skenario: palka kapal tertutup (berlayar), isi palka sesuai jenis skenario
     begin(sc) {
-      cycles = []; gates.clear(); fill = null; shipTweens.length = 0;
+      cycles = []; fill = null; shipTweens.length = 0; berthed = false;
       shipKey = SETUP[sc].ship; holds = SETUP[sc].holds ? [...SETUP[sc].holds] : []; craneHold = {};
       const ship = A[shipKey];
       if (ship?.joints?.hatchOpen) ship.set('hatchOpen', 0);
       if (ship?.joints?.tarpCover) ship.set('tarpCover', 1);
       if (ship?.joints?.cargoLevel) ship.set('cargoLevel', sc === 'B' ? 0.08 : 0.85);
+      for (const c of shipCranes()) for (const [n, v] of [['Slew', c.slew], ['Luff', c.luff], ['Hoist', 2.2], ['Grab', 0], ['Payload', 0]]) if (ship.joints[`crane${c.idx}${n}`]) ship.set(`crane${c.idx}${n}`, v);
       for (const id of Object.keys(units)) if (!crew(sc).includes(id) && units[id].state !== 'park') sendHome(id);
     },
     // kapal mulai bermanuver → alat berangkat dari parkir berurutan (yang posisinya paling jauh duluan)
@@ -429,6 +470,7 @@ export function createEquipmentSim(world) {
     },
     // kapal sudah tertambat → palka yang dikerjakan dibuka bergantian (jeda 10 dtk ❓)
     moored(sc) {
+      berthed = true;
       const ship = A[shipKey];
       if (sc === 'A' && ship) {
         // palka terdekat dari tiap MHC (tongkang 3 palka, Panamax 7, Supramax 5 …) — tidak boleh sama
@@ -440,12 +482,13 @@ export function createEquipmentSim(world) {
         }
         holds = Object.values(craneHold);
       }
-      holds.forEach((h, i) => shipJoint(`hatchHold${h}`, 1, 2 + i * 10, 16));
+      const t0 = shipCranesAway(1); // boom sandaran melintang di atas palka 2 & 4 → singkirkan sebelum tutup palka dibuka
+      holds.forEach((h, i) => shipJoint(`hatchHold${h}`, 1, t0 + 2 + i * 10, 16));
       shipJoint('tarpCover', 0, 2, 20);
     },
     ready(sc) {
       const s = A[shipKey];
-      const hatchOk = holds.every((h) => (s?.get(`hatchHold${h}`) ?? 1) > 0.98) && (s?.get('tarpCover') ?? 0) < 0.02;
+      const hatchOk = hatchesOpen() && (s?.get('tarpCover') ?? 0) < 0.02 && shipCranesAt(() => CRANE_AWAY.luff);
       return hatchOk && crew(sc).every((id) => !units[id] || units[id].state === 'ready');
     },
     startWork(sc) {
@@ -456,34 +499,34 @@ export function createEquipmentSim(world) {
           const H = units[hop]?.a;
           const c = buildGrabCycle(u, hold, hop, per, dl, {
             ship: A[shipKey], shipKey, H, calib,
-            onHopperDump: () => { if (H) gates.set(H, 7); loadTruck_(hop, GRAB_TO_TRUCK); },
+            onHopperDump: () => hopperDump_(hop, GRAB_TO_TRUCK), // katup membuka & bak terisi bertahap di aliran-sim.js
             needTruck: () => Boolean(truckAt_(hop)),
           });
           if (c) push(u, { k: 'cycle', cycle: c });
         }
       } else {
-        const u = units.L;
-        joints(u, { cargoFlow: 0.8 }, 3);
-        fill = { hold: holds[0], rate: 0.0025 }; // ❓ ±5 menit tampil untuk mengisi palka
+        fill = { hold: holds[0], rate: 0.0025, pour: false }; // ❓ ±5 menit tampil untuk mengisi palka
       }
     },
     // fase 9: kerja berhenti, boom keluar dari atas kapal, palka ditutup bergantian, alat pulang ke parkir
     teardown(sc) {
-      cycles = []; fill = null;
+      cycles = []; fill = null; berthed = false;
+      shipTweens.length = 0; // batal saat palka masih membuka: gerak buka dihentikan, lalu ditutup dari posisi itu
       for (const id of crew(sc)) sendHome(id);
+      if (!shipCranesAt((c) => c.luff)) shipCranesStow(16); // boom MHC sudah keluar pada ±14 dtk
       [...holds].reverse().forEach((h, i) => shipJoint(`hatchHold${h}`, 0, 9 + i * 10, 16));
       shipJoint('tarpCover', 1, 9, 20);
     },
     // kapal boleh lepas: semua palka tertutup & boom alat sudah keluar dari atas kapal
     shipClear(sc) {
       const s = A[shipKey];
-      const hatchOk = holds.every((h) => (s?.get(`hatchHold${h}`) ?? 0) < 0.02) && (s?.get('tarpCover') ?? 1) > 0.98;
+      const hatchOk = holds.every((h) => (s?.get(`hatchHold${h}`) ?? 0) < 0.02) && (s?.get('tarpCover') ?? 1) > 0.98 && shipCranesAt((c) => c.luff);
       const booms = crew(sc).filter((id) => id !== 'H1' && id !== 'H2').every((id) => !units[id] || units[id].clear || units[id].state === 'park');
       return hatchOk && booms;
     },
     // berhenti paksa: siklus dihentikan, semua alat pulang berjalan (tanpa lompat)
     abort() {
-      cycles = []; fill = null; shipTweens.length = 0;
+      cycles = []; fill = null; shipTweens.length = 0; berthed = false;
       for (const [id, u] of Object.entries(units)) if (u.state !== 'park' || u.q.length || u.cur) sendHome(id);
     },
     busy() { return Object.values(units).some((u) => u.state !== 'park' || u.q.length || u.cur); },
@@ -494,21 +537,14 @@ export function createEquipmentSim(world) {
         if (clock < t.at) continue;
         if (t.from === null) t.from = t.s.get(t.name);
         const e = smooth(clamp01((clock - t.at) / t.dur));
-        t.s.set(t.name, t.from + (t.to - t.from) * e);
+        const to = t.wrap ? t.from + wrap180(t.to - t.from) : t.to; const v = t.from + (to - t.from) * e;
+        t.s.set(t.name, t.wrap ? wrap180(v) : v);
         if (e >= 1) shipTweens.splice(i, 1);
       }
       for (const u of Object.values(units)) stepUnit(u, dt);
       refreshObstacles();
       for (const c of cycles) stepCycle(c, dt);
-      for (const [h, t] of gates) {
-        const nt = t - dt; gates.set(h, nt);
-        h.set('dischargeGate', nt > 5.5 ? (7 - nt) / 1.5 : nt > 1.5 ? 1 : Math.max(0, nt / 1.5));
-        if (nt <= 0) { gates.delete(h); h.set('dischargeGate', 0); }
-      }
-      if (fill && A[shipKey]) {
-        const n = `cargoHold${fill.hold}`; const s = A[shipKey];
-        if (s.joints?.[n]) s.set(n, Math.min(0.92, s.get(n) + fill.rate * dt));
-      }
+      if (fill && A[shipKey] && units.L) stepFill(dt);
     },
     units, // QC
   };

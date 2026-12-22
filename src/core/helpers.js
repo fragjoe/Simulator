@@ -202,6 +202,46 @@ export function tube(curve, radius, mat, tubular = 48, radial) {
   return finish(new THREE.Mesh(new THREE.TubeGeometry(curve, tubular, radius, arcSeg(radius, radial), false), mat));
 }
 
+// Kurva dengan titik contoh hanya di tempat yang melengkung (u merata → panjang busur ts[i])
+class SampledCurve extends THREE.Curve {
+  constructor(curve, ts) { super(); this.base = curve; this.ts = ts; }
+  map(u) {
+    const x = Math.min(1, Math.max(0, u)) * (this.ts.length - 1);
+    const i = Math.min(this.ts.length - 2, Math.floor(x));
+    return this.ts[i] + (this.ts[i + 1] - this.ts[i]) * (x - i);
+  }
+  getPoint(u, target) { return this.base.getPointAt(this.map(u), target); }
+  getPointAt(u, target) { return this.getPoint(u, target); }
+  getTangentAt(u, target) { return this.base.getTangentAt(this.map(u), target); }
+}
+
+// Seperti tube(), tetapi potongannya rapat hanya di tikungan: belok ≤ maxDeg dan simpangan ≤ maxErr (m) per potong.
+export function tubeAdaptive(curve, radius, mat, { maxDeg = 6, maxErr = 0.006, radial } = {}) {
+  const len = curve.getLength();
+  const n = Math.max(60, Math.ceil(len / 0.06));
+  const ts = [0];
+  let prev = curve.getTangentAt(0);
+  let bend = 0, last = 0;
+  for (let i = 1; i <= n; i++) {
+    const t = curve.getTangentAt(i / n);
+    const step = prev.angleTo(t);
+    const l = ((i - last) / n) * len;
+    if (i - 1 > last && (bend + step > (maxDeg * Math.PI) / 180 || (l * (bend + step)) / 8 > maxErr)) {
+      last = i - 1;
+      ts.push(last / n);
+      bend = 0;
+    }
+    bend += step;
+    prev = t;
+  }
+  ts.push(1);
+  const mesh = tube(new SampledCurve(curve, ts), radius, mat, ts.length - 1, radial);
+  const { uv } = mesh.geometry.attributes; // koordinat tekstur tetap sebanding panjang
+  const row = mesh.geometry.parameters.radialSegments + 1;
+  for (let k = 0; k < uv.count; k++) uv.setX(k, ts[Math.floor(k / row)]);
+  return mesh;
+}
+
 // Pipa silinder lurus antara dua titik 3D (untuk pegangan tangga, railing, pipa udara).
 export function pipeBetween(a, b, radius, mat, name, radial) {
   const dir = new THREE.Vector3().subVectors(b, a);

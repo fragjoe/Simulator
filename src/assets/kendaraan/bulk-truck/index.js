@@ -310,9 +310,9 @@ export default {
     let tipperRig = null;
     let hopperRig = null;
     if (isHopper) {
-      hopperRig = buildHopperTrailer(a.root, spec, mats, { showCargo: Boolean(p.showCargo), fifthTilt: cabRig.fifthTilt });
+      hopperRig = buildHopperTrailer(a.root, spec, mats, { showCargo: Boolean(p.showCargo), grain: p.cargoType, fifthTilt: cabRig.fifthTilt });
     } else {
-      tipperRig = buildTipperBody(a.root, spec, mats, { showCargo: Boolean(p.showCargo) });
+      tipperRig = buildTipperBody(a.root, spec, mats, { showCargo: Boolean(p.showCargo), grain: p.cargoType });
     }
 
     let curSteerRad = 0;
@@ -321,6 +321,14 @@ export default {
       cabRig.wheelSet.sync(curSteerRad, curSpinRad);
       if (hopperRig) hopperRig.wheelSet.sync(0, curSpinRad);
     };
+
+    // Aliran biji (§202) jatuh ke permukaan tempat truk berdiri; cargoVolumes = tumpukan di bak (tujuan aliran hopper & silo)
+    const rig = isHopper ? hopperRig : tipperRig;
+    a.grainStreams = rig.streams;
+    a.cargoVolumes = rig.cargoVolumes;
+    const ground = new THREE.Vector3();
+    for (const s of rig.streams) s.set({ floor: () => a.root.getWorldPosition(ground).y + 0.02 });
+    a.onUpdate((time, dt) => { for (const s of rig.streams) s.step(dt); });
 
     // --- 3. Daftarkan Joint Terkelompok (R-KIN-01 & R-KIN-02) ---
     a.addJoint('tarpOpen', {

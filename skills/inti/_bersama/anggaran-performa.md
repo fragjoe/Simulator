@@ -16,6 +16,8 @@
 | **Muat per zona** | Di adegan pelabuhan penuh, hanya zona yang masuk kamera yang dimuat detail penuhnya. |
 | **Anggaran per aset** | Setiap aset punya batas segitiga dan *draw call* agar adegan gabungan tidak berat. |
 
+**Pipa panjang (📐 §196):** pakai `tubeAdaptive()` dari `helpers.js` untuk fender, rel dan pipa yang banyak lurusnya. Potongannya rapat hanya di tikungan. Fender sisi `HT` turun dari 13,3 ke 7,0 ribu segitiga tanpa beda yang terlihat di foto. Tetap pakai `tube()` untuk tali yang bergerak. Setelah meringankan bentuk, jalankan `qc.mjs <kode>`, karena bagian yang terlalu bersudut tidak tertangkap oleh `qc.mjs aset`.
+
 ## 2. Batas Sementara per Aset (❓)
 
 | Kelas aset | Contoh | Batas segitiga (❓) | Batas mesh / *draw call* (❓) |

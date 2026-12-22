@@ -126,11 +126,15 @@ export function asdHullForm(spec) {
     return q.yc - q.c * Math.pow(Math.max(0, 1 - Math.pow(az / q.a, q.n)), 1 / q.n);
   };
 
-  const uGrid = (n) =>
-    Array.from({ length: n + 1 }, (_, i) => {
+  // Kisi memanjang + tambahan rapat di hidung (u > 0,94), karena lebar haluan melonjak di u → 1
+  const uGrid = (n) => {
+    const base = Array.from({ length: n + 1 }, (_, i) => {
       const t = i / n;
       return THREE.MathUtils.clamp(t - (0.55 * Math.sin(2 * Math.PI * t)) / (2 * Math.PI), 0, 1);
-    });
+    }).filter((u) => u < 0.94);
+    const nose = Array.from({ length: 23 }, (_, i) => 1 - 0.06 * (1 - i / 22) ** 2.8);
+    return [...base, ...nose];
+  };
 
   return { L, B, D, T, hb, xS, xB, yTr, sheer, yBot, bw, bd, sec, P, vAtY, uAtX, bottomY, uGrid, VB };
 }

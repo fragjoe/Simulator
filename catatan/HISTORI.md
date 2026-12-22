@@ -1284,3 +1284,122 @@ Atas permintaan user untuk membangun gedung kantor staf pekerja pelabuhan dengan
 - 👤 Revisi satu aset pernah memakan QC lebih dari 50 menit. Penyebab yang paling mungkin adalah `AGENTS.md` yang menyuruh menjalankan "seluruh QC", sehingga `lalin penuh` (±40 menit, 13 uji berurutan) ikut jalan. Log sesi itu tidak tersedia.
 - 📐 Diukur di Mac M3: `FL` rutin 3 dtk dan mendalam 2 dtk, `K` rutin 6 dtk. Seluruh 42 aset (`semua`) 29 dtk, Viewer 2 dtk. QC Dunia 33 dtk saat Mac longgar, sampai 384 dtk saat sibuk.
 - Tabel pilihan ada di `skills/inti/_bersama/pilih-qc.md`. Tidak ada uji yang dihapus. ❓ Menjalankan beberapa uji `lalin penuh` bersamaan belum dicoba.
+
+### §193. Revisi bentuk kapal tunda HT dan A (22 Desember 2026)
+- 👤 User meminta QC bagian yang masih slop (tangga, karet dorong haluan, dan lainnya), lalu menyetujui revisi HT dan A.
+- **HT:** tangga dipindah ke antara kedua cerobong dan pagar diberi celah masuk (`access.js`, ID baru `bridgeStair`). Karet W menjadi 2 baris bantalan rapat yang mengikuti lambung, silinder bersabuk baja dan berujung tertutup (`fenders.js`). Bulwark mendapat 5 lubang buang air tembus per sisi dan pengaku segitiga (`bulwark.js`). Pintu samping tegak, kisi bersirip, rangka winch meruncing, kisi lambung dirapatkan di hidung.
+- **A:** angka sarat haluan dipindah ke belakang kantong jangkar, ujung karet ditutup, pegangan tangga disambung ke pagar.
+- ❓ Asumsi: ukuran bantalan W (0,44 × 0,36 m, panjang ±0,55 m), jumlah sabuk, lubang buang air, serta letak dan kemiringan tangga. REF-037 tidak punya foto haluan.
+- 📐 Soket dan joint HT sama persis dengan versi lama. Ukuran luar bertambah 1,6 cm di haluan dan 2,9 cm per sisi. HT 94,7 ribu segitiga (sebelumnya 74,3 ribu), A 128,9 ribu (124,6 ribu).
+- **Akar masalah:** (1) `door.add(mesh).rotation` memutar grup pintunya, bukan mesh, karena `add()` mengembalikan induk. (2) Tempelan angka di dua sisi kapal memakai arah baca yang sama, sehingga satu sisi tercermin. (3) `TubeGeometry` tidak punya tutup ujung.
+- **Pelajaran:** semua cacat ini lolos QC otomatis dan baru terlihat lewat foto. Foto Studio jangan diambil dari dua tab Orca bersamaan, karena isinya bisa tertukar. Sudut 01 dan 04 `qc.mjs visual` kosong untuk aset berlaut karena jaraknya dihitung dari luas laut.
+
+### §194. Benda berulang per area dan bentuk sederhana jarak jauh di Client (22 Desember 2026)
+- 👤 Pohon, lampu, pagar, fender dan bollard dipecah per area, bangunan dan silo mendapat versi jauh. 👤 Uji PC Windows dan HP dikeluarkan dari rencana.
+- 📐 `gabung.js` memecah kelompok di atas 8.000 segitiga per petak 100 m. Petak 200 m menghemat 5–76 perintah gambar kamera, tetapi menambah 11–440 ribu segitiga.
+- 📐 `src/client/jarak-jauh.js` membuat tiga bentuk sederhana dari bentuk asli dengan menyatukan titik berdekatan (6, 12, 24 cm). ❓ Dipakai saat satu petak tampil paling besar satu piksel. Potongan yang luasnya berubah lebih dari 15% tetap memakai bentuk sebelumnya, agar pagar dan rangka tipis tidak hilang. Peta bayangan bangunan memakai bentuk lengkap.
+- 📐 Segitiga kamera, tanpa bayangan: umum 7,49 → 3,46 juta, silo 5,37 → 2,84, gerbang 4,96 → 2,57, apron 6,36 → 3,07, cakrawala 2,57 → 1,11. Perintah gambar kamera umum naik 1.564 → 1.700.
+- 📐 Satu frame penuh di Mac M3, 1920 × 1080, median tiga putaran bergantian: umum 38,5 → 34,4 ms, silo 30,0 → 27,0, gerbang 31,4 → 27,8, apron 31,1 → 29,1, cakrawala 21,4 → 20,5 (selisih kecil, tidak pasti). Penggabungan saat memuat bertambah sekitar 1,8 detik (1,1 → 2,9).
+- 📐 Beda gambar lama dan baru di delapan kamera rata-rata 0,04–0,24 dari 255. Client di WebGPU dan WebGL2: kamera, kualitas dan panggilan kapal berjalan, 0 error konsol. QC Dunia dan lalin tidak dijalankan karena `src/dunia/` dan `src/sim/` tidak diubah.
+- **Pelajaran:** segitiga turun lebih dari separuh, tetapi waktu hanya turun sekitar 10%, jadi segitiga bukan lagi penahan utama. Ukur dahulu biaya bayangan bergerak, piksel dan perintah gambar sebelum menambah penyederhanaan. Arah permukaan harus dibobot luas, karena tanpa itu dinding datar tampak bergradasi.
+
+### §195. Logika bentuk, tempat dan kegunaan kapal tunda A dan HT (22 Desember 2026)
+- 👤 Temuan user: tali ban melayang, lubang fairlead salah tempat, tutup knalpot aneh, anak tangga A melayang, dinding anjungan HT tembus dari seberang, celah tipis bulwark HT, kait HT berkedip. User meminta satu putaran QC lagi setelahnya.
+- **A:** tangga dibangun ulang. Ban bertumpu di dua pelat gesek, digantung 2 tali yang melilit ban, melewati bibir bulwark, lalu terikat di `tyreFenderEye`. Fairlead kini menembus pelat bulwark. Tutup knalpot berengsel. Rakit penyelamat pindah dari kepala tangga ke belakang cerobong. Tangga atap di luar bibir atap dan pagarnya bercelah. Mata rantai saling mengait. Celah samping pintu anjungan ditutup. Rem windlass punya tromol. Tali tunda menyentuh rel buritan.
+- **HT:** anjungan punya lapis dalam dan pintu belakang. Transom bulwark memakai titik sudut yang sama dengan dinding sisi. Kait berahang cincin. Rakit berkaki di antara cerobong dan anjungan. Tiga lubang tali tambat per sisi (`mooringChock`). Fender menerus di sudut buritan. Angka sarat kini sesuai kedalaman sebenarnya (garis air = `spec.draft`).
+- **Akar masalah:** (1) `makeBasis` dengan sumbu bertangan kiri menghasilkan putaran kacau, itu sebabnya anak tangga A melayang. (2) Pelat satu sisi hilang bila dilihat dari dalam lewat kaca. (3) Dua permukaan pada tinggi yang sama berkedip. (4) Dua dinding yang bertemu harus memakai titik yang sama, termasuk titik tengahnya.
+- ❓ Asumsi: jumlah tali ban, letak mata pelat, pintu belakang HT, rol pengarah tali, dan letak lubang tali tambat.
+- 📐 Soket HT tetap. Soket A yang berubah: `chock_bow`, `chock_stern` (ikut lubang baru) dan `portHullContact` (muka luar ban, 0,40 m dari lambung). HT 111,3 ribu segitiga, A 151,5 ribu (target 120 ribu, batas 220 ribu).
+- **Pelajaran:** periksa tiap bagian dengan tiga tanya: menempel ke apa, dipakai untuk apa, dan bisakah orang mencapainya. QC otomatis tidak menjawab ketiganya.
+
+### §196. Jangkar, tangga atap dan jendela depan HT, serta A lebih ringan (22 Desember 2026)
+- 👤 User meminta sisa temuan §195 dikerjakan.
+- **Jangkar HT** (`harbor-tug/anchor.js`): satu per sisi di ceruk miring bulwark, tepat di belakang ujung fender silinder. Jangkar tidak menonjol melewati fender. Batangnya masuk pipa, rantai melewati roda mesin jangkar, lalu turun ke pipa bak rantai. Lubang tali tambat depan bergeser ke u 0,655. Jangkar diam, tanpa joint, karena spek HT menetapkan enam joint.
+- **Tangga atap HT** (`roofLadder`): di belakang anjungan, di antara pintu dan kepala tangga kanan. Pegangannya melengkung dan mendarat di atap.
+- **Jendela depan HT:** 4 porthole menghadap winch. ❓ Bundar karena rumah tingkat pertama terkena ombak, belum dicocokkan dengan ILLC.
+- **Segitiga:** `tubeAdaptive()` di `helpers.js` merapatkan potongan pipa hanya di tikungan. Bersama sudut pintu, tali ban dan kisi lambung, A bawaan turun dari 145,4 ke 126,3 ribu (target 120 ribu, batas 220 ribu). HT 116,2 ribu walau bagiannya bertambah.
+- ❓ Asumsi: letak dan bobot jangkar (±270 kg), mesin jangkar terpisah dari winch tarik, jumlah porthole, dan letak tangga atap. REF-037 tidak menunjukkannya.
+- **Pelajaran:** rumah benda di bulwark jangan diputar mengikuti kemiringan dek, karena sisi bukaannya tetap tegak dan muncul celah. Cukup dibuat lebih tinggi sehingga tepi bukaan tertutup. Kubah ujung fender jangan di bawah 10 langkah: QC faceting menilainya Major, padahal QC aset lulus.
+
+### §197. Pelajaran kapal tunda menjadi pengetahuan tetap (22 Desember 2026)
+- 👤 User menyetujui lima pelajaran dari §195–196 dicatat ke panduan.
+- Aturan baru `R-FUNC-01` (menempel ke apa, dipakai untuk apa, bisakah dicapai orang). Tambahan sumbu bertangan kanan di `R-MESH-02` dan titik sudut bersama di `R-FORM-02`. `tubeAdaptive` masuk anggaran performa.
+- Logika perlengkapan kapal tunda ada di `pengetahuan/domain/kapal-tunda.md`, dengan bagian terpisah untuk hal yang masih ❓.
+- Koreksi: porthole depan HT di §196 semula berlabel 📐, padahal ILLC belum dicek. Labelnya diganti ❓.
+
+### §198. Alat dermaga tidak lagi menembus kapal, pipa teleskopik U tidak putus (22 Desember 2026)
+- 👤 Temuan user: `U:armInnerPipe` terlihat putus saat memanjang, dan alat serta kapal di Dunia terlihat saling tembus dari sandar sampai bongkar muat.
+- **Pipa U:** pipa dalam 7,4 m, padahal turun sampai 6 m, sehingga lepas 4,6 m dari pipa luar. Panjangnya kini dihitung dari pose memanjang penuh (13,4 m) dan selalu tersisa 1,4 m di dalam pipa luar (❓). Posisi nosel tetap.
+- **Shiploader L:** dulu boom dan chute sudah turun sejak fase 3. Mulut chute di Y 8,4, tutup palka tertutup setinggi 8,7 dan haluan lebih dari 10, jadi haluan, tiang depan dan tutup palka 3 menembus chute di fase 4–6. Kini L menunggu dengan boom terangkat 52°. Boom berputar lalu turun setelah kapal tertambat dan palka terbuka. Saat selesai: chute naik, boom naik, baru berputar.
+- **Kapal ber-crane (Supramax, Handysize):** 4 crane kapal berlayar dan sandar dengan boom terentang ke dermaga (bawaan 75°). Kini boom di sandaran saat berlayar, lalu ditegakkan 65° dan diputar ke sisi laut sebelum palka dibuka (❓ sudutnya), dan kembali ke sandaran sebelum kapal lepas. Capit MHC melintas minimal 5 m di atas puncak crane kapal.
+- **Tongkang:** tambatan digeser dari X −25 ke +10. Di tempat lama capit G2 meleset 16,6 m dari tengah palka dan menggali dinding tongkang. Kini melesetnya 0,2 m.
+- 📐 Uji baru `tools/qc/lalin/cek-alat-kapal.mjs` (±20–40 dtk per skenario) mencocokkan permukaan alat dengan kulit kapal tiap 0,5 dtk. Jenis sentuhan sebelum → sesudah: muat Panamax 28 → 0, bongkar Panamax 0 → 0. Supramax dan Handysize 0, tongkang 9 → 0, batal di fase 4 dan 6 juga 0. Biji, terpal tongkang dan kabel crane kapal tidak diuji.
+- U di Dunia hanya parkir, karena belum ada kapal di sisi luar Dermaga Barat (§160). Bongkar dikerjakan 2 MHC.
+- **Akar masalah:** alat diatur menurut waktu, bukan menurut keadaan kapal. QC lama hanya menguji alat × kendaraan dan pose diam di Dunia, jadi tabrakan alat × kapal yang bergerak tidak pernah terlihat.
+- **Pelajaran:** (1) alat baru boleh turun ke atas kapal setelah kapal tertambat dan palkanya terbuka. (2) Panjang pipa atau rel geser dihitung dari pose terpanjang (`R-KIN-02`). (3) Uji semua kelas kapal yang bisa dipilih di Studio.
+- **Menjalankan uji:** empat uji Dunia sekaligus menjatuhkan proses GPU Orca (Mac 8 GB), sehingga uji berikutnya gagal memuat halaman. Itu bukan kegagalan lalu lintas. Dua sekaligus aman: 9 `cek-lalin` + 2 `cek-alat` selesai ±7 menit, 11 dari 11 aturan lulus. `qc.mjs dunia` dijalankan sendirian.
+- 👤 User menyetujui aturannya: `R-COLL-01` ditambah urutan alat × kapal, dan `cek-alat-kapal.mjs` masuk `pilih-qc.md`.
+
+### §199. Penahan kecepatan Client setelah segitiga dikurangi (22 Desember 2026)
+- 👤 Diminta mengukur dahulu sebelum memilih perbaikan. Kode proyek tidak diubah.
+- 📐 Mac M3, WebGPU, 1920 × 1080, lalu lintas Sepi, tanpa kapal besar. Tiap unsur dimatikan bergantian dengan kondisi dasar, 2–6 kali. Hasil dan tabel ada di [performa-dunia.md](../pengetahuan/performa-dunia.md) bagian 1.
+- 📐 Bayangan paling besar dan konsisten: mematikan semuanya menghemat sekitar 8 ms (umum), 10 ms (silo) dan 12 ms (gerbang) dari 30–40 ms.
+- 📐 Yang tidak menolong: piksel seperempat (0–3 ms), penghalus tepi mati (tidak konsisten), dan menyatukan titik kembar 20,9 → 6,0 juta (tidak lebih cepat).
+- **Pelajaran:** dugaan titik kembar terdengar masuk akal tetapi terbantah dalam satu uji di tab sementara, jadi tidak perlu dipasang dahulu.
+
+### §200. Bayangan Client lebih ringan (22 Desember 2026)
+- 👤 Disetujui setelah pengukuran §199. 📐 Hanya berlaku di Client, Studio tidak memakai `bayangan.js`.
+- `bayangan.js` membaca peta luas hanya di luar kotak dekat, dan peta dekat hanya di dalamnya. Gambar persis sama.
+- `src/client/bayangan-gabung.js` menggabungkan bagian crane, kapal, hopper dan kendaraan yang bergerak bersama menjadi bentuk khusus bayangan (634 → 85 di awal). Bagian yang ternyata bergerak, disembunyikan atau berubah bentuk sendiri otomatis kembali digambar terpisah. Aset baru tetap aman tanpa didaftarkan. Induk yang bergerak sebagai satu kesatuan bisa ditambahkan ke `GROUPS` agar lebih hemat.
+- 📐 Mac M3, WebGPU, 1920 × 1080, kapal A sedang dibongkar, versi lama dan baru bergantian lima kali di tab yang sama. Median satu frame: umum 49,2 → 43,9 ms, apron 42,1 → 38,7, silo 32,1 → 28,3, gerbang 37,3 → 34,4. Perintah gambar turun sekitar 500–940.
+- 📐 Skenario A (723 detik) dan B (696 detik) dari datang sampai berangkat: 387 ribu pencocokan letak, tidak ada yang meleset. Beda gambar rata-rata 0,000–0,026 dari 255. WebGPU dan WebGL2 berjalan tanpa error.
+- 📐 Biaya: sekitar 0,6 detik saat memuat, dan 10–33 ms sekali saat kendaraan baru pertama kali muncul.
+- QC Dunia dan lalin tidak dijalankan, karena keduanya tidak memakai berkas yang diubah.
+- **Pelajaran:** pembaca konsol Orca tidak menangkap error yang dilempar langsung maupun yang terjadi sebelum pemanggilan pertamanya. Client pernah gagal memuat tetapi terbaca 0 error. Pasang perekam di halaman, dan periksa bahwa layar muat benar-benar tertutup. Saat sesi lain sedang mengedit, uji di salinan terpisah dari `git archive`.
+
+### §201. Pembaca error QC tidak lagi buta (23 Desember 2026)
+- 👤 Disetujui dari temuan §200. 📐 Pembaca lama diuji dengan 10 jenis error sengaja dan tidak menangkap satu pun. Jadi catatan "0 error konsol" sebelum bagian ini bukan bukti.
+- `tools/qc/lib/buka.html` membuka semua halaman QC: memasang `perekam-error.js` lebih dulu, lalu menulis halaman tujuan di alamat aslinya. Skrip QC lama tidak perlu diubah.
+- Tercatat: error saat memuat, modul atau berkas hilang, janji gagal, `console.error`, HTTP 4xx/5xx, dan error yang menyusul setelah penilaian (dicetak saat tab ditutup, QC gagal).
+- Bila halaman memuat ulang sendiri karena ada berkas yang disimpan saat QC berjalan, QC gagal dengan pesan itu. Ulangi saja.
+- Uji: `node tools/qc/uji-perekam.mjs` (±30 detik), 11 dari 11 lulus. Jalankan setelah mengubah pembaca error.
+- 📐 QC diulang dengan pembaca baru: Viewer, 42 aset, tiga QC mendalam (jembatan timbang, gerbang, `batch-awal`), `cek-alat`, serta Dunia WebGPU dan WebGL2 tidak punya error tersembunyi. Satu peringatan `uv` muncul sekali di Dunia dan belum ditemukan sebabnya (`temuan.md`).
+
+### §202. Aliran biji gaya B di semua alat curah (23 Desember 2026)
+- 👤 User memilih gaya B: kolom padat bergerak, butiran lepas di tepi, sedikit debu di titik jatuh. Dipasang sekaligus di `L`, `G`, `H`, `T` dan silo, dengan lebar mengikuti corong masing-masing. Conveyor dan elevator tidak dipasang, `U` menyusul.
+- Satu komponen dipakai bersama: `src/komponen/aliran-biji.js`. Gandum dan jagung berbeda warna, ukuran butir dan pantulan. Butiran lepas digambar lebih besar dari aslinya supaya terbaca (❓).
+- 📐 Lebar aliran terukur: `L` 0,79 m di mulut 0,84. `H` 0,66 di belalai 0,73. Bak jungkit 0,22 × 2,04. Gandengan 0,78 × 0,73. Silo corong 0,73. Silo datar 0,55 persegi. `G` 2,2 m × celah bibir capit saat itu. Semuanya di dalam dinding corong, tanpa celah kosong, dan ujungnya menyentuh permukaan biji.
+- **Simulasi** (`src/sim/aliran-sim.js`): chute `L` turun saat palka kosong lalu naik mengikuti tumpukan (jatuh 7,7 → 2 m). Hopper mengisi truk bertahap, dan truk menunggu sampai aliran habis. Gerbang `SH1`–`SH4` terbuka hanya selama truk memuat. Capit menetes ±5 detik setelah menutup (❓).
+- **Bug lama yang ikut hilang:** gerbang `H` hanya terbuka 1° karena diberi nilai 0..1 untuk engsel bersatuan derajat. Capit yang parkir di Dunia juga berisi biji dan bisa menumpahkannya ke dermaga.
+- 📐 QC: `aliran-biji.mjs` 9 bentuk di WebGPU dan WebGL2. `cek-aliran.mjs` skenario A dan B. `cek-alat-kapal.mjs` semua kelas kapal dan batal fase 4 dan 6, 0 tembus. Lalin penuh 11 dari 11 aturan, tonase bongkar sama. `qc.mjs semua` 42 dari 42, `qc.mjs dunia` lulus. Client A dan B di dua mesin gambar 0 error.
+- 📐 Kecepatan: kode lama 47–68 ms dan kode baru 51–59 ms per gambar, bergantian di Mac yang sama. Hitungan 25 aliran 0,05 ms per gambar.
+- Dua QC aset gagal karena hal lama, tidak diubah: `H` 55.750 segitiga tanpa aliran (batas 50.000), dan `grab-crane.mjs` mencari tombol pemilih aset di halaman runner yang tidak memilikinya.
+- Belum: `U`, dan capit crane kapal `K` (di Dunia crane kapal hanya disimpan). Di dalam palka, aliran `L` hanya terlihat dari atas.
+- **Pelajaran:** (1) `{ ...objek }` menyalin nilai getter sekali saja, sehingga keadaan aliran membeku. (2) Truk baru boleh jalan setelah aliran benar-benar habis, bukan setelah waktu tertentu. (3) Angka kecepatan hanya sah bila versi lama dan baru diukur bergantian.
+
+### §203. Bentuk ombak dan jejak kapal di Dunia (23 Desember 2026)
+- 👤 Air tampak seperti tekstur bergerak. 📷 Bandingkan [sebelum](../out/qc/air-hull38.png) dan [sesudah](../out/qc/air-final-hull38.png) pada 38%, serta [100%](../out/qc/air-final-low100.png). Lima gambar Client WebGPU dengan waktu tetap, 57 detik. Pratinjau satu aset tetap memakai laut sederhana.
+- ❓ Kisi mengikuti kamera dengan langkah terdekat 18 cm. Fase tetap dihitung di koordinat dunia. Delapan gelombang 1,25–42 m membentuk permukaan. Dua riak lebih kecil memecah pantulan. Relief jejak berkurang pada jarak mendatar 42–95 m. Ini pendekatan visual, tinggi dan arah belum dikalibrasi terhadap pengukuran lapangan.
+- 📐 Kisi 195.848 segitiga (semula 324.000), 296 sisi terbuka hanya di tepi luar, tanpa muka terbalik atau rusak. Buih dan dorongan air memakai penampang lambung yang sama. Kanal hijau peta riwayat §182 mengangkat air di dua sisi lintasan dan di jejak pantul.
+- 📐 Uji tinggi permukaan di Orca pada WebGPU dan WebGL2 selama 9 detik. Area 36 × 36 m di (20, 505), detik ke-5, selisih maksimum–minimum sekitar 0 / 0,86 / 2,27 m pada 0 / 38 / 100%. Kapal uji sederhana 30 × 8 m, maju dan mundur saat ombak 0%, air naik sekitar 21 cm. Saat efek dimatikan air kembali rata.
+- 📐 Gambar air saja di WebGPU 1280 × 720, pengukuran bergantian tiga kelompok 16 frame per versi. Lama 2,90–3,30 ms, baru 2,17–5,04 ms. Tidak cukup untuk menyimpulkan peningkatan kecepatan. Angka WebGL2 tidak dipakai karena waktu pengiriman perintah belum mewakili waktu gambar.
+- 📐 Uji lanjutan 5,5 detik. Pada kapal uji, puncak di tiap sisi menjauh dari sumbu lintasan dari sekitar 4,3 ke 8,2 m sepanjang 16 m, berbalik saat mundur dan mereda setelah berhenti. Uji piksel terpisah memperlihatkan gerak pada kedua mesin dan 0 perubahan saat mengulang waktu yang sama.
+- 📐 `node tools/qc/qc.mjs dunia` lulus WebGPU dan WebGL2 dalam 3 menit 6 detik tanpa galat atau peringatan. Tidak mengubah simulasi lalu lintas atau aset. Tujuh temuan lama berstatus Baru tetap terbuka.
+
+### §204. Jejak kapal dari kamera rendah (23 Desember 2026)
+- 👤 Dua gambar memperlihatkan jejak putih dari atas yang nyaris hilang di dekat muka air. Perbaikan berlaku pada seluruh kapal yang bergerak di Dunia Client dan Studio. Aset satuan tanpa lintasan tidak menghasilkan jejak pelayaran.
+- ❓ Tiga lapis puncak dan lembah di tiap sisi mengikuti riwayat gerak. Relief mereda pada jarak mendatar 78–182 m. Kanal biru khusus pusaran mengubah tinggi air di tengah jejak kapal bermesin. Tongkang tanpa pusaran sendiri. Buih pecah mengikuti tinggi air, pantulan langit berkurang di buih dan kontras dijaga pada sudut rendah.
+- 📐 Percikan di kedua ujung memakai irisan lambung §185. ❓ Tetesan mengikuti lintasan parabola, skala kapal, kecepatan dan arah gerak. Satu kumpulan tetes untuk seluruh armada. Ini pendekatan visual, belum kalibrasi hidrodinamika.
+- 📷 Orca Client WebGPU, ombak 38%, kamera dan waktu sama di belakang kapal [sebelum](../out/qc/wakeBefore-aft.png), [sesudah](../out/qc/wakeFinal-aft.png) dan [efek mati](../out/qc/wakeFinal-off.png). Cek [samping rendah](../out/qc/wakeFinal-low.png), [atas](../out/qc/wakeFinal-sky.png), [haluan](../out/qc/wakeFinal-bow.png) dan [percikan](../out/qc/wakeFinal-spray.png). Tujuh tampilan kapal curah 52 detik.
+- 📷 Uji gerak lurus terkontrol 61 detik dari kamera rendah pada [PB](../out/qc/wakeSmall-PB_1.png), [HT](../out/qc/wakeSmall-HT_1.png), [A](../out/qc/wakeSmall-A_tug.png) dan [N](../out/qc/wakeSmall-SHIP_main.png). Posisi percikan PB dikoreksi karena ujung haluan berada di atas garis air.
+- 📐 Uji armada 7 detik, 18/18 kasus maju dan mundur, termasuk kedua kapal skenario, kedua HT, PB, A, Supramax, Handysize dan tongkang. Percikan berkurang saat melambat. Setelah berhenti, jejak mereda. Sakelar mati menghapus efek. Uji ketinggian air 5 detik di WebGPU dan WebGL2 pada kapal uji sederhana, ombak angin 0%. Pusaran bergolak saat waktu maju, identik saat dijeda, dan air kembali rata saat efek dimatikan.
+- 📐 `node tools/qc/qc.mjs dunia` di Orca 72 detik, WebGPU dan WebGL2 lulus tanpa galat atau peringatan. Lalin penuh tidak dijalankan karena simulasi tidak berubah. Tidak ada perbandingan performa jangka panjang.
+
+### §205. Pengetahuan sesi air dan jejak kapal (23 Desember 2026)
+- 👤 [Panduan membaca ombak dan jejak dari dua sudut](../pengetahuan/domain/air-dan-jejak-kapal.md) merangkum §203–204. Pelajaran utama adalah cara membedakan kilau dari gerak vertikal, menilai buih dari sudut rendah dan menempatkan percikan sesuai sarat.
+- Usulan QC di [temuan](temuan.md) masih berstatus Baru. Aturan dan anggaran tetap.
+
+### §206. Ombak awal 70% di Dunia (23 Desember 2026)
+- 👤 Saat Client dan Studio dibuka, kekuatan ombak mulai pada 70%. Pengatur tetap 0–100%. Nilai awal permukaan, angka di layar dan penggeser memakai satu sumber di `src/dunia/gelombang.js`.
+- Angka 38% pada §203–204 tetap merekam kondisi uji sebelumnya. Pembagi 0,38 pada gerak kapal mempertahankan kalibrasi semula untuk tiap pilihan ombak.
+- 📐 QC Orca lulus. Dunia WebGPU dan WebGL2 2 menit 8 detik, Viewer 5 detik, pemeriksaan awal 2 menit 10 detik. Client kedua mode menunjukkan 70%, permukaan 0,70, penggeser 0 → 100 → 70. Studio WebGPU membuka Dunia pada 70. Cek dokumen tanpa galat. Uji lalin penuh §202 tidak diulang karena perubahan ini hanya menyentuh nilai awal ombak dan tampilan.

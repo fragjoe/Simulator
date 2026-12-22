@@ -54,7 +54,7 @@ function deriveSpec(base) {
   s.rub2Drop = 0.55 * (s.depth - s.draft) + 0.05; // ❓ pelat gesek bawah tetap di atas air
   s.skegT = 0.24;
   s.tyreR = 0.42; // ❓ ban truk bekas Ø ±1,1 m
-  s.tyreU = [0.31, 0.41, 0.51, 0.61, 0.71];
+  s.tyreU = [0.335, 0.425, 0.515, 0.605, 0.695]; // bebas dari lubang buang air & nama kapal
   s.freeingPortsU = [[0.12, 0.145], [0.2, 0.225], [0.28, 0.305]];
   // rumah geladak & anjungan ❓ (tanpa gambar GA)
   s.xH0 = -s.loa / 2 + 0.42 * s.loa;
@@ -81,7 +81,7 @@ function deriveSpec(base) {
   s.mastH = 3.4;
   s.radarDx = 1.5 * k;
   s.radarLen = 1.8 * Math.min(1, k);
-  s.liferaftDx = 1.2;
+  s.liferaftDx = s.xH1 - s.whSetback - s.whL - s.xH0 - s.funnelDx - s.funnelA - 0.75 - Math.tan(s.funnelRake) * (s.funnelH + 0.6); // di belakang cerobong yang miring, kepala tangga bebas
   // dek
   s.hookSetback = 2.0 * k;
   s.hookH = 0.95;
@@ -92,8 +92,8 @@ function deriveSpec(base) {
   s.xAftBollard = s.xH0 - 3.0 * k;
   s.bowBollardDx = 2.8 * k;
   s.windlassDx = 1.3 * k;
-  s.fairleadUFwd = 0.88;
-  s.fairleadUAft = 0.045;
+  s.fairleadUFwd = 0.945; // di depan nama kapal & bollard haluan
+  s.fairleadUAft = 0.075; // di depan ujung rel gesek buritan, sejajar bollard
   s.anchorU = 0.915;
   s.anchorDrop0 = 0.78 * k;
   s.hawseDeckDx = 1.3 * k;
@@ -185,6 +185,7 @@ export default {
     zincAnode: 'Anoda seng',
     tyreFender: 'Ban bekas fender',
     tyreFenderRope: 'Tali gantung ban',
+    tyreFenderEye: 'Mata pelat ikat tali ban',
     bowFender: 'Fender karet haluan',
     bowFenderBelt: 'Sabuk fender haluan',
     tugNameBow: 'Nama kapal (haluan)',
@@ -502,7 +503,7 @@ export default {
           }
         }
       }
-      const yRailTop = F.sheer(F.uAtX(exit.x)) + spec.bulwarkH + (exit.x <= F.xS + 0.05 ? 0.27 + 0.13 : 0.1) + 0.03;
+      const yRailTop = F.sheer(F.uAtX(exit.x)) + spec.bulwarkH + (exit.x <= F.xS + 0.05 ? 0.25 : 0.1) + 0.03; // puncak rel buritan / rel bulwark + jari-jari tali
       exit.y = yRailTop;
       exit.addScaledVector(dir, 0.15);
       pts.push(exit);
@@ -545,7 +546,7 @@ export default {
           an.group.updateMatrix();
           const shackle = new THREE.Vector3(0, an.shankTop, 0).applyMatrix4(an.group.matrix);
           const dist = an.hangTop.distanceTo(shackle);
-          const n = v > 0.02 ? Math.min(40, Math.floor(dist / an.pitch)) : 0;
+          const n = v > 0.02 ? Math.min(60, Math.ceil(dist / an.pitch)) : 0;
           an.hang.count = n;
           const m = new THREE.Matrix4();
           const dirC = shackle.clone().sub(an.hangTop).normalize();
@@ -553,7 +554,7 @@ export default {
           const lay = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
           for (let i = 0; i < n; i++) {
             const tw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), i % 2 ? Math.PI / 2 : 0);
-            m.compose(an.hangTop.clone().addScaledVector(dirC, (i + 0.5) * an.pitch), q0.clone().multiply(tw).multiply(lay), new THREE.Vector3(1, 1.5, 1));
+            m.compose(an.hangTop.clone().addScaledVector(dirC, (i + 0.5) * an.pitch), q0.clone().multiply(tw).multiply(lay), new THREE.Vector3(1, 1, 1));
             an.hang.setMatrixAt(i, m);
           }
           an.hang.instanceMatrix.needsUpdate = true;
@@ -563,7 +564,7 @@ export default {
 
     // --- Socket ---
     a.addSocket('towHook', deck.moving.hookPivot, sockLocal.x, sockLocal.y, sockLocal.z, { type: 'tow_line' });
-    a.addSocket('portHullContact', body, 0, spec.depth - 0.3, -spec.beam / 2 - 0.25, { type: 'hull_fender' });
+    a.addSocket('portHullContact', body, 0, spec.depth - 0.3, -spec.beam / 2 - 0.4, { type: 'hull_fender' });
     for (const n of ['chock_bow', 'chock_stern']) {
       const c = deck.sockets[n].pos;
       a.addSocket(n, body, c.x, c.y, c.z, { type: 'mooring_line' });

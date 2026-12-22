@@ -1,0 +1,16 @@
+<!doctype html>
+<script src="/tools/qc/lib/perekam-error.js"></script>
+<script>
+  // Pembuka halaman untuk QC: memasang perekam error, lalu menulis halaman tujuan di tempat yang sama.
+  // Alamatnya ikut berganti, jadi halaman berjalan seperti dibuka langsung. Hanya untuk alamat di server yang sama.
+  (() => {
+    const to = new URL(new URLSearchParams(location.search).get('ke') || '/', location.origin);
+    if (to.origin !== location.origin) throw new Error('buka.html hanya untuk alamat di server yang sama');
+    const req = new XMLHttpRequest();
+    req.open('GET', to.href, false);
+    req.send();
+    if (req.status !== 200) throw new Error(`buka.html: HTTP ${req.status} ${to.href}`);
+    history.replaceState(null, '', to.href);
+    document.write(req.responseText);
+  })();
+</script>

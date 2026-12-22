@@ -3,8 +3,8 @@
 // fairlead, ventilasi leher angsa & jamur, palka darurat.
 // Koordinat lokal tugBody (y = 0 lunas). Posisi selalu dihitung dari permukaan dek (R-MATE-01).
 import * as THREE from 'three';
-import { cyl, lathe, extrude, rbox, nm, tube, pipeBetween, gussetPlate } from '../../../core/helpers.js';
-import { ringLathe } from './hull.js';
+import { cyl, lathe, extrude, rbox, nm, tube, tubeAdaptive, pipeBetween, gussetPlate } from '../../../core/helpers.js';
+import { CHOCK, capTubeEnds, ringLathe } from './hull.js';
 
 const DEG = Math.PI / 180;
 
@@ -39,7 +39,8 @@ function bollardPair(mats, gap = 0.62, postR = 0.13, h = 0.48) {
   return g;
 }
 
-function hallAnchor(mats, k) {
+// Dipakai juga oleh kapal tunda HT (harbor-tug/anchor.js)
+export function hallAnchor(mats, k) {
   const g = new THREE.Group();
   g.name = 'anchor';
   // sumbu lokal: +Y ke atas (batang), Z keluar dari lambung, X sepanjang kapal
@@ -231,6 +232,11 @@ export function buildDeckGear(spec, hull, mats) {
       const foot = rbox(0.42, 0.1, 0.34, mats.archSteel, { bevel: 0.015, seg: 1 });
       foot.position.set(x, yFoot - 0.02, s * (zb - 0.04));
       g.add(nm('towArchFoot', foot));
+      // penyangga segitiga di bawah tapak, menempel di muka dalam bulwark ❓
+      const br = gussetPlate(0.2, 0.55, 0.03, mats.archSteel);
+      br.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -s), new THREE.Vector3(0, -1, 0), new THREE.Vector3(-s, 0, 0)));
+      br.position.set(x, yFoot - 0.06, s * d.hw);
+      g.add(nm('towArchFoot', br));
     }
     arches.push({ x, yFoot, yApex, zb });
   }
@@ -263,7 +269,8 @@ export function buildDeckGear(spec, hull, mats) {
     // urut sesuai jalur (kanan → transom → kiri)
     const pts = path.map((pt) => hull.bwOuterAt(pt, H).addScaledVector(pt.out, -0.012).add(new THREE.Vector3(0, 0.12, 0)));
     const c = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
-    g.add(nm('sternTowRail', tube(c, 0.13, mats.archSteel, 40)));
+    g.add(nm('sternTowRail', tubeAdaptive(c, 0.13, mats.archSteel)));
+    capTubeEnds(g, c, 0.13, mats.archSteel, 'sternTowRail');
   }
 
   // bollard ganda: haluan, tengah-buritan, buritan
@@ -281,37 +288,30 @@ export function buildDeckGear(spec, hull, mats) {
     }
   }
 
-  // fairlead (lubang tali tambat) di bibir bulwark: haluan & buritan, kiri-kanan
+  // fairlead (lubang tali tambat): bibir baja menembus lubang di pelat bulwark, setinggi kepala bollard
   {
-    const fs = new THREE.Shape();
-    const w = 0.5;
-    const h = 0.3;
-    fs.moveTo(-w / 2 + 0.1, -h / 2);
-    fs.lineTo(w / 2 - 0.1, -h / 2);
-    fs.absarc(w / 2 - 0.1, 0, h / 2, -Math.PI / 2, Math.PI / 2, false);
-    fs.lineTo(-w / 2 + 0.1, h / 2);
-    fs.absarc(-w / 2 + 0.1, 0, h / 2, Math.PI / 2, (3 * Math.PI) / 2, false);
-    const hole = new THREE.Path();
-    hole.moveTo(-0.12, -0.07);
-    hole.lineTo(0.12, -0.07);
-    hole.absarc(0.12, 0, 0.07, -Math.PI / 2, Math.PI / 2, false);
-    hole.lineTo(-0.12, 0.07);
-    hole.absarc(-0.12, 0, 0.07, Math.PI / 2, (3 * Math.PI) / 2, false);
-    fs.holes.push(hole);
-    for (const uTarget of [spec.fairleadUFwd, spec.fairleadUAft]) {
-      for (const side of [1, -1]) {
-        let best = null;
-        for (const pt of hull.deckPath) if (pt.side === side && (!best || Math.abs(pt.u - uTarget) < Math.abs(best.u - uTarget))) best = pt;
-        const fl = extrude(fs, 0.12, mats.darkSteel, { bevel: 0.008, bevelSegments: 1 });
-        fl.geometry.translate(0, 0, -0.06);
-        const p = hull.bwOuterAt(best, H).addScaledVector(best.out, -0.012).add(new THREE.Vector3(0, 0.12, 0));
-        fl.position.copy(p);
-        const tang = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), best.out).normalize();
-        fl.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(tang, new THREE.Vector3(0, 1, 0), best.out));
-        g.add(nm('fairlead', fl));
-        if (uTarget === spec.fairleadUFwd && side < 0) sockets.chock_bow = { pos: p.clone() };
-        if (uTarget === spec.fairleadUAft && side < 0) sockets.chock_stern = { pos: p.clone() };
-      }
+    const stadium = (P, w, h) => {
+      const s = new P();
+      const x = (w - h) / 2;
+      s.moveTo(-x, -h / 2);
+      s.lineTo(x, -h / 2);
+      s.absarc(x, 0, h / 2, -Math.PI / 2, Math.PI / 2, false);
+      s.lineTo(-x, h / 2);
+      s.absarc(-x, 0, h / 2, Math.PI / 2, 1.5 * Math.PI, false);
+      return s;
+    };
+    const { hw, hh } = CHOCK;
+    const fs = stadium(THREE.Shape, 2 * hw + 0.2, 2 * hh + 0.16);
+    fs.holes.push(stadium(THREE.Path, 2 * hw - 0.08, 2 * hh - 0.08));
+    for (const c of hull.chocks) {
+      const fl = extrude(fs, 0.16, mats.darkSteel, { bevel: 0.025, bevelSegments: 1 });
+      fl.geometry.translate(0, 0, -0.08);
+      const tang = new THREE.Vector3().crossVectors(c.up, c.pt.out).normalize();
+      const n = new THREE.Vector3().crossVectors(tang, c.up);
+      fl.position.copy(c.pos);
+      fl.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(tang, c.up, n));
+      g.add(nm('fairlead', fl));
+      if (c.side < 0) sockets[c.fwd ? 'chock_bow' : 'chock_stern'] = { pos: c.pos.clone() };
     }
   }
 
@@ -352,6 +352,13 @@ export function buildDeckGear(spec, hull, mats) {
       brk.position.set(0, shaftY, s * (gypsyZ + 0.16));
       brk.rotation.z = 0.75 * Math.PI;
       wl.add(nm('windlassBrakeBand', brk));
+      // tromol yang dijepit sabuk rem + tuas pengencang berkaki di pelat dasar ❓
+      const bd = cyl(0.29, 0.29, 0.06, mats.steel);
+      bd.rotation.x = Math.PI / 2;
+      bd.position.set(0, shaftY, s * (gypsyZ + 0.16));
+      wl.add(nm('windlassBrakeBand', bd));
+      const zB = s * (gypsyZ + 0.16);
+      wl.add(pipeBetween(new THREE.Vector3(-0.30, 0.08, zB), new THREE.Vector3(-0.30, shaftY + 0.12, zB), 0.025, mats.darkSteel, 'windlassBrakeBand'));
     }
     const shaft = cyl(0.06, 0.06, 2.8, mats.steel);
     shaft.rotation.x = Math.PI / 2;
@@ -363,8 +370,11 @@ export function buildDeckGear(spec, hull, mats) {
 
   // kantong jangkar (hawse pocket) + jangkar + pipa hawse dek + rantai dek
   const anchorK = Math.cbrt(spec.anchorKg / 420);
-  const linkGeo = ringLathe(0.05 * anchorK + 0.02, 0.016 * anchorK + 0.006, mats.anchor, 8).geometry;
-  const pitch = 0.17 * anchorK + 0.06;
+  // mata rantai lonjong yang saling mengait: jarak antar mata = panjang lubang dalam
+  const linkR = 0.05 * anchorK + 0.02;
+  const linkT = 0.016 * anchorK + 0.006;
+  const linkGeo = ringLathe(linkR, linkT, mats.anchor, 6).geometry.clone().scale(1, 1, 1.5);
+  const pitch = 2 * 1.5 * (linkR - linkT) + 0.01;
   const deckLinks = [];
   moving.anchors = [];
   for (const side of [1, -1]) {
@@ -422,7 +432,7 @@ export function buildDeckGear(spec, hull, mats) {
     ag.quaternion.setFromRotationMatrix(basis);
     ag.add(an);
     // rantai gantung (muncul saat jangkar turun)
-    const hang = new THREE.InstancedMesh(linkGeo, mats.anchor, 40);
+    const hang = new THREE.InstancedMesh(linkGeo, mats.anchor, 60);
     hang.name = 'anchorChainHanging';
     hang.count = 0;
     const hangTop = p.clone().addScaledVector(n, 0.1).addScaledVector(up, ph * 0.28);
@@ -453,7 +463,7 @@ export function buildDeckGear(spec, hull, mats) {
       // cincin lathe: sumbu Y = normal bidang mata rantai → putar agar bidang mata searah rantai
       const lay = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
       const qq = q.clone().multiply(tw).multiply(lay);
-      m.compose(l.p, qq, new THREE.Vector3(1, 1.5, 1));
+      m.compose(l.p, qq, new THREE.Vector3(1, 1, 1));
       dl.setMatrixAt(i, m);
     });
   }

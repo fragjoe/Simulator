@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createSplitShadow } from '../dunia/bayangan.js';
+import { createCasters } from './bayangan-gabung.js';
 
 // ❓ asumsi: pantulan langit dan garis horizon cukup disiapkan sekali.
 // Warna mengikuti lingkungan pelabuhan Studio, tanpa render cermin tiap frame.
@@ -37,5 +38,5 @@ export function lightTerminal(scene, renderer, world, compact) {
   sun.shadow.radius = 1.5;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  return createSplitShadow(world, sun, { sharp: !compact });
+  return createSplitShadow(world, sun, { sharp: !compact, createCasters });
 }

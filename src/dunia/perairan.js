@@ -30,7 +30,7 @@ export function buildPerairan(assets) {
   waterMesh.rotation.x = -Math.PI / 2;
   waterMesh.position.set(20, 0, 599);
   waterMesh.receiveShadow = true;
-  group.add(waterMesh);
+  group.add(waterMesh, sea.wakes.spray);
 
   const bedMat = new THREE.MeshStandardMaterial({ color: 0x0d2735, roughness: 0.96, metalness: 0.0 });
   const bedMesh = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1200), bedMat);
@@ -73,7 +73,7 @@ export function buildPerairan(assets) {
     setWaves(percent) { sea.power.value = THREE.MathUtils.clamp(percent / 100, 0, 1); },
     reflect(renderer, camera, world, level) {
       wakeLevel=level;
-      sea.wakes.sync();
+      sea.wakes.sync(waterMesh.visible ? camera : null);
       coast.updateDetail(camera, level);
       if (waterMesh.visible) sea.reflection.render(renderer, camera, world, level);
     },

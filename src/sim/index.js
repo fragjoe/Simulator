@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Y_DECK } from '../dunia/layout.js';
 import { createTraffic } from './lalu-lintas.js';
 import { createDirector } from './skenario.js';
+import { createGrainFlow } from './aliran-sim.js';
 import { W_LANE_INFO } from './jaringan-lajur.js';
 import { shedLift } from './peta-jalan.js';
 
@@ -68,7 +69,8 @@ export function createSimulation(world, { cargoType = 'Gandum', seed = 7 } = {})
     groundAt: groundLift,
     onEvent,
   });
-  const director = createDirector({ world, traffic, onEvent, yDeck: Y_DECK });
+  const grain = createGrainFlow({ world, traffic, yGround: Y_DECK });
+  const director = createDirector({ world, traffic, grain, onEvent, yDeck: Y_DECK });
   let speed = 2; // "1×" tampilan = laju internal 2 (👤 §160)
   let simClock = 0;
 
@@ -84,6 +86,7 @@ export function createSimulation(world, { cargoType = 'Gandum', seed = 7 } = {})
       simClock += d;
       traffic.update(d);
       director.update(d);
+      grain.update(d, Math.min(0.1, dt));
       world.modules.perairan.updateWakes(simClock);
     },
     dispose() {

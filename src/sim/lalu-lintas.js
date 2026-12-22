@@ -169,6 +169,8 @@ export function createTraffic({ parent, assets, cargoType = 'Gandum', seed = 7, 
     }
   }
 
+  const hopperTruck = (hid) => agents.find((a) => a.active && a.state === 'dwell' && a.stop?.hopper && a.stop.hid === hid && a.cargo < 0.84);
+
   return {
     get enabled() { return enabled; },
     get mode() { return S.mode; },
@@ -192,13 +194,10 @@ export function createTraffic({ parent, assets, cargoType = 'Gandum', seed = 7, 
     apronBusy() { return agents.some((a) => a.active && a.state !== 'park' && !a.zoneHold && !(a.blockedByEquip && a.v < 0.05) && a.body.length && a.body.some(([x, z]) => inApron(x, z, 1.5))); },
     // ada kendaraan (yang tidak sedang ditahan/menunggu alat) di dalam koridor zona → alat menunggu sebentar
     // truk kosong yang sedang menunggu di bawah hopper hid (untuk MHC: jangan tuang ke hopper tanpa truk)
-    truckAt(hid) { return agents.some((a) => a.active && a.state === 'dwell' && a.stop?.hopper && a.stop.hid === hid && a.cargo < 0.84); },
-    loadTruck(hid, amt) {
-      const a = agents.find((b) => b.active && b.state === 'dwell' && b.stop?.hopper && b.stop.hid === hid && b.cargo < 0.84);
-      if (!a) return false;
-      setCargo(a, Math.min(0.85, a.cargo + amt));
-      return true;
-    },
+    truckAt(hid) { return Boolean(hopperTruck(hid)); },
+    hopperTruck,
+    // isi bak bertahap selama aliran dari hopper menyentuh bak (src/sim/aliran-sim.js, §202)
+    fillTruck(a, amt) { setCargo(a, Math.min(0.85, a.cargo + amt)); },
     zoneBusy(zn) { return agents.some((a) => a.active && a.state !== 'park' && !a.zoneHold && a.body.length && nearZone(zn, a.body, a.veh.prof.halfW)); },
     update(dt) {
       if (!enabled) return;

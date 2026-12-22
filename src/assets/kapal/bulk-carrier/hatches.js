@@ -605,6 +605,7 @@ export function buildHatchesAndCargo(spec, holds, holdCavitySpec, mats, { showCa
     applyHoldCargoLevel,
     setCargoVisible,
     getAverageCargoLevel,
+    cargoVolume: (holdIndex) => grainPiles.find((g) => g.index === holdIndex)?.volume,
     pivotsForQc,
   };
 }

@@ -23,12 +23,12 @@ const EXHIBIT_HOLD = 90;   // detik fase 8 di Mode Pameran
 const EXHIBIT_IDLE = 60;   // detik suasana antar-skenario
 const START_CLOCK = 5 * 60 + 30;
 
-export function createDirector({ world, traffic, onEvent = () => {}, yDeck = 3.5 }) {
+export function createDirector({ world, traffic, grain, onEvent = () => {}, yDeck = 3.5 }) {
   const A = world.assets;
   const equip = createEquipmentSim(world); // alat dermaga & palka: jalan parkir ↔ kerja, setup, siklus grab
   traffic.setObstacleSource?.(() => equip.obstacles());
   equip.setTraffic({ bodies: () => traffic.bodies?.() ?? [], busy: (zn) => Boolean(traffic.enabled && zn && traffic.zoneBusy?.(zn)),
-    truckAt: (hid) => !traffic.enabled || Boolean(traffic.truckAt?.(hid)), loadTruck: (hid, amt) => traffic.loadTruck?.(hid, amt) });
+    truckAt: (hid) => !traffic.enabled || Boolean(traffic.truckAt?.(hid)), hopperDump: grain.hopperDump, pouring: grain.pouring });
   let motion = createShipMotion(); // kapal skenario aktif (kapal 'ekor' yang sedang keluar alur punya model sendiri)
   let pendingStart = null;          // permintaan kapal berikutnya (tombol ditekan saat kapal lain masih bekerja/keluar)
   // tambatan = pose awal kapal dari armada (disembunyikan sampai dipicu)

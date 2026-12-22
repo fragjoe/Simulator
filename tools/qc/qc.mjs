@@ -214,7 +214,7 @@ async function main() {
   else if (cmd === 'faceting') ok = await runRoutine('faceting', args.slice(1));
   else ok = await runRoutine('all', args);
 
-  process.exitCode = ok ? 0 : 1;
+  if (!ok) process.exitCode = 1; // orca-browser.mjs juga bisa menandai gagal
 }
 
 main().catch((err) => {

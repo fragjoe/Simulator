@@ -475,12 +475,14 @@ export function buildDermaga(assets, { cargoType = 'Gandum' } = {}) {
 
   const h1Asset = ecoHopper.create({
     ...(ecoHopper.presets['SAMSON EH 7.5 (Ban · Truk)'] || {}),
+    cargoType,
   });
   group.add(h1Asset.root);
   assets.H1_hopper = h1Asset;
 
   const h2Asset = ecoHopper.create({
     ...(ecoHopper.presets['SAMSON EH 7.5 (Ban · Truk)'] || {}),
+    cargoType,
   });
   group.add(h2Asset.root);
   assets.H2_hopper = h2Asset;
@@ -512,6 +514,7 @@ export function buildDermaga(assets, { cargoType = 'Gandum' } = {}) {
     gAsset.set?.('slew', gPose.slew);
     gAsset.set?.('luff', gPose.luff);
     if (gPose.hoist !== undefined) { gAsset.set?.('hoist', gPose.hoist); gAsset.set?.('grabOpen', gPose.grabOpen); }
+    gAsset.set?.('grabPayload', 0); // capit parkir kosong; siklus grab yang mengisinya (§202)
     gAsset.set?.('outriggerSwing', gPose.outrigger);
     gAsset.set?.('outriggerJack', gPose.outrigger);
 
@@ -521,6 +524,7 @@ export function buildDermaga(assets, { cargoType = 'Gandum' } = {}) {
     g2Asset.set?.('slew', g2Pose.slew);
     g2Asset.set?.('luff', g2Pose.luff);
     if (g2Pose.hoist !== undefined) { g2Asset.set?.('hoist', g2Pose.hoist); g2Asset.set?.('grabOpen', g2Pose.grabOpen); }
+    g2Asset.set?.('grabPayload', 0);
     g2Asset.set?.('outriggerSwing', g2Pose.outrigger);
     g2Asset.set?.('outriggerJack', g2Pose.outrigger);
 

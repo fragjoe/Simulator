@@ -273,6 +273,28 @@ try {
       if (exposedMin < 0.15) issues.push(`rod silinder terlalu masuk (${exposedMin.toFixed(2)} m)`);
       if (overlapMin < 0.3) issues.push(`rod silinder hampir lepas dari barrel (sisa ${overlapMin.toFixed(2)} m)`);
 
+      // ---- 4b. pipa teleskopik tidak lepas dari pipa luar (R-KIN-02) ----
+      if (a.joints.armTelescope) {
+        const boxOf = (name) => { // kotak bagian di rangka lengan
+          const out = new THREE.Box3(); const inv = Q.arm.root.matrixWorld.clone().invert();
+          Q.arm.root.traverse((o) => {
+            if (!o.isMesh) return;
+            const m = inv.clone().multiply(o.matrixWorld);
+            for (const p of o.userData.mergedParts ?? []) if (p.name === name) out.union(p.box.clone().applyMatrix4(m));
+            if (!o.userData.mergedParts && o.name === name) { o.geometry.computeBoundingBox(); out.union(o.geometry.boundingBox.clone().applyMatrix4(m)); }
+          });
+          return out;
+        };
+        const J = a.joints.armTelescope;
+        for (const tl of [J.min, (J.min + J.max) / 2, J.max]) {
+          a.set('armTelescope', tl);
+          a.root.updateMatrixWorld(true);
+          const lap = boxOf('armInnerPipe').max.y - boxOf('armOuterPipe').min.y;
+          if (!(lap >= 1)) issues.push(`pipa teleskopik lepas di ${tl} m (tumpang ${lap.toFixed(2)} m, min 1 m)`);
+        }
+        a.set('armTelescope', 0);
+      }
+
       // ---- 5. demo aman lantai ----
       let demoMinY = Infinity;
       for (let i = 0; i <= 100; i++) {

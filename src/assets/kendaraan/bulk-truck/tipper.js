@@ -14,13 +14,14 @@ import {
   mergeStaticByMaterial,
 } from '../../../core/helpers.js';
 import { createBulkCargoVolume } from '../../../komponen/bulk-cargo.js';
+import { createGrainStream } from '../../../komponen/aliran-biji.js';
 import { buildRollTarp, createReflectorTexture } from './cab.js';
 
 const PI = Math.PI;
 const _vDir = new THREE.Vector3();
 const _vUp = new THREE.Vector3(0, 1, 0);
 
-export function buildTipperBody(parent, cfg, mats, { showCargo = true } = {}) {
+export function buildTipperBody(parent, cfg, mats, { showCargo = true, grain = 'Gandum' } = {}) {
   const {
     hingeX,       // -4.22 m
     hingeY,       // 1.34 m
@@ -186,45 +187,10 @@ export function buildTipperBody(parent, cfg, mats, { showCargo = true } = {}) {
   bulkCargo.mesh.position.set(lxMid, floorT + 0.08, 0);
   bedPivot.add(bulkCargo.mesh);
 
-  // Aliran tuang biji melengkung parabolik dari bibir lantai bak ke tanah (bebas palang lampu belakang & tailgate, berhenti tepat di y = 0!)
-  const pourSegY = 12;
-  const pourSegRing = 14;
-  const pourPos = [];
-  const pourUv = [];
-  const pourIdx = [];
-  for (let iy = 0; iy <= pourSegY; iy++) {
-    const v = iy / pourSegY; // 0 = bibir bak, 1 = permukaan tanah (y = -1)
-    const cx = -0.10 - 0.62 * Math.pow(v, 0.78);
-    const cy = -v;
-    const rx = THREE.MathUtils.lerp(0.11, 0.28, v);
-    const rz = THREE.MathUtils.lerp(0.76, 0.96, v);
-    for (let ir = 0; ir <= pourSegRing; ir++) {
-      const u = ir / pourSegRing;
-      const a = u * PI * 2;
-      pourPos.push(cx + Math.cos(a) * rx, cy, Math.sin(a) * rz);
-      pourUv.push(u * 2.2, v * 1.6);
-    }
-  }
-  const stride = pourSegRing + 1;
-  for (let iy = 0; iy < pourSegY; iy++) {
-    for (let ir = 0; ir < pourSegRing; ir++) {
-      const a = iy * stride + ir;
-      const b = a + 1;
-      const c = (iy + 1) * stride + ir;
-      const d = c + 1;
-      pourIdx.push(a, b, c, b, d, c);
-    }
-  }
-  const pourGeo = new THREE.BufferGeometry();
-  pourGeo.setAttribute('position', new THREE.Float32BufferAttribute(pourPos, 3));
-  pourGeo.setAttribute('uv', new THREE.Float32BufferAttribute(pourUv, 2));
-  pourGeo.setIndex(pourIdx);
-  pourGeo.computeVertexNormals();
-  const pourMesh = nm('tipperCargoPour', new THREE.Mesh(pourGeo, mats.grain));
-  pourMesh.position.set(hingeX, hingeY, 0);
-  pourMesh.scale.set(0.01, 0.01, 0.01);
-  pourMesh.visible = false;
-  parent.add(pourMesh);
+  // Aliran tuang (§202): selebar mulut bak bagian dalam, tebal 24 cm (❓), terlempar ke belakang dari lantai miring.
+  const stream = createGrainStream({ name: 'tipperCargoPour', grain, shape: { x: 0.24, z: innerWid }, v0: 1.6, dust: 0.8, seed: 11 });
+  stream.set({ pushX: -1.0 }); // ❓ 1 m/s ke belakang saat lepas dari bibir
+  parent.add(stream.group);
 
   // --- 5. Silinder Hidrolik Jungkit 4 Tingkat Teleskopik ber-Mata Clevis Bawah & Atas (`tipperHoistCyl`, R-KIN-02) ---
   const STAGE_LEN = 1.48;
@@ -254,12 +220,13 @@ export function buildTipperBody(parent, cfg, mats, { showCargo = true } = {}) {
 
   const hoistBase = new THREE.Vector3(hoistBaseX, hoistBaseY, 0);
   const _upperWorld = new THREE.Vector3();
-  const _lipWorld = new THREE.Vector3();
 
   let tipDeg = 0;
   let cargoLvl = 0.80;
   let cargoEnabled = Boolean(showCargo);
   let lastHoistStats = { len: 0, minStageOverlap: 0 };
+
+  const isPouring = () => cargoEnabled && tipDeg > 16 && cargoLvl > 0.04;
 
   const sync = () => {
     const rad = THREE.MathUtils.degToRad(tipDeg);
@@ -293,25 +260,20 @@ export function buildTipperBody(parent, cfg, mats, { showCargo = true } = {}) {
     // Muatan biji di dalam bak
     bulkCargo.setLevel(cargoEnabled ? cargoLvl : 0);
 
-    // Aliran tuang biji melengkung dari bibir lantai belakang bak saat jungkit > 16°
-    const pouring = cargoEnabled && tipDeg > 16 && cargoLvl > 0.04;
-    pourMesh.visible = pouring;
-    if (pouring) {
+    // Aliran tuang dari bibir lantai belakang bak saat jungkit > 16°
+    if (isPouring()) {
       const lx = hingeX + (lxMin + 0.08) * Math.cos(rad) - (floorT + 0.12) * Math.sin(rad);
       const ly = hingeY + (lxMin + 0.08) * Math.sin(rad) + (floorT + 0.12) * Math.cos(rad);
-      _lipWorld.set(lx, Math.max(0.25, ly), 0);
-      pourMesh.position.copy(_lipWorld);
-      const flowScale = THREE.MathUtils.clamp((tipDeg - 16) / 28, 0.35, 1.0) * Math.sqrt(cargoLvl);
-      pourMesh.scale.set(0.95, Math.max(0.2, _lipWorld.y - 0.01), flowScale);
-    } else {
-      pourMesh.position.set(hingeX, hingeY, 0);
-      pourMesh.scale.set(0.01, 0.01, 0.01);
-    }
+      stream.group.position.set(lx - 0.13, Math.max(0.25, ly), 0);
+      stream.set({ flow: THREE.MathUtils.clamp((tipDeg - 16) / 28, 0.35, 1.0) * Math.sqrt(cargoLvl) });
+    } else stream.set({ flow: 0 });
   };
 
   sync();
 
   return {
+    streams: [stream],
+    cargoVolumes: [bulkCargo],
     bedPivot,
     gatePivot,
     hoistStages,
@@ -333,7 +295,7 @@ export function buildTipperBody(parent, cfg, mats, { showCargo = true } = {}) {
     getState: () => ({
       tipDeg,
       cargoLvl,
-      pouring: cargoEnabled && tipDeg > 16 && cargoLvl > 0.04,
+      pouring: isPouring(),
       hoist: lastHoistStats,
     }),
   };

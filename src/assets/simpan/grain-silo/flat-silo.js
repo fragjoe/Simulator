@@ -10,6 +10,7 @@ import {
 } from '../../../core/helpers.js';
 import { createLadder } from '../../../komponen/ladder.js';
 import { createAnchorBolt } from '../../../komponen/fasteners.js';
+import { createGrainStream } from '../../../komponen/aliran-biji.js';
 
 const DEG = Math.PI / 180;
 
@@ -344,7 +345,7 @@ export function buildConicalRoofAndAccess(staticGroup, instGroup, opts) {
 }
 
 export function buildFlatSilo(spec, mats, root) {
-  const { R, eaveH, nStiff, cutaway, showCargo } = spec;
+  const { R, eaveH, nStiff, cutaway, showCargo, grain } = spec;
   const staticG = new THREE.Group();
   staticG.name = 'flatSiloStatic';
   const instG = new THREE.Group();
@@ -585,9 +586,9 @@ export function buildFlatSilo(spec, mats, root) {
   hatchPivot.add(nm('roofHatchHandle', at(rbox(0.14, 0.04, 0.05, M.darkSteel, BEVEL_PRESET.plate), 0.85, 0.055, 0)));
 
   const gateBlade = nm('dischargeGateBlade', at(rbox(0.68, 0.028, 0.68, M.steel, BEVEL_PRESET.plate), outX, outY + 0.16, 0));
-  const pourDrop = 0.85;
-  const pourMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, pourDrop, arcSeg(0.24, 36)), mats.grain);
-  pourMesh.name = 'dischargeGrainPour';
+  // Aliran buang (§202) selebar rongga reclaimDischargeChute 0,62 m dikurangi tebal pelat ±2 cm
+  const stream = createGrainStream({ name: 'dischargeGrainPour', grain, shape: { x: 0.58, z: 0.58 }, v0: 1.8, dust: 0.3, seed: 19 }); // ❓ 1,8 m/s
+  stream.group.position.set(outX, outY + 0.02, 0);
 
   // --- 8. Tumpukan biji curah (R-BULK-01, lereng 27°) & Sweep Auger berputar di dasar ---
   const grainR = R - wallT - 0.06;
@@ -618,7 +619,7 @@ export function buildFlatSilo(spec, mats, root) {
   augerPivot.add(nm('sweepAugerWheel', at(wheel, augerLen, -0.06, 0)));
 
   mergeStaticByMaterial(staticG, 'flatSiloStructure', { recursive: true });
-  root.add(staticG, instG, doorAnchor, hatchPivot, gateBlade, pourMesh, grainMesh, augerPivot);
+  root.add(staticG, instG, doorAnchor, hatchPivot, gateBlade, stream.group, grainMesh, augerPivot);
 
   const st = { cargoLevel: 0.78, dischargeGate: 0 };
   const syncCargo = () => {
@@ -629,20 +630,13 @@ export function buildFlatSilo(spec, mats, root) {
     } else {
       grainMesh.scale.setScalar(0.01);
     }
-    const pouring = vis && st.dischargeGate > 0.05;
-    pourMesh.visible = pouring;
-    if (pouring) {
-      const sr = 0.4 + 0.6 * st.dischargeGate;
-      pourMesh.position.set(outX, outY - pourDrop * 0.48, 0);
-      pourMesh.scale.set(sr, 1, sr);
-    } else {
-      pourMesh.position.set(outX, outY + 0.25, 0);
-      pourMesh.scale.setScalar(0.01);
-    }
+    stream.set({ flow: vis && st.dischargeGate > 0.05 ? st.dischargeGate : 0 });
   };
   syncCargo();
 
   return {
+    stream,
+    streamFloor: outY - 0.85, // ❓ permukaan sabuk conveyor penerima ±0,35 m
     roofInletPos: new THREE.Vector3(0, peakY + 0.55, 0),
     bottomOutletPos: new THREE.Vector3(outX, outY, 0),
     truckLoadBayPos: new THREE.Vector3(0, 0, R + 3.5),

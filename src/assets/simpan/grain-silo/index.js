@@ -296,6 +296,7 @@ export default {
       sizeClass,
       showCargo: Boolean(p.showCargo),
       cutaway: Boolean(p.cutaway),
+      grain: p.cargoType,
     };
 
     const mats = {
@@ -312,6 +313,13 @@ export default {
     else built = buildGrainWarehouse(spec, mats, R);
 
     shadowAll(R);
+
+    // Aliran biji (§202): di Studio jatuh ke tanah / sabuk penerima; di Dunia simulasi mengarahkannya ke bak truk
+    a.grainStreams = built.stream ? [built.stream] : [];
+    for (const s of a.grainStreams) {
+      s.set({ floor: () => R.position.y + built.streamFloor });
+      a.onUpdate((time, dt) => s.step(dt));
+    }
 
     // --- Joint (R-KIN-01 & R-KIN-02) ---
     a.addJoint('cargoLevel', {

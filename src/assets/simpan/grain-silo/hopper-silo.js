@@ -7,12 +7,13 @@ import {
   BEVEL_PRESET, at, nm, pivot, mergeStaticByMaterial,
 } from '../../../core/helpers.js';
 import { createAnchorBolt } from '../../../komponen/fasteners.js';
+import { createGrainStream } from '../../../komponen/aliran-biji.js';
 import { buildConicalRoofAndAccess, addThickCylinderWall } from './flat-silo.js';
 
 const DEG = Math.PI / 180;
 
 export function buildHopperSilo(spec, mats, root) {
-  const { R, cylH, nStiff, cutaway, showCargo } = spec;
+  const { R, cylH, nStiff, cutaway, showCargo, grain } = spec;
   const staticG = new THREE.Group();
   staticG.name = 'hopperSiloStatic';
   const instG = new THREE.Group();
@@ -217,9 +218,9 @@ export function buildHopperSilo(spec, mats, root) {
   hatchPivot.add(nm('roofHatchHinge', at(rbox(0.18, 0.03, 0.12, M.darkSteel, BEVEL_PRESET.plate), 0.07, 0.015, 0)));
   hatchPivot.add(nm('roofHatchHandle', at(rbox(0.14, 0.04, 0.05, M.darkSteel, BEVEL_PRESET.plate), 0.85, 0.055, 0)));
 
-  const pourDrop = 1.35;
-  const pourMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.32, pourDrop, arcSeg(0.32, 36)), mats.grain);
-  pourMesh.name = 'dischargeGrainPour';
+  // Aliran buang (§202) selebar lubang dalam leher corong (neckR − tebal 0,05)
+  const stream = createGrainStream({ name: 'dischargeGrainPour', grain, shape: { r: neckR - 0.05 }, v0: 1.8, dust: 0.6, seed: 17 }); // ❓ 1,8 m/s
+  stream.group.position.y = truckClearY + 0.02;
 
   // Volume biji di dalam corong + silinder: bentuknya dihitung ulang per level agar TIDAK PERNAH menembus kerucut 45° (R-BULK-01)!
   const gR = R - wallT - 0.12;
@@ -250,7 +251,7 @@ export function buildHopperSilo(spec, mats, root) {
   }
 
   mergeStaticByMaterial(staticG, 'hopperSiloStructure', { recursive: true });
-  root.add(staticG, instG, gateBlade, hatchPivot, pourMesh, grainMesh);
+  root.add(staticG, instG, gateBlade, hatchPivot, stream.group, grainMesh);
 
   const st = { cargoLevel: 0.78, dischargeGate: 0 };
   const syncCargo = () => {
@@ -265,20 +266,13 @@ export function buildHopperSilo(spec, mats, root) {
       grainMesh.scale.setScalar(0.01);
       grainMesh.position.set(0, ringY, 0);
     }
-    const pouring = vis && st.dischargeGate > 0.05;
-    pourMesh.visible = pouring;
-    if (pouring) {
-      const sr = 0.4 + 0.6 * st.dischargeGate;
-      pourMesh.position.set(0, truckClearY - pourDrop * 0.48, 0);
-      pourMesh.scale.set(sr, 1, sr);
-    } else {
-      pourMesh.position.set(0, truckClearY + 0.35, 0);
-      pourMesh.scale.setScalar(0.01);
-    }
+    stream.set({ flow: vis && st.dischargeGate > 0.05 ? st.dischargeGate : 0 });
   };
   syncCargo();
 
   return {
+    stream,
+    streamFloor: 0,
     roofInletPos: new THREE.Vector3(0, peakY + 0.55, 0),
     bottomOutletPos: new THREE.Vector3(0, truckClearY, 0),
     truckLoadBayPos: new THREE.Vector3(0, 0, 0),

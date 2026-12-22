@@ -96,7 +96,13 @@ function weathertightDoor(mats, w = 0.7, h = 1.8, { glass = false } = {}) {
   };
   const frameS = rr(fw, fh, r + 0.06);
   frameS.holes.push(new THREE.Path(rr(w, h, r).getPoints(6).map((p) => p.clone().add(new THREE.Vector2(0, 0.08))).reverse()));
-  const frame = extrude(frameS, 0.07, mats.house, { bevel: 0.006, bevelSegments: 1 });
+  // sudut dicontoh lebih dulu: extrude() membagi tiap sudut kecil 36 bagian bila daunnya berlubang bundar
+  const flat = (sh, n) => {
+    const f = new THREE.Shape(sh.getPoints(n));
+    f.holes = sh.holes.map((q) => new THREE.Path(q.curves.length === 1 && q.curves[0].isEllipseCurve ? q.getPoints(20) : q.getPoints(n)));
+    return f;
+  };
+  const frame = extrude(flat(frameS, 5), 0.07, mats.house, { bevel: 0.006, bevelSegments: 1 });
   frame.position.set(0, -0.08, 0);
   g.add(nm('doorFrame', frame));
   const leafS = rr(w - 0.02, h - 0.02, r - 0.01);
@@ -105,7 +111,7 @@ function weathertightDoor(mats, w = 0.7, h = 1.8, { glass = false } = {}) {
     win.absarc(0, h * 0.72, 0.13, 0, Math.PI * 2, true);
     leafS.holes.push(win);
   }
-  const leaf = extrude(leafS, 0.045, mats.house, { bevel: 0.006, bevelSegments: 1 });
+  const leaf = extrude(flat(leafS, 5), 0.045, mats.house, { bevel: 0.006, bevelSegments: 1 });
   leaf.position.set(0, 0.01, 0.035);
   g.add(nm('doorLeaf', leaf));
   if (glass) {
@@ -167,31 +173,36 @@ function railAlong(pts, h, mats, name, { spacing = 1.2, posts = true } = {}) {
   return g;
 }
 
-// Tangga miring dek (2 stringer + anak tangga + pegangan)
-function inclinedStair(a, b, width, mats) {
+// Tangga miring dek: ibu tangga pelat tegak, anak tangga kisi selebar ibu tangga, pegangan 2 rel bertiang.
+// a = kaki di dek utama, b = bibir dek atas, xRail = garis pagar dek atas (ujung pegangan)
+const HANDRAIL_H = 1.0;
+function inclinedStair(a, b, width, mats, xRail) {
   const g = new THREE.Group();
   g.name = 'inclinedStair';
-  const dir = b.clone().sub(a);
-  const hor = new THREE.Vector3(dir.x, 0, dir.z).normalize();
-  const side = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), hor).normalize();
   const up = new THREE.Vector3(0, 1, 0);
+  const lift = (p, h) => p.clone().add(new THREE.Vector3(0, h, 0));
   for (const s of [-1, 1]) {
-    const o = side.clone().multiplyScalar((s * width) / 2);
-    g.add(barBetween(a.clone().add(o), b.clone().add(o), 0.03, 0.18, mats.houseTrim, side.clone().multiplyScalar(s), 'stairStringer'));
-    const ha = a.clone().add(o).add(up.clone().multiplyScalar(0.9));
-    const hbp = b.clone().add(o).add(up.clone().multiplyScalar(0.9));
-    g.add(pipeBetween(ha, hbp, 0.022, mats.houseTrim, 'stairHandrail'));
-    g.add(pipeBetween(a.clone().add(o), ha, 0.02, mats.houseTrim, 'stairHandrailPost'));
-    const mid = a.clone().lerp(b, 0.5).add(o);
-    g.add(pipeBetween(mid, mid.clone().add(up.clone().multiplyScalar(0.9)), 0.02, mats.houseTrim, 'stairHandrailPost'));
+    const o = new THREE.Vector3(0, 0, (s * width) / 2);
+    const [fa, fb] = [a.clone().add(o), b.clone().add(o)];
+    g.add(barBetween(lift(fa, 0.03), lift(fb, -0.07), 0.05, 0.18, mats.houseTrim, up, 'stairStringer'));
+    const shoe = rbox(0.3, 0.03, 0.14, mats.houseTrim, { bevel: 0.006, seg: 1 });
+    shoe.position.copy(lift(fa, 0.015));
+    g.add(nm('stairStringer', shoe));
+    const post = lift(b, 0).setX(xRail).add(o);
+    for (const [h, r] of [[HANDRAIL_H, 0.025], [HANDRAIL_H / 2, 0.018]]) {
+      g.add(pipeBetween(lift(fa, h), lift(fb, h), r, mats.houseTrim, 'stairHandrail'));
+      g.add(pipeBetween(lift(fb, h), lift(post, h), r, mats.houseTrim, 'stairHandrail'));
+    }
+    for (const f of [0, 0.5]) {
+      const p = fa.clone().lerp(fb, f);
+      g.add(pipeBetween(p, lift(p, HANDRAIL_H), 0.022, mats.houseTrim, 'stairHandrailPost'));
+    }
+    g.add(pipeBetween(post, lift(post, HANDRAIL_H), 0.022, mats.houseTrim, 'stairHandrailPost'));
   }
-  const rise = dir.y;
-  const n = Math.max(3, Math.round(rise / 0.24));
+  const n = Math.max(3, Math.round((b.y - a.y) / 0.24));
   for (let k = 1; k < n; k++) {
-    const p = a.clone().lerp(b, k / n);
-    const tr = rbox(width - 0.04, 0.03, 0.2, mats.grating, { bevel: 0 }); // kisi tipis: tepi tajam cukup
-    tr.position.copy(p);
-    tr.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, up, hor.clone().negate()));
+    const tr = rbox(0.24, 0.035, width - 0.03, mats.grating, { bevel: 0 }); // kisi tipis: tepi tajam cukup
+    tr.position.copy(a).lerp(b, k / n);
     g.add(nm('stairTread', tr));
   }
   return g;
@@ -261,10 +272,10 @@ export function buildHouse(spec, hull, mats) {
   const run = (yBD - yAft) / Math.tan(56 * (Math.PI / 180));
   const stairGaps = [];
   for (const s of [-1, 1]) {
-    const top = new THREE.Vector3(xH0 - 0.02, yBD, s * zSt);
-    const bx = xH0 - run;
+    const top = new THREE.Vector3(xH0 - 0.1, yBD, s * zSt); // menempel di tepi luar dek anjungan
+    const bx = top.x - run;
     const bot = new THREE.Vector3(bx, deckAt(F, bx).y, s * zSt);
-    g.add(inclinedStair(bot, top, 0.62, mats));
+    g.add(inclinedStair(bot, top, 0.62, mats, xH0 - 0.02));
     stairGaps.push(new THREE.Vector2(xH0, s * zSt));
   }
 
@@ -288,6 +299,20 @@ export function buildHouse(spec, hull, mats) {
     }
     if (cur.length > 1) segsOut.push(cur);
     for (const sgm of segsOut) g.add(railAlong(sgm, 1.0, mats, 'bridgeDeckRail'));
+    // Sambungkan tiang ujung pegangan tangga ke ujung pagar terdekat di sisi yang sama
+    const ends = segsOut.flatMap((sgm) => [sgm[0], sgm[sgm.length - 1]]);
+    for (const s of [-1, 1]) {
+      for (const e of [-1, 1]) {
+        const z = s * zSt + e * 0.31;
+        const foot = new THREE.Vector3(xH0 - 0.02, yBD, z);
+        const near = ends.filter((q) => Math.sign(q.z - s * zSt) === e)
+          .sort((a, b) => a.distanceTo(foot) - b.distanceTo(foot))[0];
+        if (!near) continue;
+        for (const [h0, h1] of [[1.0, 1.0], [0.5, 0.5]]) {
+          g.add(pipeBetween(foot.clone().setY(yBD + h0), near.clone().setY(yBD + h1), 0.02, mats.houseTrim, 'stairHandrail'));
+        }
+      }
+    }
   }
 
   // ===================== Anjungan (wheelhouse) =====================
@@ -347,7 +372,8 @@ export function buildHouse(spec, hull, mats) {
     // panel penutup di belakang (daerah pintu): datar, tanpa miring
     const doorPts = pw.map((q, i) => i).filter((i) => isDoor(pw[i]));
     const xa = xW0;
-    const panel = rbox(0.06, yG1 - yG0 + 0.02, 2 * doorHalf + 0.1, mats.house, { bevel: 0.01, seg: 1 });
+    const zGlass = Math.min(...pw.filter((q) => q.n.x < -0.9 && !isDoor(q)).map((q) => Math.abs(q.p.y))); // tepi kaca di kiri-kanan pintu
+    const panel = rbox(0.12, yG1 - yG0 + 0.02, 2 * zGlass + 0.06, mats.house, { bevel: 0.01, seg: 1 }); // menutup rapat sampai kaca
     panel.position.set(xa - 0.0, (yG0 + yG1) / 2, 0);
     g.add(nm('wheelhouseAftPanel', panel));
     void doorPts;
@@ -382,11 +408,22 @@ export function buildHouse(spec, hull, mats) {
   const pr = roundedPerimeter(xW0, xW1, hwW, 0.35, 0.6, slant + 0.22, 6);
   g.add(capFromPerimeter(pr, yWRoof, 0.14, mats.house, 'wheelhouseRoof'));
   const yTopRoof = yWRoof + 0.14;
+  const zRoofLadder = Math.min(hwW - 0.5, 1.1);
   // pagar atap (monkey island)
   {
     const pr2 = roundedPerimeter(xW0, xW1, hwW, 0.35, 0.6, slant + 0.12, 6);
-    const pts = pr2.map((q) => v3(q.p, yTopRoof));
-    pts.push(pts[0].clone());
+    // celah masuk di kepala tangga atap; ujung pagar tepat di pipa tangga
+    const xAft = Math.min(...pr2.map((q) => q.p.x));
+    const n = pr2.length;
+    const isAft = (q) => q.p.x < xAft + 1e-6;
+    const start = pr2.findIndex((q, i) => isAft(q) && q.p.y > zRoofLadder + 0.25);
+    const pts = [v3(new THREE.Vector2(xAft, zRoofLadder + 0.25), yTopRoof)];
+    for (let k = 0; k < n; k++) {
+      const q = pr2[(start + k) % n];
+      if (isAft(q) && Math.abs(q.p.y - zRoofLadder) < 0.25) continue;
+      pts.push(v3(q.p, yTopRoof));
+    }
+    pts.push(v3(new THREE.Vector2(xAft, zRoofLadder - 0.25), yTopRoof));
     g.add(railAlong(pts, 0.85, mats, 'wheelhouseRoofRail'));
   }
   // lampu sisi (merah kiri, hijau kanan) di sisi anjungan
@@ -407,18 +444,19 @@ export function buildHouse(spec, hull, mats) {
   }
   // tangga naik atap (tangga tegak di dinding belakang)
   {
-    const zL = Math.min(hwW - 0.5, 1.1);
+    const zL = zRoofLadder;
+    const xL = xW0 - slant - 0.22 - 0.09; // di luar bibir atap, tidak menembusnya
     for (const s of [-1, 1]) {
-      g.add(pipeBetween(new THREE.Vector3(xW0 - 0.18, yW, zL + s * 0.2), new THREE.Vector3(xW0 - 0.18, yTopRoof + 0.9, zL + s * 0.2), 0.022, mats.houseTrim, 'roofLadderRail'));
+      g.add(pipeBetween(new THREE.Vector3(xL, yW, zL + s * 0.2), new THREE.Vector3(xL, yTopRoof + 0.9, zL + s * 0.2), 0.022, mats.houseTrim, 'roofLadderRail'));
     }
     for (let y = yW + 0.3; y < yTopRoof; y += 0.3) {
       const rung = cyl(0.016, 0.016, 0.4, mats.houseTrim);
       rung.rotation.x = Math.PI / 2;
-      rung.position.set(xW0 - 0.18, y, zL);
+      rung.position.set(xL, y, zL);
       g.add(nm('roofLadderRung', rung));
     }
     for (const y of [yW + 0.6, yWRoof - 0.3]) {
-      g.add(pipeBetween(new THREE.Vector3(xW0 - 0.18, y, zL), new THREE.Vector3(xW0 - 0.02, y, zL), 0.02, mats.houseTrim, 'roofLadderBracket'));
+      g.add(pipeBetween(new THREE.Vector3(xL, y, zL), new THREE.Vector3(xW0 - 0.02, y, zL), 0.02, mats.houseTrim, 'roofLadderBracket'));
     }
   }
 
@@ -453,13 +491,30 @@ export function buildHouse(spec, hull, mats) {
     fg.add(nm('funnelRim', bake(extrude(rimS, 0.05, mats.funnelTop, { bevel: 0.004, bevelSegments: 1 }), y0 + fh)));
     const yTopF = y0 + fh;
     for (const dx of [-a * 0.35, a * 0.35]) {
-      const ex = cyl(0.1, 0.1, 0.5, mats.darkSteel);
-      ex.position.set(dx - tk * (yTopF + 0.2), yTopF + 0.2, 0);
+      // pipa knalpot berongga + tutup hujan bundar: engsel di bibir depan, terbuka 50° ke belakang, bandul penyeimbang ❓
+      const ex = lathe([[0.001, 0], [0.1, 0], [0.1, 0.5], [0.084, 0.5], [0.084, 0.3], [0.001, 0.3]], mats.darkSteel);
+      const px = dx - tk * (yTopF + 0.2);
+      ex.position.set(px, yTopF - 0.05, 0);
       fg.add(nm('exhaustPipe', ex));
-      const capE = rbox(0.24, 0.02, 0.24, mats.darkSteel, { bevel: 0.004, seg: 1 });
-      capE.position.set(dx - 0.05 - tk * (yTopF + 0.47), yTopF + 0.47, 0);
-      capE.rotation.z = 0.5;
-      fg.add(nm('exhaustRainFlap', capE));
+      const lug = rbox(0.05, 0.09, 0.07, mats.darkSteel, { bevel: 0.006, seg: 1 });
+      lug.position.set(px + 0.115, yTopF + 0.425, 0);
+      fg.add(nm('exhaustRainFlap', lug));
+      const flap = new THREE.Group();
+      flap.position.set(px + 0.12, yTopF + 0.475, 0);
+      flap.rotation.z = -50 * (Math.PI / 180);
+      const lid = cyl(0.115, 0.115, 0.012, mats.darkSteel);
+      lid.position.set(-0.125, 0.01, 0);
+      flap.add(nm('exhaustRainFlap', lid));
+      const strap = rbox(0.28, 0.014, 0.035, mats.darkSteel, { bevel: 0.003, seg: 1 });
+      strap.position.set(-0.04, 0.02, 0);
+      flap.add(nm('exhaustRainFlap', strap));
+      for (const [r, len, x] of [[0.014, 0.1, 0], [0.03, 0.05, 0.1]]) {
+        const pin = cyl(r, r, len, mats.darkSteel); // poros engsel & bandul
+        pin.rotation.x = Math.PI / 2;
+        pin.position.set(x, 0.015, 0);
+        flap.add(nm('exhaustRainFlap', pin));
+      }
+      fg.add(flap);
     }
     const base = rbox(2 * a + 0.2, 0.1, 2 * b + 0.2, mats.house, { bevel: 0.02, seg: 1 });
     base.position.y = 0.05;

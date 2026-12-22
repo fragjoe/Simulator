@@ -4,7 +4,7 @@
 // anoda, ban fender & fender haluan, nama & skala sarat (tempelan mengikuti lengkung).
 // Koordinat lokal tugBody: y = 0 di lunas, garis air di y = draft, +X haluan, -Z kiri (port).
 import * as THREE from 'three';
-import { cyl, lathe, extrude, rbox, at, nm, tube, applyBoxUV, canvasTexture, pipeBetween } from '../../../core/helpers.js';
+import { cyl, lathe, extrude, rbox, at, nm, tube, tubeAdaptive, facets, applyBoxUV, canvasTexture, pipeBetween } from '../../../core/helpers.js';
 
 export const sstep = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -197,6 +197,22 @@ export function ringLathe(R, r, mat, n = 14) {
   return lathe(prof, mat);
 }
 
+// Profil kubah pipih (seperempat elips, tinggi 0,5 r) untuk menutup ujung tabung karet
+const CAP = Array.from({ length: 11 }, (_, i) => {
+  const a = (i / 10) * Math.PI / 2;
+  return [Math.max(0.003, Math.cos(a)), 0.5 * Math.sin(a)];
+});
+
+// Menutup kedua ujung tabung karet dengan kubah pipih agar tidak terlihat berongga
+export function capTubeEnds(g, curve, r, mat, name) {
+  for (const t of [0, 1]) {
+    const cap = lathe(CAP.map(([a, y]) => [a * r, y * r]), mat);
+    cap.position.copy(curve.getPointAt(t));
+    cap.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), curve.getTangentAt(t).multiplyScalar(t ? 1 : -1));
+    g.add(nm(name, cap));
+  }
+}
+
 // Profil foil daun kemudi (tebal di depan poros, meruncing ke belakang)
 function rudderFoil(chord, height, thick, mat) {
   const ht = thick / 2;
@@ -248,6 +264,45 @@ export function conformalDecal(pointAt, cols, rowsN, texture, name, { offset = 0
   return nm(name, mesh);
 }
 
+// Fairlead: lubang tali tambat menembus pelat bulwark (setengah lebar/tinggi lubang pelat, tinggi relatif bulwark) ❓
+export const CHOCK = { hw: 0.23, hh: 0.12, h: 0.6 };
+const TYRE_Z = 0.74; // letak ban transom terhadap setengah lebar transom ❓
+
+// Sisipkan titik tepi lubang fairlead ke jalur bulwark → jalur baru + indeks awal/akhir tiap lubang
+function cutChocks(BW, spec) {
+  const cum = [0];
+  for (let k = 1; k < BW.length; k++) cum.push(cum[k - 1] + BW[k].p.distanceTo(BW[k - 1].p));
+  const lerpAt = (s) => {
+    const k = Math.max(1, cum.findIndex((c) => c >= s));
+    const f = (s - cum[k - 1]) / (cum[k] - cum[k - 1]);
+    const [a, b] = [BW[k - 1], BW[k]];
+    return { p: a.p.clone().lerp(b.p, f), u: a.u + (b.u - a.u) * f, side: a.side || b.side, out: a.out.clone().lerp(b.out, f).normalize() };
+  };
+  const list = [];
+  for (const uT of [spec.fairleadUFwd, spec.fairleadUAft]) {
+    for (const side of [1, -1]) {
+      const k = BW.findIndex((pt, i) => i > 0 && pt.side === side && BW[i - 1].side === side && (pt.u - uT) * (BW[i - 1].u - uT) <= 0);
+      const f = (uT - BW[k - 1].u) / (BW[k].u - BW[k - 1].u);
+      const s = cum[k - 1] + f * (cum[k] - cum[k - 1]);
+      list.push({ s, side, fwd: uT === spec.fairleadUFwd, pt: lerpAt(s) });
+    }
+  }
+  list.sort((a, b) => a.s - b.s);
+  const path = [];
+  let k = 0;
+  for (const c of list) {
+    while (cum[k] < c.s - CHOCK.hw - 0.01) path.push(BW[k++]);
+    c.i0 = path.push(lerpAt(c.s - CHOCK.hw)) - 1;
+    while (cum[k] <= c.s + CHOCK.hw + 0.01) {
+      if (Math.abs(cum[k] - c.s) < CHOCK.hw - 0.01) path.push(BW[k]);
+      k++;
+    }
+    c.i1 = path.push(lerpAt(c.s + CHOCK.hw)) - 1;
+  }
+  path.push(...BW.slice(k));
+  return { path, chocks: list };
+}
+
 // ---------------------------------------------------------------------------
 // Bangun lambung
 // ---------------------------------------------------------------------------
@@ -258,7 +313,7 @@ export function buildHull(spec, mats, { name, regPort }) {
   g.name = 'hullAssembly';
   const F = hullForm(spec);
   const { T, xS, sheer, sec, P, vAtY, bottomY, uGrid } = F;
-  const nU = 100;
+  const nU = 84;
   const nV = 26;
   const nB = Math.round(nV * VB);
   const us = uGrid(nU);
@@ -371,23 +426,35 @@ export function buildHull(spec, mats, { name, regPort }) {
   const inGap = (pt) => pt.side !== 0 && portGaps.some(([a, b]) => pt.u >= a && pt.u <= b);
   const bwOuterAt = (pt, h) => pt.p.clone().addScaledVector(pt.out, flareOf(pt) * (h / H)).add(new THREE.Vector3(0, h, 0));
   const bwInnerAt = (pt, h) => bwOuterAt(pt, h).addScaledVector(pt.out, -tW);
-  const bOuter = [];
   const bOuterLow = [];
-  const bInner = [];
   const bInnerLow = [];
   const bCap = [];
   const BW = deckPath;
   for (const pt of BW) {
-    bOuter.push([bwOuterAt(pt, hg), bwOuterAt(pt, H)]);
-    bInner.push([bwInnerAt(pt, H), bwInnerAt(pt, hg)]);
     bOuterLow.push([bwOuterAt(pt, -0.002), bwOuterAt(pt, hg)]);
-    bInnerLow.push([bwInnerAt(pt, hg), bwInnerAt(pt, -0.002)]);
+    bInnerLow.push([bwInnerAt(pt, hg), bwInnerAt(pt, -0.04)]); // tertanam di dek agar tidak bercelah
     bCap.push([bwOuterAt(pt, H), bwInnerAt(pt, H)]);
   }
   // pita atas penuh
   // jalur dek berjalan searah jarum jam dari atas → semua lembar bulwark dibalik agar normal keluar
-  g.add(meshOf(gridGeometry(bOuter, { flip: true, uvTile: 1.6 }), mats.hull, 'bulwarkOuter'));
-  g.add(meshOf(gridGeometry(bInner, { flip: true, uvTile: 1.6 }), mats.bulwarkIn, 'bulwarkInner'));
+  // pita atas dibagi tiga; pita tengah berlubang nyata untuk fairlead (lubang tali tambat)
+  const { path: bwCut, chocks } = cutChocks(BW, spec);
+  const band = (list, h0, h1) => {
+    g.add(meshOf(gridGeometry(list.map((pt) => [bwOuterAt(pt, h0), bwOuterAt(pt, h1)]), { flip: true, uvTile: 1.6 }), mats.hull, 'bulwarkOuter'));
+    g.add(meshOf(gridGeometry(list.map((pt) => [bwInnerAt(pt, h1), bwInnerAt(pt, h0)]), { flip: true, uvTile: 1.6 }), mats.bulwarkIn, 'bulwarkInner'));
+  };
+  const [hc0, hc1] = [H * CHOCK.h - CHOCK.hh, H * CHOCK.h + CHOCK.hh];
+  band(bwCut, hg, hc0);
+  band(bwCut, hc1, H);
+  let from = 0;
+  for (const c of chocks) {
+    band(bwCut.slice(from, c.i0 + 1), hc0, hc1);
+    from = c.i1;
+    const n0 = bwOuterAt(c.pt, H).sub(bwOuterAt(c.pt, 0)).normalize();
+    c.pos = bwOuterAt(c.pt, H * CHOCK.h).addScaledVector(c.pt.out, -tW / 2);
+    c.up = n0;
+  }
+  band(bwCut.slice(from), hc0, hc1);
   g.add(meshOf(gridGeometry(bCap, { flip: true, uvTile: 1.6 }), mats.bulwarkIn, 'bulwarkCap'));
   // pita bawah dengan celah lubang buang air
   const segs = [];
@@ -426,9 +493,10 @@ export function buildHull(spec, mats, { name, regPort }) {
   void portEdges;
 
   // rel atas bulwark (pipa setengah bulat)
-  const railPts = BW.map((pt) => bwOuterAt(pt, H).addScaledVector(pt.out, -tW / 2).add(new THREE.Vector3(0, 0.035, 0)));
-  const railCurve = new THREE.CatmullRomCurve3(railPts, false, 'centripetal');
-  g.add(nm('bulwarkTopRail', tube(railCurve, 0.05, mats.bulwarkIn, Math.round(railCurve.getLength() / 0.45))));
+  const loop = BW.slice(0, -1); // titik awal & akhir sama di stem → kurva tertutup tanpa takik
+  const railPts = loop.map((pt) => bwOuterAt(pt, H).addScaledVector(pt.out, -tW / 2).add(new THREE.Vector3(0, 0.035, 0)));
+  const railCurve = new THREE.CatmullRomCurve3(railPts, true, 'centripetal');
+  g.add(nm('bulwarkTopRail', tubeAdaptive(railCurve, 0.05, mats.bulwarkIn)));
 
   // penyangga bulwark (stay) di sisi dalam tiap ±1,2 m
   const stayGeo = (() => {
@@ -446,7 +514,7 @@ export function buildHull(spec, mats, { name, regPort }) {
     if (acc < 1.2) continue;
     acc = 0;
     const pt = BW[k];
-    if (inGap(pt) || pt.u > 0.93) continue;
+    if (inGap(pt) || pt.u > 0.93 || chocks.some((c) => c.pt.p.distanceTo(pt.p) < 0.5)) continue;
     const st = extrude(stayGeo, 0.014, mats.bulwarkIn, { bevel: 0.003 });
     st.geometry.translate(0, 0, -0.007);
     const base = bwInnerAt(pt, 0);
@@ -459,9 +527,15 @@ export function buildHull(spec, mats, { name, regPort }) {
   }
 
   // --- Rubbing strake (pelat gesek) atas & bawah ---
-  const rubTop = BW.map((pt) => pt.p.clone().addScaledVector(pt.out, 0.07).add(new THREE.Vector3(0, -0.12, 0)));
-  const rubCurve = new THREE.CatmullRomCurve3(rubTop, false, 'centripetal');
-  g.add(nm('rubbingStrake', tube(rubCurve, 0.1, mats.rubBar, Math.round(rubCurve.getLength() / 0.45))));
+  // titiknya diambil dari kulit lambung 12 cm di bawah tepi dek, jadi tetap menempel di sudut buritan
+  const rubTop = loop.map((pt) => {
+    const y = pt.p.y - 0.12;
+    const s = P(pt.u, vAtY(pt.u, y) ?? 1);
+    const z = pt.side === 0 ? (pt.p.z * s.z) / trW : pt.side * s.z;
+    return new THREE.Vector3(s.x, y, z).addScaledVector(pt.out, 0.07);
+  });
+  const rubCurve = new THREE.CatmullRomCurve3(rubTop, true, 'centripetal');
+  g.add(nm('rubbingStrake', tubeAdaptive(rubCurve, 0.1, mats.rubBar)));
   for (const side of [1, -1]) {
     const pts = [];
     for (let i = 0; i <= nU; i++) {
@@ -480,7 +554,8 @@ export function buildHull(spec, mats, { name, regPort }) {
       pts.push(p);
     }
     const c = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
-    g.add(nm('rubbingStrakeLower', tube(c, 0.085, mats.rubBar, Math.round(c.getLength() / 0.5))));
+    g.add(nm('rubbingStrakeLower', tubeAdaptive(c, 0.085, mats.rubBar)));
+    capTubeEnds(g, c, 0.085, mats.rubBar, 'rubbingStrakeLower');
   }
 
   // --- Stem bar (batang haluan) menutup sambungan kiri-kanan ---
@@ -643,51 +718,62 @@ export function buildHull(spec, mats, { name, regPort }) {
   }
 
   // --- Ban fender di lambung + tali gantung ---
+  // Ban bertumpu di kedua pelat gesek, digantung 2 tali yang melilit ban, naik lewat bibir bulwark,
+  // lalu terikat di mata pelat sisi dalam. ❓ asumsi: 2 tali per ban, letak mata pelat
   const tyreR = spec.tyreR;
-  const tyreGeo = ringLathe(tyreR, 0.13, mats.rubber, 10).geometry;
+  const tyreT = 0.13;
+  const tyreGeo = ringLathe(tyreR, tyreT, mats.rubber, 10).geometry;
+  const yTyre = -(0.12 + spec.rub2Drop) / 2;
+  const tyreOut = 0.07 + 0.1 + tyreT - 0.01;
   const tyres = [];
-  const placeTyre = (p, out) => tyres.push({ p, out });
-  const sidePts = (u) => {
-    const y = sheer(u) - tyreR - 0.12;
-    const v = vAtY(u, y);
-    if (v === null) return null;
-    const p = P(u, v);
-    const i = us.findIndex((uu) => uu >= u);
-    const nn = nrm[Math.max(0, i)][Math.min(nV, Math.round(v * nV))];
-    return { p, out: new THREE.Vector3(nn.x, 0, nn.z).normalize() };
-  };
-  for (const u of spec.tyreU) {
-    const s = sidePts(u);
-    if (!s) continue;
-    for (const side of [1, -1]) {
-      const p = s.p.clone();
-      const o = s.out.clone();
-      if (side < 0) {
-        p.z = -p.z;
-        o.z = -o.z;
-      }
-      placeTyre(p.addScaledVector(o, 0.13 + 0.06), o);
+  const pathAt = (side, key, val) => { // titik garis dek pada u (sisi) atau z (transom)
+    for (let k = 1; k < BW.length; k++) {
+      const [a, b] = [BW[k - 1], BW[k]];
+      if (side ? a.side !== side || b.side !== side : a.side !== 0 && b.side !== 0) continue;
+      const [va, vb] = key === 'u' ? [a.u, b.u] : [a.p.z, b.p.z];
+      if ((va - val) * (vb - val) > 0) continue;
+      const f = (val - va) / (vb - va || 1);
+      return { p: a.p.clone().lerp(b.p, f), u: a.u + (b.u - a.u) * f, side, out: a.side === 0 || b.side === 0 ? new THREE.Vector3(-1, 0, 0) : a.out.clone().lerp(b.out, f).normalize() };
     }
-  }
-  // ban di sudut transom (2 per sisi) & tengah transom
-  for (const zf of [-0.62, 0, 0.62]) {
-    const pt = BW[Math.round(nU + nTrans / 2 + zf * (nTrans / 2 - 1))];
-    const p = pt.p.clone().add(new THREE.Vector3(0, -tyreR - 0.12, 0));
-    const o = pt.out.clone();
-    p.x = P(0, vAtY(0, p.y) ?? 1).x;
-    placeTyre(p.addScaledVector(o, 0.19), o);
-  }
+    return null;
+  };
+  for (const u of spec.tyreU) for (const side of [1, -1]) tyres.push(pathAt(side, 'u', u));
+  for (const s of [1, -1]) tyres.push(pathAt(0, 'z', s * TYRE_Z * trW)); // 2 ban sudut transom; tengahnya untuk nama kapal
   const tyreMesh = new THREE.InstancedMesh(tyreGeo, mats.rubber, tyres.length);
   const q = new THREE.Quaternion();
   const mtx = new THREE.Matrix4();
-  tyres.forEach((t, i) => {
-    q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), t.out);
-    mtx.compose(t.p, q, new THREE.Vector3(1, 1, 1));
+  tyres.forEach((pt, i) => {
+    const o = pt.out;
+    const c = pt.p.clone().addScaledVector(o, tyreOut).add(new THREE.Vector3(0, yTyre, 0));
+    q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), o);
+    mtx.compose(c, q, new THREE.Vector3(1, 1, 1));
     tyreMesh.setMatrixAt(i, mtx);
-    // tali gantung ke rel bulwark
-    const top = t.p.clone().add(new THREE.Vector3(0, tyreR + 0.12, 0)).addScaledVector(t.out, -0.05);
-    const yRail = top.y + spec.bulwarkH + 0.1;
-    g.add(pipeBetween(t.p.clone().add(new THREE.Vector3(0, tyreR + 0.08, 0)), new THREE.Vector3(top.x, yRail, top.z).addScaledVector(t.out, 0.05), 0.018, mats.rope, 'tyreFenderRope'));
+    const tang = new THREE.Vector3(-o.z, 0, o.x);
+    const rr = 0.018;
+    for (const s of [-1, 1]) {
+      const a = s * 0.5; // sudut titik ikat dari puncak ban (rad)
+      const rad = new THREE.Vector3(0, Math.cos(a), 0).addScaledVector(tang, Math.sin(a));
+      const ring = c.clone().addScaledVector(rad, tyreR);
+      const loop = [];
+      for (let k = 0; k < 10; k++) {
+        const t = (k / 10) * Math.PI * 2;
+        loop.push(ring.clone().addScaledVector(rad, Math.cos(t) * (tyreT + rr * 0.7)).addScaledVector(o, Math.sin(t) * (tyreT + rr * 0.7)));
+      }
+      g.add(nm('tyreFenderRope', tube(new THREE.CatmullRomCurve3(loop, true), rr, mats.rope, 10, facets(5))));
+      const at = (h, d) => bwOuterAt(pt, h).addScaledVector(o, d).addScaledVector(tang, s * tyreR * Math.sin(0.5));
+      const isAft = pt.side === 0;
+      const rO = isAft ? 0.155 : 0.062; // jari-jari pipa yang dilewati tali + setengah tali
+      const yR = isAft ? H + 0.12 : H + 0.035;
+      const rope = [
+        ring.clone().addScaledVector(rad, tyreT + rr),
+        at(yR - 0.06, rO), at(yR, rO), at(yR + rO + 0.016, -0.012), at(yR, -rO - 0.025), at(H - 0.2, -0.085), at(H - 0.34, -0.08),
+      ];
+      g.add(nm('tyreFenderRope', tube(new THREE.CatmullRomCurve3(rope, false, 'centripetal'), rr, mats.rope, 16, facets(5))));
+      const eye = rbox(0.09, 0.09, 0.09, mats.bulwarkIn, { bevel: 0 });
+      eye.position.copy(at(H - 0.36, -0.075));
+      eye.rotation.y = Math.atan2(o.x, o.z);
+      g.add(nm('tyreFenderEye', eye));
+    }
   });
   tyreMesh.name = 'tyreFender';
   tyreMesh.castShadow = true;
@@ -711,7 +797,8 @@ export function buildHull(spec, mats, { name, regPort }) {
       pts.push(new THREE.Vector3(x + 0.3, y, 0));
     }
     const c = new THREE.CatmullRomCurve3(pts);
-    g.add(nm('bowFender', tube(c, 0.32, mats.rubber, 30)));
+    g.add(nm('bowFender', tubeAdaptive(c, 0.32, mats.rubber, { maxErr: 0.012 })));
+    capTubeEnds(g, c, 0.32, mats.rubber, 'bowFender');
     // sabuk fender lengkung di sekitar haluan (setinggi tepi dek)
     const belt = [];
     for (let k = 0; k < BW.length; k++) {
@@ -721,7 +808,8 @@ export function buildHull(spec, mats, { name, regPort }) {
     }
     belt.sort((a, b) => a.k - b.k);
     const bc = new THREE.CatmullRomCurve3(belt.map((b) => b.p), false, 'centripetal');
-    g.add(nm('bowFenderBelt', tube(bc, 0.2, mats.rubber, 30)));
+    g.add(nm('bowFenderBelt', tubeAdaptive(bc, 0.2, mats.rubber, { maxDeg: 8, maxErr: 0.012 })));
+    capTubeEnds(g, bc, 0.2, mats.rubber, 'bowFenderBelt');
   }
 
   // --- Nama kapal (haluan kiri-kanan & transom) + skala sarat ---
@@ -763,10 +851,10 @@ export function buildHull(spec, mats, { name, regPort }) {
       ctx.font = 'bold 86px Inter, Arial, sans-serif';
       ctx.fillText(regPort, w / 2, 250);
     });
-    const yC = sheer(0) - 0.55;
-    const w = Math.min(4.2, trW * 1.4);
+    const yC = sheer(0) - 0.62;
+    const w = Math.min(3.0, 2 * (TYRE_Z * trW - spec.tyreR - 0.2)); // di antara dua ban sudut
     const pointAt = (s, t) => {
-      const y = yC + (t - 0.5) * 0.85;
+      const y = yC + (t - 0.5) * w * 0.27;
       const z = (s - 0.5) * w; // dilihat dari belakang: kanan = +Z
       const v = vAtY(0, y) ?? 1;
       const x = P(0, v).x;
@@ -784,12 +872,15 @@ export function buildHull(spec, mats, { name, regPort }) {
       ctx.textAlign = 'center';
       for (let dm = 0; dm <= span * 10 + 1e-6; dm += 2) {
         const yy = h - (dm / 10 / span) * h;
-        ctx.fillText(String(Math.round((T - 1.0) * 10 + dm)), w / 2, Math.max(48, yy - 4));
+        if (yy < 52) continue; // angka teratas yang tidak muat dilewati, bukan digeser menumpuk
+        ctx.fillText(String(Math.round((T - 1.0) * 10 + dm)), w / 2, yy - 4);
       }
     });
-  for (const uu of [0.2, 0.93]) {
+  // haluan: di belakang kantong jangkar dan berhenti di bawah sabuk fender ❓
+  const uBow = spec.anchorU - 1.35 / spec.loa;
+  for (const uu of [0.2, uBow]) {
     const y0 = T - 1.0;
-    const y1 = Math.min(T + 1.0, sheer(uu) - 0.15);
+    const y1 = Math.min(T + 1.0, sheer(uu) - (uu === uBow ? 0.6 : spec.rub2Drop + 0.12)); // berhenti di bawah pelat gesek
     const span = Math.max(0.4, y1 - y0);
     const tex = draftTex(span);
     for (const side of [1, -1]) {
@@ -801,7 +892,7 @@ export function buildHull(spec, mats, { name, regPort }) {
         const nn = nrm[Math.max(0, i)][Math.min(nV, Math.round((v ?? 1) * nV))].clone();
         const n = new THREE.Vector3(nn.x, nn.y * 0.2, nn.z).normalize();
         const tang = new THREE.Vector3(-n.z, 0, n.x).normalize();
-        p.addScaledVector(tang, (s - 0.5) * 0.24 * side);
+        p.addScaledVector(tang, -(s - 0.5) * 0.24 * side); // kanan pembaca = +X di sisi kanan, -X di sisi kiri (tidak tercermin)
         if (side < 0) {
           p.z = -p.z;
           n.z = -n.z;
@@ -812,7 +903,7 @@ export function buildHull(spec, mats, { name, regPort }) {
     }
   }
 
-  return { group: g, form: F, deckPath, bwOuterAt, bwInnerAt, moving, tyreMesh, nrm, us, grid };
+  return { group: g, form: F, deckPath, chocks, bwOuterAt, bwInnerAt, moving, tyreMesh, nrm, us, grid };
 }
 
 // Lubang bidang air mengikuti garis air (R-WATER-01): air tidak tampak di dalam lambung

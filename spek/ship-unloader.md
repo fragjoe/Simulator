@@ -36,6 +36,7 @@
 | Tinggi engsel boom | `20,0 m` | `❓` dihitung §2.3 |
 | Panjang boom (engsel → ujung) | **`28,5 m`** | `📐` Vigan NIV 600 (dipakai juga untuk 2 tipe lain `❓`) |
 | Panjang lengan vertikal | `22,0 m` (+ teleskopik `0..6 m` khusus pneumatis) | `❓` / `📐` "pipa teleskopik" |
+| Pipa teleskopik dalam | `13,4 m`; saat memanjang penuh masih `1,4 m` di dalam pipa luar (§198) | `❓` dihitung dari pose terpanjang (`R-KIN-02`) |
 | Tinggi total saat parkir | `~34 m` | turunan |
 | Kapasitas (label edukasi) | pneumatis `600`, rantai `1.000`, sekrup `1.500` TPH | `📐` rentang pabrikan |
 

@@ -93,6 +93,7 @@
 3. **`dischargeMode`** (`Mode buang`): `'truck'` *(default, belalai teleskopik ke truk)* | `'conveyor'` *(corong tertutup ke conveyor dermaga)* — alasan: dua alur skenario bongkar di `model-domain.md` [`📐`/`👤`].
 4. **`color`** (`Warna cat`): `'Biru'` (`#1f5fa8`, default) | `'Kuning'` (`#e3b21b`) | `'Oranye'` (`#e07a1f`) — alasan: variasi cat terminal pelabuhan [`📐`].
 5. **`operatorCabin`** (`Kabin operator`): `true` *(default)* | `false` — alasan: fitur opsional nyata di datasheet (beberapa hopper memakai *remote pendant* tanpa kabin) [`📐`].
+6. **`cargoType`** (`Jenis biji`): `'Gandum'` *(default)* | `'Jagung'` — warna dan ukuran butir aliran `spoutGrainPour` (Ø 0,66 m di dalam belalai, hanya mode truk, §202) [`📐`].
 
 ### Preset Nyata (`📐`)
 - **`SAMSON EH 7.5 (Ban · Truk)`** *(default)*: `EH 7.5`, `tyre`, `truck`, Biru, kabin aktif.

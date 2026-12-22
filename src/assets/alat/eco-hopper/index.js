@@ -595,8 +595,10 @@ export default {
     },
     color: { label: 'Warna cat', value: 'Biru', options: Object.keys(HOPPER_COLORS) },
     operatorCabin: { label: 'Kabin operator', value: true },
+    cargoType: { label: 'Jenis biji', value: 'Gandum', options: ['Gandum', 'Jagung'] },
   },
   labels: {
+    spoutGrainPour: 'Aliran biji ke bak truk',
     undercarriage: 'Rangka bawah & roda',
     bogieBeam: 'Kepala bogie ban',
     bogieTieBeam: 'Balok pengikat bogie',
@@ -1031,7 +1033,7 @@ export default {
     mergeStaticByMaterial(flex.group, 'flexFlapFrame');
     bodyRoot.add(flex.group);
 
-    const discharge = buildDischargeUnit(dim, p.dischargeMode, bodyMat);
+    const discharge = buildDischargeUnit(dim, p.dischargeMode, bodyMat, p.cargoType);
     for (const ch of discharge.group.children) {
       if (ch.name === 'dischargeBox') {
         mergeStaticByMaterial(ch, ch.name);
@@ -1299,6 +1301,14 @@ export default {
     a.addSocket('underBay', bodyRoot, 0, 0, 0, { type: 'truck_lane' });
     a.addSocket('railContactSea', bodyRoot, 0, 0, halfSpan, { type: 'rail_track' });
     a.addSocket('railContactLand', bodyRoot, 0, 0, -halfSpan, { type: 'rail_track' });
+
+    // Aliran biji (§202): di Studio jatuh ke tanah; di Dunia simulasi mengarahkannya ke tumpukan di bak truk
+    a.grainStreams = discharge.stream ? [discharge.stream] : [];
+    a.flapY = yFlexTop; // tinggi sirip flex-flap: tempat tuangan capit menghilang ke dalam corong
+    for (const s of a.grainStreams) {
+      s.set({ floor: () => a.root.position.y });
+      a.onUpdate((time, dt) => s.step(dt));
+    }
 
     // --- 12. Siklus Demo Otomatis (t = 0..1) ---
     a.demoDuration = 10;

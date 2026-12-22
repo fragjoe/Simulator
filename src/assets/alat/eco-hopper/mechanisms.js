@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { M } from '../../../core/materials.js';
 import { rbox, cyl, lathe, extrude, BEVEL_PRESET, at, nm, pivot } from '../../../core/helpers.js';
+import { createGrainStream } from '../../../komponen/aliran-biji.js';
 
 const DEG = Math.PI / 180;
 
@@ -170,7 +171,9 @@ export function buildFlexFlap(dim) {
 }
 
 // 2 & 3. Kotak katup buang Clamshell + Belalai Teleskopik / Corong Conveyor (📐 REF-002)
-export function buildDischargeUnit(dim, dischargeMode, bodyMat) {
+export const GATE_OPEN_DEG = 42; // katup clamshell terbuka penuh (sendi 0..45°)
+
+export function buildDischargeUnit(dim, dischargeMode, bodyMat, grain = 'Gandum') {
   const g = new THREE.Group();
   g.name = 'dischargeUnit';
 
@@ -223,13 +226,14 @@ export function buildDischargeUnit(dim, dischargeMode, bodyMat) {
   const applyGate = (deg) => {
     const rad = deg * DEG;
     for (const gt of gates) gt.obj.rotation.x = gt.sign * rad;
+    stream?.set({ flow: Math.min(1, deg / GATE_OPEN_DEG) });
   };
-  applyGate(0);
 
   const tipGroup = pivot('dischargeTipSocket', 0, ySpoutTipRest, 0);
   g.add(tipGroup);
 
   let applySpout = () => {};
+  let stream = null; // mode conveyor tertutup rapat, alirannya tidak terlihat
 
   if (dischargeMode === 'truck') {
     const spoutGroup = new THREE.Group();
@@ -307,6 +311,11 @@ export function buildDischargeUnit(dim, dischargeMode, bodyMat) {
       nozzleG.add(nm('cableLug', at(buildPadeyeLug(0.25, 0.072, 0.045, sx, M.steel), sx * 0.40, skirtH + 0.042, 0)));
     }
     tipGroup.add(nozzleG);
+
+    // Aliran biji (§202) keluar dari lubang dalam belalai: rIn cincin terbawah 0,40 × 0,88 = 0,35 m
+    stream = createGrainStream({ name: 'spoutGrainPour', grain, shape: { r: 0.352 }, v0: 3.5, dust: 0.5, seed: 7 }); // ❓ 3,5 m/s setelah turun ±1 m di belalai
+    stream.group.position.y = skirtH + 0.05;
+    tipGroup.add(stream.group);
     g.add(spoutGroup);
 
     applySpout = (ext) => {
@@ -360,6 +369,7 @@ export function buildDischargeUnit(dim, dischargeMode, bodyMat) {
   return {
     group: g,
     tipGroup,
+    stream,
     applyGate,
     applySpout,
     gatePivots: gates.map((gt) => ({ obj: gt.obj, axis: 'x', sign: gt.sign })),

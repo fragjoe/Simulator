@@ -347,6 +347,7 @@ export default {
       attachmentKind: p.attachment,
       spreaderSize: Number(p.spreaderSize || 40),
       showCargo: Boolean(p.showCargo),
+      grain: p.cargoType,
     });
 
     // 3. Superstruktur, menara meruncing, kabin atas/bawah, tangga, boom kisi & 2 silinder hidrolik
@@ -484,6 +485,15 @@ export default {
       unit: 'm',
       apply: (dist) => uc.applyTravel(dist),
     });
+
+    // Aliran biji (§202): di Studio jatuh ke tanah; di Dunia simulasi mengarahkannya ke hopper / permukaan muatan.
+    const grab = hoistRig.attachment;
+    a.grainStreams = grab.grainStream ? [grab.grainStream] : [];
+    if (grab.grainStream) {
+      a.setGrainFloor = grab.setGrainFloor;
+      a.setGrainFloor(() => a.root.position.y);
+      a.onUpdate((time, dt) => grab.grainStream.step(dt));
+    }
 
     // --- 5. Daftarkan Socket Bertipe (model-domain.md) ---
     a.addSocket('grabMouth', hoistRig.mouthAnchor, 0, 0, 0, { type: 'grain_drop' });

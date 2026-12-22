@@ -833,10 +833,6 @@ export function buildSuperstructureAndBoom(spec, mats, hoistRig) {
     for (const sh of apexSheaves) sh.rotation.z = spinRad;
     for (const sh of rearApexSheaves) sh.rotation.z = -hoistLen / rearApexR;
     for (const sh of tipSheaves) sh.rotation.z = spinRad;
-
-    // Hitung jarak dari dasar capit ke lantai y = 0 untuk panjang aliran tuang biji
-    const mouthWorldY = slewY + chassisLift + dropY - hoistLen - hoistRig.totalDropFromHeadblock;
-    hoistRig.attachment.refreshFloorDist(Math.max(0.6, mouthWorldY));
   };
 
   sync();

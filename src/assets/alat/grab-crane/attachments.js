@@ -13,10 +13,10 @@ import {
   nm,
   pivot,
   decal,
-  arcSeg,
   mergeStaticByMaterial,
 } from '../../../core/helpers.js';
 import { createChevronTexture } from './undercarriage.js';
+import { createGrainStream } from '../../../komponen/aliran-biji.js';
 
 const PI = Math.PI;
 const _up = new THREE.Vector3(0, 1, 0);
@@ -53,7 +53,7 @@ function addQuickAdapterPlate(parent) {
 }
 
 // 1. Capit Curah 4-Tali Clamshell Grab (38 m³) dengan kinematika slider-crank panjang tie-rod KONSTAN + muatan biji curah (R-BULK-01).
-function buildClamshellAttachment(mats, { showCargo = true } = {}) {
+function buildClamshellAttachment(mats, { showCargo = true, grain = 'Gandum' } = {}) {
   const group = new THREE.Group();
   group.name = 'attClamshellGrab';
 
@@ -183,19 +183,24 @@ function buildClamshellAttachment(mats, { showCargo = true } = {}) {
   cargoMesh.receiveShadow = true;
   lowerBeam.add(cargoMesh);
 
-  // Aliran tuang biji kerucut saat capit dibuka di atas hopper
-  const pourGeo = new THREE.CylinderGeometry(0.32, 0.85, 1.0, arcSeg(0.85), 1, true);
-  pourGeo.translate(0, -0.5, 0);
-  const pourMesh = nm('grabPour', new THREE.Mesh(pourGeo, mats.grain));
-  pourMesh.visible = false;
-  lowerBeam.add(pourMesh);
+  // Aliran tuang (§202): keluar dari celah antar-bibir rahang, jadi lebarnya ikut bukaan capit.
+  // Lebar X = ruang dalam rahang (2 × 1,18 m), lebar Z = celah bibir yang sedang terbuka.
+  const stream = createGrainStream({ name: 'grabPour', grain, shape: { x: 2.36, z: 0.1 }, v0: 1, dust: 0.7, seed: 5 }); // ❓ 1 m/s: biji mulai jatuh dari diam
+  lowerBeam.add(stream.group);
+  const DRIP_TIME = 5; // ❓ asumsi: sisa biji menetes ±5 detik setelah capit menutup
+  let drip = 0; // sisa waktu menetes
+  let digY = null; // tinggi dunia bibir capit saat menutup = permukaan biji yang dikeruk; null lagi saat mulai menuang
+  let widest = 0; // bukaan terlebar sejak menutup terakhir: hanya kerukan sungguhan yang menetes
+  let closing = true; // rahang diam atau menutup (mengeruk) → bukan menuang; menuang hanya setelah rahang bergerak membuka
 
   let openFrac = 0.25;
   let payloadFrac = 0.85;
   let cargoEnabled = Boolean(showCargo);
   let lastTieLen = 0;
 
-  const updateKinematics = (worldFloorDist = 6.0) => {
+  const isPouring = () => cargoEnabled && !closing && openFrac > 0.14 && payloadFrac > 0.04;
+
+  const updateKinematics = () => {
     const t = THREE.MathUtils.clamp(openFrac, 0, 1);
     const maxAng = THREE.MathUtils.degToRad(44);
     const ang = t * maxAng;
@@ -254,16 +259,12 @@ function buildClamshellAttachment(mats, { showCargo = true } = {}) {
       cargoMesh.position.set(0, -0.04 - (1 - sy) * 0.45, 0);
     }
 
-    const pouring = cargoEnabled && t > 0.14 && p > 0.04;
-    pourMesh.visible = pouring;
-    if (pouring) {
-      const streamLen = THREE.MathUtils.clamp(worldFloorDist - 0.15, 0.5, 9.0);
-      const streamW = THREE.MathUtils.clamp(0.45 + t * 0.85, 0.4, 1.25) * Math.sqrt(p);
-      pourMesh.position.set(0, -1.48, 0);
-      pourMesh.scale.set(streamW, streamLen, streamW);
-    }
+    const lipHalf = JAW_PIVOT_Z + 1.62 * sinA - JAW_PIVOT_Z * cosA - 0.05; // setengah celah antar-bibir, dikurangi tebal bibir potong
+    stream.group.position.y = -1.62 * cosA - JAW_PIVOT_Z * sinA;
+    if (isPouring()) digY = null;
+    if (isPouring()) stream.set({ flow: Math.min(1, 0.35 + p), shape: { x: 2.36, z: Math.max(0.08, lipHalf * 2) } });
+    else stream.set({ flow: drip > 0 ? 0.22 * (drip / DRIP_TIME) : 0, ...(drip > 0 && { shape: { x: 2.36, z: 0.08 } }) });
   };
-
   updateKinematics();
 
   return {
@@ -275,23 +276,41 @@ function buildClamshellAttachment(mats, { showCargo = true } = {}) {
       { obj: jawPosZ, axis: 'x', sign: -1 },
       { obj: jawNegZ, axis: 'x', sign: +1 },
     ],
-    setOpen: (v, floorDist) => {
-      openFrac = THREE.MathUtils.clamp(v, 0, 1);
-      updateKinematics(floorDist);
+    setOpen: (v) => {
+      const next = THREE.MathUtils.clamp(v, 0, 1);
+      if (Math.abs(next - openFrac) > 1e-5) closing = next < openFrac;
+      const shut = widest > 0.6 && next < 0.03;
+      widest = shut ? 0 : Math.max(widest, next);
+      openFrac = next;
+      updateKinematics();
+      if (shut && cargoEnabled && payloadFrac > 0.3) {
+        drip = DRIP_TIME;
+        digY = stream.group.getWorldPosition(_pA).y;
+      }
     },
-    setPayload: (v, floorDist) => {
+    setPayload: (v) => {
       payloadFrac = THREE.MathUtils.clamp(v, 0, 1);
-      updateKinematics(floorDist);
+      updateKinematics();
     },
-    setCargoVisible: (vis, floorDist) => {
+    setCargoVisible: (vis) => {
       cargoEnabled = Boolean(vis);
-      updateKinematics(floorDist);
+      updateKinematics();
     },
-    refreshFloorDist: (floorDist) => updateKinematics(floorDist),
+    /** floorOf(digY): tinggi dunia tempat biji jatuh; digY = permukaan yang baru dikeruk, null saat menuang. */
+    setGrainFloor: (floorOf) => stream.set({ floor: () => floorOf(digY) }),
+    grainStream: {
+      group: stream.group,
+      column: stream.column,
+      get state() { return stream.state; },
+      step: (dt, dtView) => {
+        if (drip > 0) { drip = Math.max(0, drip - dt); updateKinematics(); }
+        return stream.step(dt, dtView);
+      },
+    },
     getState: () => ({
       open: openFrac,
       payload: payloadFrac,
-      pouring: cargoEnabled && openFrac > 0.14 && payloadFrac > 0.04,
+      pouring: isPouring(),
       tieLen: lastTieLen,
       lowerBeamY: lowerBeam.position.y,
       guidePostTopY: lowerBeam.position.y + 1.72,
@@ -358,7 +377,6 @@ function buildHookAttachment(mats) {
     setOpen: () => {},
     setPayload: () => {},
     setCargoVisible: () => {},
-    refreshFloorDist: () => {},
     getState: () => ({ open: 0, payload: 0, pouring: false }),
   };
 }
@@ -413,7 +431,6 @@ function buildSpreaderAttachment(mats, initialSize = 40) {
     setOpen: () => {},
     setPayload: () => {},
     setCargoVisible: () => {},
-    refreshFloorDist: () => {},
     getState: () => ({ open: 0, payload: 0, pouring: false }),
   };
 }
@@ -478,13 +495,12 @@ function buildOrangePeelAttachment(mats) {
     setOpen,
     setPayload: () => {},
     setCargoVisible: () => {},
-    refreshFloorDist: () => {},
     getState: () => ({ open: openFrac, payload: 0, pouring: false }),
   };
 }
 
 // Rakitan Headblock + Master Rotator + Quick-Coupling + 1 Alat Ujung aktif.
-export function buildHoistHeadAndAttachment(mats, { attachmentKind = 'clamshell', spreaderSize = 40, showCargo = true } = {}) {
+export function buildHoistHeadAndAttachment(mats, { attachmentKind = 'clamshell', spreaderSize = 40, showCargo = true, grain = 'Gandum' } = {}) {
   const headblockGroup = pivot('headblockGroup', 0, -18, 0);
 
   const is4Rope = attachmentKind === 'clamshell' || attachmentKind === 'orangePeel';
@@ -533,7 +549,7 @@ export function buildHoistHeadAndAttachment(mats, { attachmentKind = 'clamshell'
   if (attachmentKind === 'hook') activeAtt = buildHookAttachment(mats);
   else if (attachmentKind === 'spreader') activeAtt = buildSpreaderAttachment(mats, spreaderSize);
   else if (attachmentKind === 'orangePeel') activeAtt = buildOrangePeelAttachment(mats);
-  else activeAtt = buildClamshellAttachment(mats, { showCargo });
+  else activeAtt = buildClamshellAttachment(mats, { showCargo, grain });
 
   slot.add(activeAtt.group);
 

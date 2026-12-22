@@ -4,7 +4,7 @@
 // - Kait tunda & H-bitt buritan (aftTowHook)
 // - 6 bollard ganda (bollardPair), palka akses, dan ventilasi dek.
 import * as THREE from 'three';
-import { cyl, rbox, tube, at, nm, pivot, pipeBetween, mergeStaticByMaterial } from '../../../core/helpers.js';
+import { cyl, extrude, rbox, tube, at, nm, pivot, pipeBetween, mergeStaticByMaterial } from '../../../core/helpers.js';
 
 export function deckYAt(F, x) {
   const u = F.uAtX(x);
@@ -28,24 +28,42 @@ export function buildDeckGear(spec, hull, mats) {
   const drumL = winchW * 0.62;
   const axleY = yWinchDeck + drumR + 0.34;
 
-  // Pelat dasar & fondasi winch (menembus tipis ke dek agar rapat)
-  const bed = rbox(2.15 * spec.kScale, 0.24, winchW + 0.36, mats.darkSteel, { bevel: 0.015, seg: 1 });
-  g.add(at(nm('bowTowWinch', bed), xWinch, yWinchDeck + 0.08, 0));
+  // Pelat dasar menopang rangka, kotak gir dan rem sampai ke dek
+  const bed = rbox(2.15 * spec.kScale, 0.24, winchW + 1.23, mats.darkSteel, { bevel: 0.015, seg: 1 });
+  g.add(at(nm('bowTowWinch', bed), xWinch, yWinchDeck + 0.08, 0.065));
 
-  // Rangka sisi kiri-kanan + tengah (split drum frame)
+  // Rangka samping kiri-tengah-kanan: pelat meruncing ke rumah bantalan poros (R-FORM-01, bukan balok)
+  const footY = yWinchDeck + 0.18;
   for (const zf of [-winchW * 0.48, 0, winchW * 0.48]) {
-    const isMid = zf === 0;
-    const frameH = (drumR + 0.32) * (isMid ? 1.55 : 1.72);
-    const frame = rbox(1.75 * spec.kScale, frameH, isMid ? 0.14 : 0.18, mats.machinery, { bevel: 0.015, seg: 1 });
-    g.add(at(nm('bowTowWinch', frame), xWinch, yWinchDeck + 0.16 + frameH * 0.5, zf));
+    const w = 0.86 * spec.kScale;
+    const ay = axleY - footY;
+    const sh = new THREE.Shape();
+    sh.moveTo(-w, 0);
+    sh.lineTo(w, 0);
+    sh.lineTo(w, 0.16);
+    sh.lineTo(0.33, ay);
+    sh.absarc(0, ay, 0.33, 0, Math.PI, false);
+    sh.lineTo(-w, 0.16);
+    sh.closePath();
+    const t = zf === 0 ? 0.10 : 0.14;
+    const frame = extrude(sh, t, mats.machinery, { bevel: 0.012, bevelSegments: 1 });
+    frame.geometry.translate(0, 0, -t / 2);
+    g.add(at(nm('bowTowWinch', frame), xWinch, footY, zf));
+    const bearing = cyl(0.23, 0.23, t + 0.10, mats.darkSteel);
+    bearing.rotation.x = Math.PI / 2;
+    g.add(at(nm('bowTowWinch', bearing), xWinch, axleY, zf));
+    const flange = rbox(2 * w, 0.05, t + 0.16, mats.machinery, { bevel: 0.010, seg: 1 });
+    g.add(at(nm('bowTowWinch', flange), xWinch, footY + 0.03, zf));
   }
 
-  // Gearbox & motor hidrolik berat di sisi luar kanan & kiri winch
+  // Kotak gir duduk di pelat dasar + motor hidrolik ber-flens di muka luarnya
   const gearBox = rbox(1.12 * spec.kScale, 0.96, 0.58, mats.machinery, { bevel: 0.02, seg: 1 });
   g.add(at(nm('bowTowWinch', gearBox), xWinch - 0.15, yWinchDeck + 0.64, winchW * 0.5 + 0.34));
-  const hydMotor = cyl(0.28, 0.28, 0.66, mats.darkSteel, 20);
-  hydMotor.rotation.x = Math.PI / 2;
-  g.add(at(nm('bowTowWinch', hydMotor), xWinch - 0.15, axleY, winchW * 0.5 + 0.72));
+  for (const [r, len, z] of [[0.31, 0.06, 0.65], [0.23, 0.46, 0.88]]) {
+    const part = cyl(r, r, len, mats.darkSteel);
+    part.rotation.x = Math.PI / 2;
+    g.add(at(nm('bowTowWinch', part), xWinch - 0.15, yWinchDeck + 0.66, winchW * 0.5 + z));
+  }
 
   // Rem pita (band brake) + silinder aktuator rem di sisi kiri
   const brakeBox = rbox(0.88 * spec.kScale, 0.85, 0.44, mats.darkSteel, { bevel: 0.015, seg: 1 });
@@ -59,6 +77,11 @@ export function buildDeckGear(spec, hull, mats) {
   // Pelindung pengarah tali atas winch
   const guardTop = rbox(0.22, 0.12, winchW + 0.08, mats.safetyYel, { bevel: 0.01, seg: 1 });
   g.add(at(nm('bowTowWinch', guardTop), xWinch + 0.76 * spec.kScale, axleY + drumR * 1.32, 0));
+  for (const s of [-1, 1]) {
+    const x = xWinch + 0.76 * spec.kScale;
+    const z = s * winchW * 0.48;
+    g.add(pipeBetween(new THREE.Vector3(x, footY, z), new THREE.Vector3(x, axleY + drumR * 1.32, z), 0.045, mats.safetyYel, 'bowTowWinch'));
+  }
 
   // Drum winch berputar (joint bowWinchDrum, sumbu putar lokal Z)
   const winchDrum = pivot('bowWinchDrum', xWinch, axleY, 0);
@@ -141,6 +164,14 @@ export function buildDeckGear(spec, hull, mats) {
       new THREE.Vector3(xWinch,y,z), new THREE.Vector3(xWinch+1.45,y,z),
       new THREE.Vector3(xStaple-1.1,leadY,0), new THREE.Vector3(leadX,leadY,0));
     g.add(nm('towingStaple', tube(guide,ropeR,mats.hawser,28,10)));
+    // Mata sambungan di ujung tali, tempat tali tunda disambung
+    const eye = new THREE.Mesh(new THREE.TorusGeometry(0.13, ropeR, 10, 24), mats.hawser);
+    eye.rotation.y = 0.5;
+    g.add(at(nm('towingStaple', eye), leadX, leadY - 0.13, 0));
+    // Rol melintang di bukaan pengarah: tali bertumpu di sini, matanya menggantung di depannya ❓
+    const roller = cyl(0.07, 0.07, stapleW * 0.96, mats.steel);
+    roller.rotation.x = Math.PI / 2;
+    g.add(at(nm('towingStaple', roller), xStaple + 0.02, leadY - ropeR - 0.075, 0));
   }
 
   // -------------------------------------------------------------------------
@@ -164,18 +195,26 @@ export function buildDeckGear(spec, hull, mats) {
     // Tiang & badan kait lepas cepat (quick-release hook)
     const hookPost = cyl(0.18, 0.22, 0.88, mats.darkSteel, 18);
     g.add(at(nm('aftTowHook', hookPost), xAftHook - 0.22, yAftDeck + 0.46, 0));
-    const hookBody = rbox(0.56, 0.26, 0.24, mats.safetyYel, { bevel: 0.015, seg: 1 });
-    g.add(at(nm('aftTowHook', hookBody), xAftHook - 0.45, yAftDeck + 0.92, 0));
-    const hookJaw = rbox(0.28, 0.22, 0.16, mats.darkSteel, { bevel: 0.012, seg: 1 });
-    g.add(at(nm('aftTowHook', hookJaw), xAftHook - 0.72, yAftDeck + 0.94, 0));
+    const hookBody = rbox(0.56, 0.26, 0.24, mats.safetyYel, { bevel: 0.03, seg: 1 });
+    g.add(at(nm('aftTowHook', hookBody), xAftHook - 0.29, yAftDeck + 0.94, 0));
+    const pin = cyl(0.11, 0.11, 0.36, mats.steel); // poros ayun kait di atas tiang
+    g.add(at(nm('aftTowHook', pin), xAftHook - 0.22, yAftDeck + 0.95, 0));
+    // Rahang kait: cincin terbuka ke atas, mata tali duduk di tengahnya
+    const jaw = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.055, 12, 28, 1.5 * Math.PI), mats.darkSteel);
+    jaw.rotation.z = 0.6 * Math.PI;
+    g.add(at(nm('aftTowHook', jaw), xAftHook - 0.72, yAftDeck + 0.94, 0));
+    g.add(pipeBetween(new THREE.Vector3(xAftHook - 0.46, yAftDeck + 1.02, 0.15), new THREE.Vector3(xAftHook - 0.02, yAftDeck + 1.24, 0.15), 0.022, mats.safetyYel, 'aftTowHook')); // tuas lepas cepat
+    g.add(at(nm('aftTowHook', cyl(0.035, 0.035, 0.16, mats.steel).rotateX(Math.PI / 2)), xAftHook - 0.46, yAftDeck + 1.02, 0.09));
   }
 
-  // Rel gesek tali di dek buritan (aft gob eye / stern fairlead)
+  // Gob eye: cincin baja di dek buritan yang menahan tali tunda tetap rendah di garis tengah ❓
   {
     const xStern = -L * 0.42;
     const ySD = deckYAt(F, xStern);
-    const gob = cyl(0.22, 0.24, 0.42, mats.darkSteel, 18);
-    g.add(at(nm('aftTowHook', gob), xStern, ySD + 0.21, 0));
+    g.add(at(nm('aftTowHook', rbox(0.62, 0.06, 0.46, mats.darkSteel, { bevel: 0.012, seg: 1 })), xStern, ySD + 0.01, 0));
+    const eye = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.055, 12, 28), mats.darkSteel);
+    eye.rotation.y = Math.PI / 2;
+    g.add(at(nm('aftTowHook', eye), xStern, ySD + 0.21, 0));
   }
 
   // -------------------------------------------------------------------------
@@ -213,6 +252,13 @@ export function buildDeckGear(spec, hull, mats) {
       g.add(at(nm('mainDeck', coam), xH, yHD + 0.14, side * 1.9));
       const lid = rbox(0.98, 0.08, 0.98, mats.darkSteel, { bevel: 0.01, seg: 1 });
       g.add(at(nm('mainDeck', lid), xH, yHD + 0.30, side * 1.9));
+      // engsel di sisi depan, roda pengunci di tengah
+      for (const dz of [-0.28, 0.28]) g.add(at(nm('mainDeck', rbox(0.14, 0.05, 0.12, mats.steel, { bevel: 0.008, seg: 1 })), xH + 0.45, yHD + 0.355, side * 1.9 + dz));
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.018, 8, 24), mats.steel);
+      wheel.rotation.x = Math.PI / 2;
+      g.add(at(nm('mainDeck', wheel), xH, yHD + 0.42, side * 1.9));
+      g.add(at(nm('mainDeck', cyl(0.025, 0.025, 0.10, mats.steel)), xH, yHD + 0.38, side * 1.9));
+      for (const r of [0, 1]) g.add(at(nm('mainDeck', rbox(r ? 0.28 : 0.022, 0.018, r ? 0.022 : 0.28, mats.steel, { bevel: 0.004, seg: 1 })), xH, yHD + 0.42, side * 1.9));
     }
   }
 

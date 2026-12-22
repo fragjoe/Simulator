@@ -186,7 +186,7 @@ export default {
     sup.slew.position.set(0, S.girderTop, S.slewZ);
     machine.add(sup.slew);
     // (5) chute & muatan
-    const chute = buildChute(S, mats, grainMat);
+    const chute = buildChute(S, mats, p.cargoType ?? 'Gandum');
     sup.hang.add(chute.root);
     // lapisan biji di sabuk boom (tidak digabung, diskalakan oleh aliran)
     const B = S.boom;
@@ -232,12 +232,15 @@ export default {
     a.addJoint('chuteKick', {
       label: 'Ayun chute (kick)', type: 'fn', min: -15, max: 15, value: 0, unit: '°',
       pivots: [{ obj: sup.hang, axis: 'x', sign: -1 }],
-      apply: (v) => { st.kick = v; sup.hang.userData.kick = v * DEG; sup.updateLuff(st.luff); },
+      apply: (v) => {
+        st.kick = v; sup.hang.userData.kick = v * DEG; sup.updateLuff(st.luff);
+        chute.stream.set({ pushZ: 4 * Math.sin(v * DEG) }); // biji keluar searah chute yang diayun (v0 4 m/s)
+      },
     });
     a.addJoint('cargoFlow', {
       label: 'Aliran biji', type: 'fn', min: 0, max: 1, value: 0, unit: '',
       apply: (v) => {
-        chute.setFlow(v);
+        chute.stream.set({ flow: v });
         for (const g of grainLayers) {
           g.visible = v > 0.001;
           g.scale.y = Math.max(0.05, v);
@@ -253,6 +256,12 @@ export default {
     const tSet = a.joints.chuteTelescope.apply;
     a.joints.chuteTelescope.apply = (v) => { tSet(v); syncOutlet(); };
     if (feed) a.addSocket('tripperIn', feed.feedStatic, S.feed.tripper.backX, S.feed.tripper.beltY, S.slewZ, { type: 'conveyor_link' });
+
+    // Aliran biji (§202): di Studio jatuh ke tanah; di Dunia simulasi mengarahkannya ke tumpukan dalam palka.
+    a.grainStreams = [chute.stream];
+    a.chuteRange = { min: S.chute.min, max: S.chute.max };
+    chute.stream.set({ floor: () => a.root.position.y });
+    a.onUpdate((time, dt) => chute.stream.step(dt));
 
     // posisi awal
     const pose = POSES[p.startPose] ?? POSES.Kerja;

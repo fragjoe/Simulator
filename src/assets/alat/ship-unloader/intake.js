@@ -38,7 +38,7 @@ export function buildArm(S, mats, type) {
     const tele = new THREE.Group();
     tele.name = 'telescopePipe';
     const innerLen = S.pneuInnerLen;
-    const innerTop = outerBot + 1.4;
+    const innerTop = outerBot + S.teleMax + S.teleOverlap; // sisa pipa bersembunyi di dalam pipa luar saat memendek
     tele.add(nm('armInnerPipe', at(cyl(r1, r1, innerLen, mats.steel), 0, innerTop - innerLen / 2, 0)));
     const nzTop = innerTop - innerLen;
     tele.add(nm('suctionNozzle', at(lathe([[r1, 0], [r1 + 0.02, -0.05], [0.42, -0.45], [0.46, -0.55], [0.44, -0.6], [0.38, -0.6], [r1 - 0.02, -0.12], [r1 - 0.02, 0]], mats.dark), 0, nzTop, 0)));

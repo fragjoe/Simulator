@@ -64,8 +64,13 @@
 | `fifiMonitor` ×2 | Meriam air FiFi *(joint)* | Pipa pasokan lengkung + dudukan putar (`fifiPan`) + laras nozel angkat (`fifiTilt`) | Bertumpu pada dudukan baja di atap anjungan depan kiri-kanan | Merah pemadam (`#d62828`) + kuningan | `0.01 m` | [`📐`] |
 | `bollardPair` ×6 | Bollard ganda | 2 silinder berpalang di pelat dasar (haluan, tengah, buritan) | Dilas pada `mainDeck` | Baja gelap | `0.01 m` | [`📐`] |
 | **(4) Bangunan atas (anjungan panoramik 360°)** | | | | | | |
-| `deckHouse` | Rumah akomodasi (*tumblehome*) | Badan miring masuk `10°`, pintu kedap kiri-kanan, *porthole* berbingkai, kisi ventilasi ruang mesin | Dilas di `mainDeck` tengah | Cat rumah putih/abu muda | `0.02 m` | [`📐`] |
-| `bridgeDeck` | Dek anjungan & tangga luar | Pelat keliling di atas `deckHouse` + pagar `1,1 m` + 2 tangga miring dari dek utama | Menutup atas `deckHouse` | Cat dek + pagar putih | `0.01 m` | [`📐`] |
+| `deckHouse` | Rumah akomodasi (*tumblehome*) | Badan miring masuk `10°`, pintu kedap kiri-kanan, *porthole* berbingkai (3 per sisi, 4 di depan), kisi ventilasi ruang mesin | Dilas di `mainDeck` tengah | Cat rumah putih/abu muda | `0.02 m` | [`📐`] |
+| `bridgeDeck` | Dek anjungan & pagar | Pelat keliling di atas `deckHouse` + pagar `1,1 m` bercelah di kepala tangga | Menutup atas `deckHouse` | Cat dek + pagar putih | `0.01 m` | [`📐`] |
+| `bridgeStair` ×2 | Tangga luar dek anjungan | Ibu tangga pelat, anak tangga kisi, pegangan bertiang yang tersambung ke pagar, lebar `0,70 m`, miring `60°`, di antara kedua cerobong | Dari `mainDeck` buritan ke tepi `bridgeDeck` | Baja gelap + pagar putih | `0.008 m` | [`❓`] |
+| `mooringChock` ×6 | Lubang tali tambat | Bibir baja membulat menembus bulwark, lubang `0,38 × 0,16 m` | 3 per sisi, sejajar bollard buritan dan tengah, serta di belakang fender haluan | Baja gelap | `0.025 m` | [`❓`] |
+| `anchor`, `anchorPocket`, `anchorChain` ×2 | Jangkar, ceruk, rantai | Jangkar Hall ±270 kg rebah di ceruk miring `0,92 × 0,87 m`, batang masuk pipa, rantai saling mengait | Di bulwark, tepat di belakang ujung `bowCylinderFender` | Baja gelap, ceruk warna lambung | `0.01 m` | [`❓`] |
+| `anchorWindlass` ×2 | Mesin jangkar | Roda rantai, tromol rem, motor, pipa bak rantai | Di dek, sisi dalam ceruk jangkar | Biru mesin | `0.01 m` | [`❓`] |
+| `roofLadder` | Tangga atap anjungan | Tangga tegak lebar `0,50 m`, pegangan melengkung mendarat di atap | Belakang anjungan, kanan pintu | Putih | – | [`❓`] |
 | `wheelhouse360` | Anjungan kaca 360° panoramik | Struktur oktagonal berkaca tinggi keliling **miring keluar `12°`** (`R-MESH-01`), mullion tipis, visor atap, wiper | Bertumpu pada `bridgeDeck` | Cat rumah + kaca gelap reflektif | `0.02 m` | [`📐`] |
 | `bridgeConsole` | Konsol kemudi ASD interior | Meja kontrol depan-belakang + 2 kursi kapten (terlihat jelas lewat kaca 360°) | Duduk di lantai dalam `wheelhouse360` | `darkSteel` + layar redup | `0.01 m` | [`❓`] |
 | `funnel` ×2 | Cerobong kembar ramping | 2 selubung knalpot ramping miring belakang di sisi belakang anjungan (tidak menghalangi pandangan belakang) | Dilas di `bridgeDeck` belakang anjungan | Warna aksen livery + pipa hitam | `0.015 m` | [`📐`] |

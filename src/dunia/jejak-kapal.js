@@ -1,6 +1,7 @@
 // 👤 §181 Gerak badan samar untuk kapal besar. 📐 Ukuran dari info aset, sumbu haluan +X.
 // ❓ asumsi visual: amplitudo, waktu redaman, lebar jejak dan bentuk garis air.
 // Satu peta untuk seluruh armada. Merah = buih, hijau = gelombang, biru = pusaran.
+import { createSpray } from './percikan-kapal.js';
 import { createHullFoam } from './buih-lambung.js';
 import { CanvasTexture, LinearFilter } from 'three';
 
@@ -8,7 +9,8 @@ export const wakeBounds = { x:-320, z:-20, width:640, depth:1280 };
 const { sin,cos,abs,min,max,hypot,exp } = Math;
 const clamp = n => min(1,max(0,n));
 const keys=['SHIP_main','SHIP_load','PB_1','HT_1','HT_2','A_tug'];
-export function createWakes(weather,elapsed,wavePower,tide) {
+export function createWakes(weather,elapsed,wavePower,tide,waves) {
+  const spray=createSpray(keys.length,waves);
   const hull=createHullFoam(keys.length,weather,elapsed,wavePower,tide);
   const canvas=document.createElement('canvas');
   canvas.width=512;
@@ -86,33 +88,50 @@ export function createWakes(weather,elapsed,wavePower,tide) {
     const moving=clamp((v.speed+v.spin*0.6)/3);
     const radius=B/2;
     const life=L<40?16:32;
+    const scale=min(1,0.5+B/50);
     while(trail.length && t-trail[0].t>life)trail.shift();
-    if(moving>0.025 && (!trail.length || t-trail.at(-1).t>=0.42)){
+    if(moving>0.025 && (!trail.length || t-trail.at(-1).t>=0.32)){
       trail.push({...p,direction,thrust,moving});
     }
     // Jejak tetap di koordinat dunia, termasuk saat kapal berhenti atau berbalik.
+    const layers=[1,0.5,0.25];
     for(const h of trail){
-      const age=t-h.t, fade=(1-age/life)**2;
-      const tail=point(h,-h.direction*(L*0.45+age*0.68),0);
-      const r=(radius*0.38+age*0.43+1)*(1+0.14*sin(h.t*2.3));
-      if(!barge){
-        ctx.globalAlpha=fade*h.thrust*(L<40?0.36:0.16);
-        ctx.fillStyle='#70a8ff';
-        ctx.beginPath();ctx.ellipse(tail.x+h.s*r*0.24*sin(h.t),tail.z-h.c*r*0.24*sin(h.t),r*1.6,r,Math.atan2(h.s,h.c),0,Math.PI*2);ctx.fill();
+      const age=t-h.t, fade=(1-age/life)**1.65;
+      // ❓ Pusaran menyebar di belakang buritan. Tongkang hanya memindahkan air.
+      if(!barge && h.thrust>0.02){
+        const tail=point(h,-h.direction*(L*0.49+age*0.86),0);
+        const r=(radius*0.24+age*0.38+0.58)*(1+0.19*sin(h.t*2.3));
+        ctx.globalAlpha=fade*h.thrust*min(0.45,1.86/r);
+        ctx.fillStyle='#ac08ff';
+        ctx.beginPath();
+        ctx.ellipse(tail.x+h.s*r*0.23*sin(h.t),tail.z-h.c*r*0.23*sin(h.t),
+          r*1.45,r,Math.atan2(h.s,h.c),0,Math.PI*2);
+        ctx.fill();
       }
+      // ❓ Tiga puncak mengikuti arah saat kapal lewat, melebar dan meluruh sesuai umur.
+      // Biru khusus baling-baling, hijau untuk ketinggian puncak, merah untuk buih.
       for(const side of [-1,1]){
-        const stern=point(h,-h.direction*(L*0.43+age*0.36),side*(radius*0.72+age*1.24+0.58*sin(h.t)));
-        const fin=point(h,-h.direction*(L*0.43+age*0.36+4),side*(radius*0.72+age*1.24+1));
-        line([stern,fin],1.9+age*0.09,'#88ffca',fade*h.thrust*0.69);
-        const w=side*(radius+age*(L<40?1.12:1.65));
-        const u=h.direction*(L*0.32-age*0.65);
-        const start=point(h,u,w), end=point(h,u-h.direction*5,w+side*1.7);
-        line([start,end],1.6+age*0.08,'#65ff94',fade*h.moving*0.65);
-        // 📐 Pantulan pendek pada muka dermaga utama Z=0 dan peron X=210.
-        if(start.z<0 && abs(start.x)<205){
-          line([{x:start.x,z:-start.z},{x:end.x,z:-end.z}],2,'#42ce73',fade*h.moving*0.36);
-        }else if(start.x>210 && start.z>0 && start.z<290){
-          line([{x:420-start.x,z:start.z},{x:420-end.x,z:end.z}],2,'#42ce73',fade*h.moving*0.36);
+        const drift=0.32*sin(h.t*1.45+side);
+        for(let j=0;j<layers.length;j++){
+          const energy=fade*h.moving*scale*layers[j];
+          if(energy<0.012)continue;
+          const spacing=j*(4.65+age*0.115)*scale;
+          const reach=radius*0.74+age*(L<40?1.06:1.42)+drift+spacing;
+          const along=-h.direction*(L*0.455+age*0.41+j*1.2*scale);
+          const start=point(h,along,side*reach);
+          const end=point(h,along-h.direction*4.3,side*(reach+1.25));
+          line([start,end],(2.15+age*0.068)*scale,'#ccff00',energy*0.67);
+          if(j>0 && age<1.8*j)continue;
+          const w=side*(radius+age*(L<40?1.14:1.65)+drift-spacing);
+          const u=h.direction*(L*0.32-age*0.65-j*3*scale);
+          const bow=point(h,u,w), fin=point(h,u-h.direction*4.8,w+side*1.65);
+          line([bow,fin],(1.9+age*0.065)*scale,'#bcff00',energy*0.51);
+          // 📐 Pantulan pendek pada dinding dermaga utama dan peron.
+          if(j===0 && bow.z<0 && abs(bow.x)<205){
+            line([{x:bow.x,z:-bow.z},{x:fin.x,z:-fin.z}],2,'#62ce00',energy*0.36);
+          }else if(j===0 && bow.x>210 && bow.z>0 && bow.z<290){
+            line([{x:420-bow.x,z:bow.z},{x:420-fin.x,z:fin.z}],2,'#62ce00',energy*0.36);
+          }
         }
       }
     }
@@ -140,7 +159,13 @@ export function createWakes(weather,elapsed,wavePower,tide) {
   function enable(on){
     enabled=on;
     last=-1;
-    for(const v of fleet)v.previous=null;
+    for(const v of fleet){
+      v.previous=null;
+      v.trail.length=0;
+      v.speed=v.forward=v.spin=v.turn=v.drift=0;
+    }
+    spray.mesh.visible=false;
+    spray.mesh.count=0;
     if(!on){
       rock(0,0);
       ctx.resetTransform();
@@ -148,5 +173,11 @@ export function createWakes(weather,elapsed,wavePower,tide) {
       map.needsUpdate=true;
     }
   }
-  return {map,bind,rock,update,enable,dots:hull.dots,contact:hull.contact,sync:()=>hull.sync(fleet,enabled),dispose:hull.dispose};
+  function sync(camera){
+    hull.sync(fleet,enabled);
+    if(enabled)spray.update(fleet,elapsed.value,tide.value,wavePower.value,camera?.position);
+  }
+  return {map,bind,rock,update,enable,sync,spray:spray.mesh,
+    dots:hull.dots,contact:hull.contact,bowLift:hull.bowLift,
+    dispose(){spray.dispose();hull.dispose();}};
 }

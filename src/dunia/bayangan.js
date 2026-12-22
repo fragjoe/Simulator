@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mix, positionWorld, shadow, smoothstep, uniform } from 'three/tsl';
+import { float, Fn, If, mix, positionWorld, shadow, smoothstep, uniform } from 'three/tsl';
 
 // Bayangan dua peta (📐 diukur di Mac M3, 22 Desember 2026):
 // - peta diam: bangunan, dermaga, pohon. Digambar sekali lalu dibekukan.
@@ -36,7 +36,8 @@ function createNearShadow(sun, base) {
   let step = 0;
   return {
     shadow: near,
-    blend: wide => mix(wide, shadow(light, near), mask),
+    mask,
+    read: shadow(light, near),
     // target = titik yang dilihat kamera, distance = jarak kamera ke titik itu.
     update(target, distance, active) {
       amount.value = active ? THREE.MathUtils.smoothstep(distance, NEAR_DISTANCE * 0.8, NEAR_DISTANCE) * -1 + 1 : 0;
@@ -66,7 +67,8 @@ function createNearShadow(sun, base) {
   };
 }
 
-export function createSplitShadow(world, sun, { sharp = false } = {}) {
+// createCasters (opsional) menggabungkan bagian yang bergerak bersama khusus untuk bayangan.
+export function createSplitShadow(world, sun, { sharp = false, createCasters = null } = {}) {
   const { armada, dermaga } = world.modules;
   const movers = new Set([armada.group, ...Object.values(dermaga.equipment).map(a => a.root)]);
   for (const asset of Object.values(world.assets)) {
@@ -81,6 +83,15 @@ export function createSplitShadow(world, sun, { sharp = false } = {}) {
     for (const child of node.children) tag(child, moving);
   };
   tag(world.root, false);
+  const casters = createCasters?.(MOVING_LAYER), pivots = new Set(movers);
+  const addPivots = asset => {
+    if (asset?.root) pivots.add(asset.root);
+    for (const joint of Object.values(asset?.joints ?? {})) for (const o of [joint.obj, joint.pivots].flat(3)) if (o?.isObject3D) pivots.add(o);
+  };
+  if (casters) {
+    for (const asset of Object.values(world.assets)) addPivots(asset);
+    for (const mover of movers) casters.add(mover, pivots);
+  }
 
   const still = sun.shadow;
   const moving = still.clone();
@@ -89,16 +100,26 @@ export function createSplitShadow(world, sun, { sharp = false } = {}) {
   still.autoUpdate = false;
   still.needsUpdate = true;
   moving.autoUpdate = true;
-  // Ambil yang tergelap, agar bayangan yang bertumpuk tidak menjadi dua kali lebih gelap.
-  const wide = shadow(sun, still).min(shadow(sun, moving));
   const near = sharp ? createNearShadow(sun, still) : null;
-  still.shadowNode = near ? near.blend(wide) : wide;
+  const readStill = shadow(sun, still), readMoving = shadow(sun, moving);
+  // Baca hanya peta yang diperlukan: peta luas di luar kotak dekat, peta dekat di dalamnya.
+  still.shadowNode = Fn(() => {
+    const light = float(1).toVar(), inside = (near ? near.mask : float(0)).toVar();
+    If(inside.lessThan(1), () => {
+      light.assign(readStill);
+      // Ambil yang tergelap, agar bayangan yang bertumpuk tidak menjadi dua kali lebih gelap.
+      If(light.greaterThan(0), () => { light.assign(light.min(readMoving)); });
+    });
+    if (near) If(inside.greaterThan(0), () => { light.assign(mix(light, near.read, inside)); });
+    return light;
+  })();
   sun.userData.moveShadow = moving;
   sun.userData.nearShadow = near;
 
   const seen = new WeakSet();
   let enabled = true, frame = 0;
   return {
+    casters,
     // Kendaraan baru dibuat saat dibutuhkan, jadi ditandai ketika pertama kali muncul.
     update(agents, { paused = false, target, distance = Infinity, detail = true } = {}) {
       for (const agent of agents) {
@@ -111,7 +132,12 @@ export function createSplitShadow(world, sun, { sharp = false } = {}) {
           o.castShadow = o.geometry.boundingSphere.radius >= MIN_RADIUS;
           o.layers.enable(MOVING_LAYER);
         });
+        if (casters) {
+          addPivots(agent.veh.asset);
+          casters.add(holder, pivots);
+        }
       }
+      casters?.check();
       const close = !!near?.update(target, distance, detail);
       // Saat peta dekat aktif, benda bergerak di kejauhan cukup diperbarui selang satu frame.
       moving.autoUpdate = enabled && !paused && (!close || ++frame % 2 === 0);

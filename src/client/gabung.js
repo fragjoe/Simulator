@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { attribute, texture } from 'three/tsl';
-import { binOf, newBins, sortInstanced } from './detail.js';
+import { binOf, LIMITS, newBins, sortInstanced } from './detail.js';
+import { addFarShapes } from './jarak-jauh.js';
 
 // Hanya untuk Client. Gabungkan bagian kaku menjadi sedikit mesh: per petak tanah untuk bangunan,
 // per bagian bergerak untuk crane, hopper dan palang. Studio tetap memakai bagian asli agar kode QC-nya utuh.
@@ -127,9 +128,10 @@ export function mergeStaticWorld(world) {
     const surface = bake && new Uint16Array(points * 2);
     const glow = bake && glows(list[0].material) && new Float32Array(points * 3);
     const index = new (points > 65535 ? Uint32Array : Uint16Array)(corners);
+    const owners = keep ? null : new Uint32Array(points); // nomor benda asal, agar benda yang bersentuhan tidak menyatu
     const bins = newBins();
     const matrix = new THREE.Matrix4(), turn = new THREE.Matrix3(), v = new THREE.Vector3();
-    let base = 0;
+    let base = 0, number = 0;
     for (const o of list) {
       const m = o.material, paint = m.color.toArray();
       const light = glow && m.emissive.clone().multiplyScalar(m.emissiveIntensity).toArray();
@@ -160,6 +162,7 @@ export function mergeStaticWorld(world) {
         if (!g.boundingBox) g.computeBoundingBox();
         bins[binOf(Math.min(limit, g.boundingBox.getSize(size).length() * scale))].push([g, base, 0, count]);
       }
+      owners?.fill(number++, base, base + p.count);
       base += p.count;
     }
     let cursor = 0;
@@ -178,31 +181,90 @@ export function mergeStaticWorld(world) {
     if (glow) g.setAttribute('glow', new THREE.BufferAttribute(glow, 3));
     g.setIndex(new THREE.BufferAttribute(index, 1));
     g.computeBoundingSphere();
+    const far = keep ? null : addFarShapes(g, counts, LIMITS, owners);
     const mesh = new THREE.Mesh(g, mat);
     mesh.name = 'client:diam';
     mesh.castShadow = list[0].castShadow;
     mesh.receiveShadow = list[0].receiveShadow;
     mesh.renderOrder = list[0].renderOrder;
     if (!keep) mesh.userData.detailCounts = counts;
+    if (far) mesh.userData.farShapes = far;
     return mesh;
   }
   return removed.size;
 }
 
-// Salinan berulang (pagar, lampu, pohon) semula selalu digambar walau di luar kamera.
+// Salinan berulang (pohon, lampu, pagar, fender, bollard) dipecah per area, agar yang di luar kamera tidak ikut digambar
+// dan yang jauh memakai bentuk sederhana.
+// ❓ asumsi: di bawah jumlah segitiga ini, satu perintah gambar lebih murah daripada dipecah.
+const SPLIT_MIN = 8000;
+
 export function cullInstances(world) {
-  world.modules.dermaga.group.traverse(o => {
-    if (!o.isInstancedMesh || !/^inst:/.test(o.name)) return; // fender, bollard dan sejenisnya
-    o.computeBoundingSphere();
-    sortInstanced(o);
-  });
-  for (const name of ['dunia:jaringanCurah', 'dunia:gudangGerbang', 'dunia:daratan', 'dunia:dekorasi']) {
+  const list = [];
+  for (const name of ['dunia:dermaga', 'dunia:jaringanCurah', 'dunia:gudangGerbang', 'dunia:daratan', 'dunia:dekorasi', 'inst:navBuoys']) {
     world.root.getObjectByName(name).traverse(o => {
       if (!o.isInstancedMesh || /bucket|moving/i.test(o.name)) return; // curah yang berjalan dibiarkan
-      o.computeBoundingSphere();
-      o.boundingSphere.radius += 3; // ❓ asumsi: ruang untuk ayunan daun
-      o.frustumCulled = true;
-      if (!/^inst:TR_/.test(o.name)) sortInstanced(o); // daun pohon tidak dipilah agar tajuk tidak menipis
+      if (name === 'dunia:dermaga' && !/^inst:/.test(o.name)) return;
+      list.push(o);
     });
   }
+  for (const o of list) {
+    const g = o.geometry, tree = /^inst:TR_/.test(o.name);
+    const corners = g.index?.count ?? g.attributes.position.count, total = corners / 3 * o.count;
+    if (!tree) sortInstanced(o); // daun pohon tidak dipilah agar tajuk tidak menipis
+    else if (total >= SPLIT_MIN && !g.groups.length) {
+      if (!g.index) g.setIndex([...Array(corners).keys()]);
+      o.userData.detailCounts = LIMITS.concat(0).map(() => corners);
+    }
+    const counts = o.userData.detailCounts;
+    const far = counts && total >= SPLIT_MIN && addFarShapes(g, counts, LIMITS);
+    if (far) o.userData.farShapes = far;
+    const parts = total >= SPLIT_MIN ? splitByArea(o) : [o];
+    for (const part of parts) {
+      part.computeBoundingSphere();
+      part.boundingSphere.radius += 1; // ❓ asumsi: sedikit ruang aman di tepi layar
+      part.frustumCulled = true;
+    }
+  }
+}
+
+function splitByArea(mesh) {
+  const cells = new Map(), matrix = new THREE.Matrix4(), color = new THREE.Color(), place = new THREE.Vector3();
+  for (let i = 0; i < mesh.count; i++) {
+    mesh.getMatrixAt(i, matrix);
+    place.setFromMatrixPosition(matrix).applyMatrix4(mesh.matrixWorld);
+    const key = Math.floor(place.x / CELL) + ',' + Math.floor(place.z / CELL);
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(i);
+  }
+  if (cells.size < 2) return [mesh];
+  const parts = [];
+  for (const ids of cells.values()) {
+    // Titik dan indeks dipakai bersama; hanya rentang gambarnya yang berbeda per area.
+    const g = new THREE.BufferGeometry();
+    for (const [name, attribute] of Object.entries(mesh.geometry.attributes)) g.setAttribute(name, attribute);
+    g.setIndex(mesh.geometry.index);
+    g.boundingSphere = mesh.geometry.boundingSphere;
+    g.boundingBox = mesh.geometry.boundingBox;
+    const part = new THREE.InstancedMesh(g, mesh.material, ids.length);
+    part.name = mesh.name;
+    part.position.copy(mesh.position);
+    part.quaternion.copy(mesh.quaternion);
+    part.scale.copy(mesh.scale);
+    part.castShadow = mesh.castShadow;
+    part.receiveShadow = mesh.receiveShadow;
+    part.renderOrder = mesh.renderOrder;
+    part.layers.mask = mesh.layers.mask;
+    part.userData = mesh.userData;
+    ids.forEach((id, i) => {
+      mesh.getMatrixAt(id, matrix);
+      part.setMatrixAt(i, matrix);
+      if (mesh.instanceColor) { mesh.getColorAt(id, color); part.setColorAt(i, color); }
+    });
+    mesh.parent.add(part);
+    part.updateMatrixWorld(true);
+    parts.push(part);
+  }
+  mesh.removeFromParent();
+  return parts;
 }

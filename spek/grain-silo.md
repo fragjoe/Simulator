@@ -49,7 +49,7 @@
    - Di dalam (terlihat saat `serviceDoor` / `roofHatch` dibuka atau mode `cutaway` aktif): gundukan biji gandum/jagung (`27°`, `R-BULK-01`) + batang *sweep auger* dasar berputar!
 2. **Varian `hopperBottom` (Silo Corong *Drive-Through*):**
    - **Menara 4/8 tiang baja H-beam (`ibeam`)** di atas tapak beton (`y = 0`) + balok ring + *K/X-bracing* di sisi `±Z` (lorong `±X` 100% terbuka bersih `4,50 × 4,40 m` untuk truk `T`!).
-   - **Corong kerucut bawah `45°`** (`lathe` berusuk pengaku) + **gerbang geser buang (`dischargeGate`)** + belalai pendek ber-rok karet + aliran tuang biji `dischargePour` (`R-SCALE-01`).
+   - **Corong kerucut bawah `45°`** (`lathe` berusuk pengaku) + **gerbang geser buang (`dischargeGate`)** + belalai pendek ber-rok karet + aliran tuang biji `dischargeGrainPour` (`R-SCALE-01`).
    - Silinder atas bergelombang + tulang pengaku + atap kerucut `30°` berusuk + ventilator + tangga berkurung + tangga miring atap `30°`.
 3. **Varian `warehouse` (Gudang Curah Datar Tertutup):**
    - Lantai beton + **dinding beton penahan curah bawah (`3,2 m`)** ber-tiang penyangga luar (*concrete buttress*) tiap `4 m`.
@@ -72,7 +72,7 @@
 | `siloRoof` / `warehouseRoof` | Atap kerucut `30°` / pelana `22°` | Kerucut `lathe` + 24 rusuk atap (`InstancedMesh`) + cincin puncak datar + ventilator jamur (`lathe`) / atap pelana + monitor puncak | Menutup rapat puncak `siloWall` / `warehouseWall` | Galvanis `paintedPlate`, `M.steel` | `plate` | `📐` |
 | `aerationFan` *(`flatBottom`)* | Kipas aerasi sentrifugal (×2) | Rumah keong (`extrude` `smoothCreased`) + motor (`cyl`) + saluran transisi masuk pondasi | Duduk di atas pad beton samping `siloFoundation` | `paintedPlate` biru, `M.darkSteel` | `steel` | `📐` |
 | `serviceDoor` / `bayDoor` *(joint)* | Pintu akses / gerbang truk | Bukaan fisik nyata (`R-MESH-01`) + kusen berlapis (`R-ART-01`) + daun pintu berengsel (`0°..105°`) / bilah *roll-up* (`0..1`) + kanopi hujan | Terpasang di sisi `+Z` `siloWall` / `warehouseWall` | `M.darkSteel`, `M.steel` | `plate` | `📐`/`❓` |
-| `dischargeUnit` & `dischargeGate` *(joint)* | Corong & gerbang buang bawah | Kotak/corong buang + plat gerbang geser + aktuator + belalai karet pendek + aliran tuang `dischargePour` (parkir `scale 0,01` saat off, `R-SCALE-01`) | Di dasar `hopperCone` (`y = 4,50 m`) atau saluran terowongan samping `flatBottom` (`y = 1,20 m` cocok ke `V` Conveyor!) | `M.darkSteel`, `M.rubber`, `M.steel` | `plate`/`rubber` | `📐`/`👤` |
+| `dischargeUnit` & `dischargeGate` *(joint)* | Corong & gerbang buang bawah | Kotak/corong buang + plat gerbang geser + aktuator + belalai karet pendek + aliran tuang `dischargeGrainPour` (disembunyikan saat tidak mengalir; corong bulat Ø 0,73 m, silo datar persegi 0,55 m, §202) | Di dasar `hopperCone` (`y = 4,50 m`) atau saluran terowongan samping `flatBottom` (`y = 1,20 m` cocok ke `V` Conveyor!) | `M.darkSteel`, `M.rubber`, `M.steel` | `plate`/`rubber` | `📐`/`👤` |
 | `grainCargoPile` & `sweepAuger` *(joint)* | Tumpukan biji & *sweep auger* | `createBulkCargoVolume` / kerucut `27°` (`R-BULK-01`) + ulir penyapu dasar (`flatBottom`) | Duduk rapat di dalam ruang silo / gudang (`showCargo` on/off) | `grainMat`, `M.steel` | — | `📐`/`👤` |
 | `siloLadder` & `roofStair` | Tangga berkurung, pagar & tangga atap `30°` | `createLadder` + sangkar pengaman (`TorusGeometry` `arcSeg`) + bordes istirahat + pagar tepi atap `1,1 m` (`pipeBetween`) + tangga miring `30°` ke puncak | Menapak pondasi `y = 0`, terikat braket ke `siloWall` & `siloRoof` (`gap ≤ 0,08 m`, `R-MATE-02`) | `M.safetyYel`, `M.darkSteel`, `M.grating` | `steel` | `📐` |
 
@@ -113,7 +113,7 @@
 | ID Joint | Label Indonesia | Varian | Jenis | Sumbu & *pivot* | Batas `min .. max` | Default | Label |
 |---|---|---|---|---|---|---|---|
 | `cargoLevel` | Tinggi isi biji curah | Semua | `fn` | Tinggi tumpukan biji (`27°`, `R-BULK-01`) di dalam silo / gudang | `0 .. 1` | `0,78` | `📐`/`👤` |
-| `dischargeGate` | Gerbang buang bawah | `flatBottom`, `hopperBottom` | `fn` | Geser pelat katup buang bawah + aktifkan aliran tuang biji `dischargePour` | `0 .. 1` | `0` | `📐` |
+| `dischargeGate` | Gerbang buang bawah | `flatBottom`, `hopperBottom` | `fn` | Geser pelat katup buang bawah + aktifkan aliran tuang biji `dischargeGrainPour` | `0 .. 1` | `0` | `📐` |
 | `serviceDoor` | Buka pintu akses / gerbang | `flatBottom`, `warehouse` | `fn` | Engsel pintu servis (`0°..105°` pada `flatBottom`) / bukaan *roll-up* gerbang truk (`0..1` pada `warehouse`) | `0 .. 1` | `0` | `📐`/`❓` |
 | `roofHatch` | Buka palka isi puncak | `flatBottom`, `hopperBottom` | `rot` | Engsel tutup lubang masuk puncak atap (`roofInlet`) | `0° .. 95°` | `0°` | `📐` |
 | `sweepAuger` | Putar *sweep auger* | `flatBottom` | `rot` | Rotasi `Y` lengan penyapu dasar di pusat lantai silo (`0°..360°`) | `0° .. 360°` | `0°` | `📐` |
@@ -143,7 +143,7 @@
   2. **Kolong truk `hopperBottom` (uji segitiga aktual `R-COLL-02`):** lorong `x ∈ [-4, +4], z ∈ [-2,0, +2,0], y ∈ [0,05, 4,45]` bebas **0** irisan segitiga (lega untuk `T` Truk Curah `3,45 × 2,50 m`).
   3. **Bukaan gerbang `warehouse`:** saat `serviceDoor = 1`, koridor masuk `4,2 × 4,5 m` bebas **0** halangan & *raycast* langsung melihat `grainCargoPile` di dalam.
   4. **Keterhubungan ujung (`R-MATE-02`):** tangga berkurung, bordes, tangga atap `30°`, pagar keliling atap, kipas aerasi, dan rangka menara `hopperBottom` semua `gap ≤ 0,08 m`.
-  5. **Keselarasan `bottomOutlet` `flatBottom` (`y = 1,20 m`):** cocok dengan `V` Conveyor `feedIn` (`1,20 m`), serta parkir mesh aliran tuang `scale ≤ 0,01` saat nonaktif (`R-SCALE-01`).
+  5. **Keselarasan `bottomOutlet` `flatBottom` (`y = 1,20 m`):** cocok dengan `V` Conveyor `feedIn` (`1,20 m`), serta aliran tuang tidak tampak sama sekali saat nonaktif (`node tools/qc/aset/aliran-biji.mjs S-corong S-datar`).
 
 ---
 

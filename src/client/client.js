@@ -5,6 +5,7 @@ import { cullInstances, mergeStaticWorld } from './gabung.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildWorldSteps, WORLD_QUICK_VIEWS } from '../dunia/index.js';
+import { DEFAULT_WAVES_PERCENT } from '../dunia/gelombang.js';
 
 const $ = selector => document.querySelector(selector);
 // ❓ asumsi: beri dua frame untuk mengecat indikator. Saat browser menahan
@@ -69,9 +70,12 @@ export async function start() {
     sea.setWakeEffects(on);
     dirty = true;
   };
-  $('#waves').oninput = e => {
-    sea.setWaves(Number(e.target.value));
-    $('#waveValue').textContent = e.target.value + '%';
+  const waves = $('#waves');
+  waves.defaultValue = waves.value = String(DEFAULT_WAVES_PERCENT);
+  $('#waveValue').textContent = waves.value + '%';
+  waves.oninput = () => {
+    sea.setWaves(Number(waves.value));
+    $('#waveValue').textContent = waves.value + '%';
     dirty = true;
   };
   $('#stage').textContent = 'Menyiapkan kendaraan dan kamera…';
@@ -98,6 +102,7 @@ export async function start() {
   };
   let level = compact ? 0 : 1;
   let auto = true, paused = false, follow = false, finishing = false;
+  let first = true; // gambar pertama membekukan bayangan bangunan, jadi memakai bentuk lengkap
   let dirty = true, elapsed = 0, last = 0, frames = 0, total = 0, fast = 0, count = 0;
   const pace = createPace(renderer.backend.device);
   const target = new THREE.Vector3(), offset = new THREE.Vector3();
@@ -220,7 +225,8 @@ export async function start() {
       if (!dt || paused) world.root.updateMatrixWorld();
       const factor = canvas.height / (2 * Math.tan(camera.fov * Math.PI / 360));
       world.updateDetailCull(camera, factor * [0.7, 1, 1.25][level]);
-      updateDetail(camera, factor / [2, 1, 0.5][level], sim.traffic.agents);
+      updateDetail(camera, factor / [2, 1, 0.5][level], sim.traffic.agents, first);
+      first = false;
     }
     shadows.update(sim.traffic.agents, {
       paused, detail: level > 0, target: controls.target,

@@ -6,9 +6,10 @@
 // - 2 meriam air FiFi merah (fifiMonitor ×2, joint fifiPan & fifiTilt) di sudut depan atap anjungan
 // - Tiang radar A-frame (radarMast) + radarScanner (joint radarSpin), lampu navigasi, rakit & pelampung.
 import * as THREE from 'three';
-import { cyl, rbox, extrude, at, nm, pivot, pipeBetween } from '../../../core/helpers.js';
+import { cyl, lathe, rbox, extrude, at, nm, pivot, pipeBetween } from '../../../core/helpers.js';
 import { gridGeometry, meshOf } from './hull-form.js';
 import { deckYAt } from './deck.js';
+import { buildBridgeAccess, buildLiferaft, buildRoofLadder, buildWallFittings, buildWheelhouseDoor } from './access.js';
 
 const DEG = Math.PI / 180;
 
@@ -41,6 +42,14 @@ function capPlate(pts, y, thick, mat, name) {
   m.rotation.x = -Math.PI / 2;
   m.position.y = y;
   return nm(name, m);
+}
+
+// Porthole berbingkai: sumbu Y lokal = arah keluar dinding
+function porthole(mats) {
+  const ph = new THREE.Group();
+  ph.add(nm('deckHouse', cyl(0.24, 0.24, 0.09, mats.darkSteel, 18)));
+  ph.add(nm('deckHouse', cyl(0.18, 0.18, 0.10, mats.glassOpaque, 16)));
+  return ph;
 }
 
 // Satu unit meriam air FiFi (water monitor) dengan joint fifiPan (Y) & fifiTilt (Z lokal)
@@ -122,35 +131,30 @@ export function buildHouse(spec, hull, mats) {
   for (const side of [-1, 1]) {
     const zMid = side * ((hw0 + hw1) * 0.5 + 0.02);
     const tiltX = -side * 10 * DEG;
-
-    // Pintu kedap cuaca
-    const door = new THREE.Group();
-    door.position.set(xHC - hl0 * 0.42, yDeckBase + 1.15, zMid);
-    door.rotation.x = tiltX;
-    door.add(nm('deckHouse', rbox(0.92, 1.96, 0.10, mats.houseTrim, { bevel: 0.015, seg: 1 })));
-    door.add(at(nm('deckHouse', rbox(0.76, 1.80, 0.06, mats.house, { bevel: 0.01, seg: 1 })), 0, 0, side * 0.04));
-    door.add(at(nm('deckHouse', cyl(0.14, 0.14, 0.07, mats.glassOpaque, 16)), 0, 0.42, side * 0.06)).rotation.x = Math.PI / 2;
-    g.add(door);
+    const xVent = xHC - hl0 + 1.55; // ❓ bebas dari sudut miring rumah
+    g.add(buildWallFittings(side, {
+      xVent, xDoor: xVent + 1.14, mats,
+      wall: { hw0, yBase: yDeckBase, tilt: 10 * DEG },
+    }));
 
     // 3 porthole berbingkai di sisi rumah
     for (const dx of [-0.15, 0.95, 2.05]) {
-      const ph = new THREE.Group();
+      const ph = porthole(mats);
       ph.position.set(xHC + dx, yDeckBase + 1.62, zMid - side * 0.06);
-      ph.rotation.x = tiltX;
-      const rim = cyl(0.24, 0.24, 0.09, mats.darkSteel, 18);
-      rim.rotation.x = Math.PI / 2;
-      ph.add(nm('deckHouse', rim));
-      const gl = cyl(0.18, 0.18, 0.10, mats.glassOpaque, 16);
-      gl.rotation.x = Math.PI / 2;
-      ph.add(nm('deckHouse', gl));
+      ph.rotation.x = tiltX + Math.PI / 2;
       g.add(ph);
     }
+  }
 
-    // Kisi lubang udara ruang mesin
-    const intake = rbox(1.15, 0.72, 0.14, mats.darkSteel, { bevel: 0.012, seg: 1 });
-    intake.position.set(xHC - hl0 * 0.72, yDeckBase + 1.68, zMid - side * 0.05);
-    intake.rotation.x = tiltX;
-    g.add(nm('deckHouse', intake));
+  // 4 porthole kabin di muka depan, menghadap dek winch: bundar karena tingkat pertama terkena ombak; bentuk dan jumlah ❓
+  {
+    const lean = Math.atan((hl0 - hl1) / houseH);
+    for (const z of [-1.86, -0.62, 0.62, 1.86]) {
+      const ph = porthole(mats);
+      ph.position.set(xHC + hl0 - 1.62 * Math.tan(lean), yDeckBase + 1.62, z);
+      ph.rotation.z = lean - Math.PI / 2;
+      g.add(ph);
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -159,42 +163,9 @@ export function buildHouse(spec, hull, mats) {
   const bdPts = octagonXZ(hl1 + 0.32, hw1 + 0.34, 0.9, 0.9).map(([x, z]) => [x + xHC, z]);
   g.add(capPlate(bdPts, yBridge, 0.14, mats.deck, 'bridgeDeck'));
 
-  // Pagar pengaman 1,1 m keliling dek anjungan
-  const railH = 1.10;
+  // Pagar 1,1 m bercelah di kepala tangga + 2 tangga luar di antara cerobong (access.js)
   const railPts = octagonXZ(hl1 + 0.24, hw1 + 0.26, 0.85, 0.85).map(([x, z]) => [x + xHC, z]);
-  for (let i = 0; i < railPts.length; i++) {
-    const a = railPts[i];
-    const b = railPts[(i + 1) % railPts.length];
-    for (const h of [railH * 0.52, railH]) {
-      g.add(pipeBetween(new THREE.Vector3(a[0], yBridge + 0.14 + h, a[1]), new THREE.Vector3(b[0], yBridge + 0.14 + h, b[1]), 0.024, mats.houseTrim, 'bridgeDeck'));
-    }
-    const segLen = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const nPosts = Math.max(1, Math.round(segLen / 1.35));
-    for (let k = 0; k < nPosts; k++) {
-      const f = k / nPosts;
-      const px = a[0] + (b[0] - a[0]) * f;
-      const pz = a[1] + (b[1] - a[1]) * f;
-      g.add(pipeBetween(new THREE.Vector3(px, yBridge + 0.12, pz), new THREE.Vector3(px, yBridge + 0.14 + railH, pz), 0.022, mats.houseTrim, 'bridgeDeck'));
-    }
-  }
-
-  // 2 tangga luar miring dari dek utama ke dek anjungan di belakang kiri-kanan
-  for (const side of [-1, 1]) {
-    const zStair = side * (hw1 - 0.55);
-    const xBot = xH0 - 1.55;
-    const xTop = xH0 - 0.10;
-    const yBotS = deckYAt(F, xBot);
-    const yTopS = yBridge + 0.12;
-    for (const dz of [-0.32, 0.32]) {
-      g.add(pipeBetween(new THREE.Vector3(xBot, yBotS, zStair + dz), new THREE.Vector3(xTop, yTopS, zStair + dz), 0.04, mats.darkSteel, 'bridgeDeck'));
-      g.add(pipeBetween(new THREE.Vector3(xBot, yBotS + 0.95, zStair + dz), new THREE.Vector3(xTop, yTopS + 0.95, zStair + dz), 0.024, mats.houseTrim, 'bridgeDeck'));
-    }
-    for (let k = 1; k <= 8; k++) {
-      const f = k / 9;
-      const tread = rbox(0.24, 0.04, 0.62, mats.grating, { bevel: 0.006, seg: 1 });
-      g.add(at(nm('bridgeDeck', tread), xBot + (xTop - xBot) * f, yBotS + (yTopS - yBotS) * f, zStair));
-    }
-  }
+  g.add(buildBridgeAccess({ F, mats, railPts, xDeckEdge: xHC - hl1 - 0.32, yBridge }));
 
   // -------------------------------------------------------------------------
   // 3. ANJUNGAN KACA 360° PANORAMIK MIRING KELUAR 12° (wheelhouse360) 📐
@@ -216,6 +187,16 @@ export function buildHouse(spec, hull, mats) {
   // Dinding bawah anjungan + lantai dalam gelap
   g.add(loftRing(whFloorPts, yWhFloor, whSillPts, ySill, mats.house, 'wheelhouse360'));
   g.add(capPlate(whFloorPts, yWhFloor + 0.02, 0.04, mats.darkSteel, 'wheelhouse360'));
+  // Lapis dalam + ambang jendela: dinding punya tebal, jadi tetap terlihat dari sisi dalam lewat kaca seberang
+  const lining = octagonXZ(whHx - 0.05, whHz - 0.05, 0.76, 0.76).map(([x, z]) => [x + xWC, z]);
+  const inner = lining.map((_, i) => lining[(lining.length - i) % lining.length]); // urutan dibalik: muka menghadap ke dalam
+  g.add(loftRing(inner, yWhFloor, inner, ySill, mats.houseTrim, 'wheelhouse360'));
+  const sillRows = [...whSillPts, whSillPts[0]].map(([x, z], i) => {
+    const q = lining[i % lining.length];
+    return [new THREE.Vector3(x, ySill, z), new THREE.Vector3(q[0], ySill, q[1])];
+  });
+  g.add(meshOf(gridGeometry(sillRows, { flip: true, uvTile: 2.0 }), mats.houseTrim, 'wheelhouse360'));
+  g.add(buildWheelhouseDoor({ mats, xAft: xWC - whHx, xHead: xWC - whHx - outSlant, yFloor: yWhFloor, yHead }));
 
   // Kaca 360° panoramik miring keluar 12° (transparan reflektif agar konsol terlihat)
   const glassRing = loftRing(whSillPts, ySill, whHeadPts, yHead, mats.glass, 'wheelhouse360');
@@ -236,6 +217,9 @@ export function buildHouse(spec, hull, mats) {
       ));
     }
   }
+
+  // Tangga tegak ke atap (meriam air, radar): di belakang, antara pintu dan kepala tangga kanan ❓
+  g.add(buildRoofLadder({ mats, z: 1.12, xWall: xWC - whHx, xEdge: xWC - whHx - outSlant - 0.30, yDeck: yBridge + 0.14, yRoof: yWhRoof }));
 
   // Atap anjungan + visor anti-silau keliling
   g.add(capPlate(whVisorPts, yHead, yWhRoof - yHead, mats.house, 'wheelhouse360'));
@@ -266,13 +250,15 @@ export function buildHouse(spec, hull, mats) {
   const funH = 2.95 * spec.kScale;
   for (const side of [-1, 1]) {
     const fg = new THREE.Group();
-    fg.position.set(xFun, yBridge + 0.12, side * zFun);
+    fg.position.set(xFun, yBridge + 0.05, side * zFun); // alas miring terbenam di dudukan
+    g.add(at(nm('funnel', rbox(1.08, 0.10, 0.68, mats.house, { bevel: 0.015, seg: 1 })), xFun, yBridge + 0.18, side * zFun));
     fg.rotation.z = 7 * DEG; // miring halus ke belakang
     fg.add(at(nm('funnel', rbox(0.95, funH * 0.78, 0.56, mats.funnel, { bevel: 0.02, seg: 1 })), 0, funH * 0.39, 0));
     fg.add(at(nm('funnel', rbox(0.98, funH * 0.22, 0.59, mats.funnelTop, { bevel: 0.02, seg: 1 })), 0, funH * 0.88, 0));
     // Pipa knalpot kembar keluar dari puncak cerobong
     for (const dx of [-0.16, 0.16]) {
-      fg.add(at(nm('funnel', cyl(0.10, 0.11, 0.55, mats.darkSteel, 16)), dx, funH + 0.18, 0));
+      const pipe = lathe([[0.001, 0], [0.105, 0], [0.10, 0.55], [0.082, 0.55], [0.082, 0.30], [0.001, 0.30]], mats.darkSteel); // berongga
+      fg.add(at(nm('funnel', pipe), dx, funH - 0.10, 0));
     }
     g.add(fg);
   }
@@ -341,27 +327,24 @@ export function buildHouse(spec, hull, mats) {
   // 8. RAKIT PENYELAMAT (liferaft ×2), PELAMPUNG (lifebuoy ×4), LAMPU NAVIGASI
   // -------------------------------------------------------------------------
   for (const side of [-1, 1]) {
-    // Liferaft canister di pagar bridgeDeck
-    const lr = new THREE.Group();
-    lr.position.set(xHC - 0.45, yBridge + 0.58, side * (hw1 + 0.02));
-    lr.rotation.x = side * 22 * DEG;
-    const can = cyl(0.28, 0.28, 1.15, mats.liferaft, 20);
-    can.rotation.z = Math.PI / 2;
-    lr.add(nm('liferaft', can));
-    lr.add(at(nm('liferaft', rbox(0.88, 0.10, 0.56, mats.darkSteel, { bevel: 0.01, seg: 1 })), 0, -0.26, 0));
-    g.add(lr);
+    // Rakit penyelamat di antara cerobong dan anjungan: jalan samping dan kepala tangga tetap bebas ❓
+    const xRaft = (xFun + 0.58 + xWC - whHx) / 2;
+    g.add(buildLiferaft(xRaft, yBridge + 0.14, side * (hw1 - 0.14), mats));
 
     // 2 pelampung oranye per sisi
     for (const dx of [-1.4, 1.4]) {
-      const buoy = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.085, 20, 32), mats.lifebuoy);
+      const buoy = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.085, 16, 32), mats.lifebuoy);
       buoy.position.set(xHC + dx, yBridge + 0.72, side * (hw1 + 0.28));
       g.add(nm('lifebuoy', buoy));
     }
 
     // Lampu sisi (port merah, stbd hijau) di sayap atap anjungan
     const sideMat = side < 0 ? mats.lensRed : mats.lensGreen;
-    g.add(at(nm('navLights', rbox(0.34, 0.24, 0.22, mats.darkSteel, { bevel: 0.01, seg: 1 })), xWC + 0.6, yWhRoof + 0.12, side * (whHz + 0.35)));
-    g.add(at(nm('navLights', cyl(0.07, 0.07, 0.16, sideMat, 14)), xWC + 0.72, yWhRoof + 0.14, side * (whHz + 0.35)));
+    // Papan gelap di sisi dalam, lampu di sisi luar: terlihat dari depan sampai samping, tidak dari seberang 📐 COLREG
+    const zL = side * (whHz + 0.36);
+    g.add(at(nm('navLights', rbox(0.60, 0.30, 0.03, mats.black, { bevel: 0.006, seg: 1 })), xWC + 0.6, yWhRoof + 0.14, zL - side * 0.10));
+    g.add(at(nm('navLights', rbox(0.03, 0.30, 0.22, mats.black, { bevel: 0.006, seg: 1 })), xWC + 0.32, yWhRoof + 0.14, zL));
+    g.add(at(nm('navLights', cyl(0.075, 0.075, 0.18, sideMat)), xWC + 0.48, yWhRoof + 0.11, zL + side * 0.01));
   }
 
   // 2 lampu tiang vertikal COLREG (kapal menunda) + lampu puncak

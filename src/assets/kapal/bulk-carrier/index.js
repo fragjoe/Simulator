@@ -643,6 +643,8 @@ export default {
       });
     }
 
+    // Pose sandaran tiap crane kapal (boom di crutch) → dipakai simulasi saat berlayar & sandar (§198)
+    a.craneStow = (cranes.cranesMeta ?? []).map((m) => ({ idx: m.idx, slew: m.slewStowedDeg, luff: m.luffStowedDeg }));
     if (spec.craneCount > 0) {
       const defSlew = 75; // menghadap ke sisi dermaga (-Z / Port) saat pose kerja default
       const defLuff = 52;
@@ -807,6 +809,8 @@ export default {
       sup.radarPivot.rotation.y = time * 1.4;
       hull.propPivot.rotation.x = time * 0.6;
     });
+
+    a.cargoVolume = hatches.cargoVolume; // tumpukan biji per palka, untuk ujung aliran shiploader (§202)
 
     // --- Socket Bertipe (Selaras model-domain.md) ---
     for (const h of holds) {

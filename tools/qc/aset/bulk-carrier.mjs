@@ -39,7 +39,7 @@ function checkDeterminism() {
   return issues;
 }
 
-const server = (await isUrlReachable(`${BASE_URL}/index.html`)) ? null : spawn(process.platform === 'win32' ? 'python' : 'python3', ['serve.py', String(PORT)], {
+const server = (await isUrlReachable(`${BASE_URL}/studio/index.html`)) ? null : spawn(process.platform === 'win32' ? 'python' : 'python3', ['serve.py', String(PORT)], {
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 
@@ -55,7 +55,7 @@ try {
   page.on('response', (res) => { if (res.status() >= 400) errors.push(`HTTP ${res.status()}: ${res.url()}`); });
 
   // --- 1. Uji UI Viewer Nyata ---
-  await page.goto(`${BASE_URL}/index.html`, { waitUntil: 'domcontentloaded', timeout: 45000 });
+  await page.goto(`${BASE_URL}/studio/index.html`, { waitUntil: 'domcontentloaded', timeout: 45000 });
   await page.waitForSelector('#list button', { state: 'attached', timeout: 45000 });
   // Jeda animasi & GTAO berat agar klik UI di SwiftShader CPU cepat & stabil (audit 3D tetap penuh!)
   await page.evaluate(() => {

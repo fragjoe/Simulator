@@ -1267,3 +1267,7 @@ Atas permintaan user untuk membangun gedung kantor staf pekerja pelabuhan dengan
 ### §189. Pemecah ombak dihapus dari Dunia (22 Desember 2026)
 - 👤 Pemecah ombak dihapus. 📐 Empat ruas tetrapod di z 325 beserta buihnya hilang dari Studio, Client dan Blueprint. Aset P tetap ada di katalog.
 - Rute kapal tidak diubah. Kapal tetap memakai alur di antara pelampung, dan kapal layanan masih menghindari area bekas pemecah ombak (`LAND` di `kapal-layanan.js`).
+
+### §190. Client di halaman utama, Studio di /studio/ (22 Desember 2026)
+- 👤 Client menjadi `index.html`, Studio menjadi `studio/index.html`. `client.html` mengalihkan ke halaman utama. Skrip QC membuka `/studio/index.html`.
+- 📐 Diuji di bawah alamat `/Simulator/` seperti GitHub Pages: ketiga alamat memuat tanpa file gagal. GitHub Pages menerbitkan isi branch `main`.

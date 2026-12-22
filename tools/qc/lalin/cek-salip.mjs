@@ -5,7 +5,7 @@ const DEN = process.env.DEN || 'Normal'; const MODE = process.env.MODE || 'suasa
 const BOX = (process.env.BOX || '170,200,-157,-150').split(',').map(Number); const DW = Number(process.env.DW || 400);
 const browser = await launchOrcaBrowser({ port: 5173 }); const errors = [];
 try {
-  const page = await browser.newPage({ url: `${browser.baseUrl}/index.html` });
+  const page = await browser.newPage({ url: `${browser.baseUrl}/studio/index.html` });
   page.on('pageerror', (e) => errors.push(e.message));
   for (let i = 0; i < 140; i++) { let ok = false; try { ok = await page.evaluate(() => Boolean(window.__viewer)); } catch {} if (ok || errors.length) break; await page.waitForTimeout(250); }
   const r = await page.evaluate(async ({ DEN, MODE, SEED, T, BOX, DW }) => {

@@ -3,7 +3,7 @@ import { launchOrcaBrowser } from '../lib/orca-browser.mjs';
 const SC = process.env.SC || 'A'; const DEN = process.env.DEN || 'Ramai'; const SEED = Number(process.env.SEED || 11); const SPD = Number(process.env.SPD || 8); const DT = Number(process.env.DT || 0.1);
 const browser = await launchOrcaBrowser({ port: 5173 });
 try {
-  const page = await browser.newPage({ url: `${browser.baseUrl}/index.html` });
+  const page = await browser.newPage({ url: `${browser.baseUrl}/studio/index.html` });
   for (let i = 0; i < 140; i++) { let ok = false; try { ok = await page.evaluate(() => Boolean(window.__viewer)); } catch {} if (ok) break; await page.waitForTimeout(250); }
   await page.evaluate(async ({ SC, DEN, SEED, SPD }) => { const v = window.__viewer; v.loadWorld({ play: false, traffic: true }); const sim = v.world.sim; sim.traffic.setSeed(SEED); sim.traffic.setDensity(DEN); sim.setSpeed(SPD); sim.director.start(SC); window.__q = { hits: {}, hitAt: [], p8: null, fin: false, done: null }; }, { SC, DEN, SEED, SPD });
   let last = null;

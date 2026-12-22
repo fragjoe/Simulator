@@ -584,7 +584,7 @@ async function run() {
   });
 
   // 7. Cek integrasi langsung di Viewer UI
-  await page.goto(`http://localhost:${PORT}/index.html`, { waitUntil: 'networkidle' });
+  await page.goto(`http://localhost:${PORT}/studio/index.html`, { waitUntil: 'networkidle' });
   await page.waitForSelector('#list button', { timeout: 15000 });
   const viewerCheck = await page.evaluate(async () => {
     const tBtn = [...document.querySelectorAll('#list button')].find((b) => b.textContent && b.textContent.includes('Truk curah'));

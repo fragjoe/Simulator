@@ -295,7 +295,7 @@ const isWorldMode = () => state.mode === 'Dunia';
 const SPEED_STEPS = [0.25, 0.5, 1, 1.5, 2];
 const WATER_NAMES = new Set(['seaWater', 'seaBed', 'waterContext']);
 const STORAGE_KEY = 'portsim.viewer.v1';
-const CUSTOM_PRESETS_URL = './src/assets/custom-presets.json';
+const CUSTOM_PRESETS_URL = new URL('../assets/custom-presets.json', import.meta.url);
 const paramsById = Object.fromEntries(
   REGISTRY.map((d) => [d.id, Object.fromEntries(Object.entries(d.params).map(([k, v]) => [k, v.value]))])
 );

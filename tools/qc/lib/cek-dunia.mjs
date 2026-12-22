@@ -14,7 +14,7 @@ export async function runWorldQc({ port = 5173 } = {}) {
   try {
     const runPass = async (label, query = '') => {
       console.log(`\n=== QC DUNIA CURAH KERING (Browser Orca): ${label} ===`);
-      const page = await browser.newPage({ url: `${browser.baseUrl}/index.html${query}` });
+      const page = await browser.newPage({ url: `${browser.baseUrl}/studio/index.html${query}` });
       const errors = [];
       const warnings = [];
       page.on('pageerror', (e) => errors.push(e.message));

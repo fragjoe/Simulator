@@ -26,7 +26,7 @@ Balas user dalam **bahasa Indonesia sederhana**. User awam 3D dan **tidak mengub
 ```bash
 python serve.py 5173
 ```
-Buka `http://localhost:5173`. Server tanpa cache dan **live reload**: halaman memuat ulang otomatis saat file `.js/.css/.html` berubah. Bisa dipakai di Mac (`python3`) maupun Windows (`py` / `python`).
+Buka `http://localhost:5173` (Client) atau `http://localhost:5173/studio/` (Studio). Server tanpa cache dan **live reload**: halaman memuat ulang otomatis saat file `.js/.css/.html` berubah. Bisa dipakai di Mac (`python3`) maupun Windows (`py` / `python`).
 
 ## 3. Konvensi kode
 - Three.js prosedural murni: **tanpa file .glb atau tekstur dari luar**.

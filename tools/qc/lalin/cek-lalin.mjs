@@ -18,7 +18,7 @@ const BATAL = Number(process.env.BATAL || 0);
 const browser = await launchOrcaBrowser({ port: 5173 });
 const errors = [];
 try {
-  const page = await browser.newPage({ url: `${browser.baseUrl}/index.html` });
+  const page = await browser.newPage({ url: `${browser.baseUrl}/studio/index.html` });
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   for (let i = 0; i < 140; i++) { let ok = false; try { ok = await page.evaluate(() => Boolean(window.__viewer)); } catch {} if (ok || errors.length) break; await page.waitForTimeout(250); }

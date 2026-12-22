@@ -65,7 +65,7 @@ export async function waitForUrl(url, timeoutMs = 15000) {
 
 export async function ensureServer(preferredPort = 5173) {
   const host = `http://localhost:${preferredPort}`;
-  if (await isUrlReachable(`${host}/index.html`)) {
+  if (await isUrlReachable(`${host}/studio/index.html`)) {
     return { baseUrl: host, port: preferredPort, ownsServer: false, close() {} };
   }
   const pyCmd = process.platform === 'win32' ? 'python' : 'python3';
@@ -74,7 +74,7 @@ export async function ensureServer(preferredPort = 5173) {
     stdio: 'ignore',
     windowsHide: true,
   });
-  await waitForUrl(`${host}/index.html`, 15000);
+  await waitForUrl(`${host}/studio/index.html`, 15000);
   return {
     baseUrl: host,
     port: preferredPort,

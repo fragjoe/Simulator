@@ -206,7 +206,7 @@ const BENCH_FRAMES = 120;
 async function runWebGLTest(flags) {
   const session = await launchChrome(flags);
   try {
-    const { logs, errors } = await openAndWait(session.cdp, `${BASE_URL}/index.html`, 'window.__viewer && window.__viewer.actives.length > 0');
+    const { logs, errors } = await openAndWait(session.cdp, `${BASE_URL}/studio/index.html`, 'window.__viewer && window.__viewer.actives.length > 0');
     const glInfo = await session.cdp.eval(`(() => {
       const r = window.__viewer.renderer;
       const gl = r.getContext();
@@ -326,7 +326,7 @@ async function runWebGPUTest(flags, query = '') {
 
 async function main() {
   // Pastikan server lokal merespons
-  const ping = await fetch(`${BASE_URL}/index.html`).catch(() => null);
+  const ping = await fetch(`${BASE_URL}/studio/index.html`).catch(() => null);
   if (!ping?.ok) {
     throw new Error(`Server lokal belum aktif di ${BASE_URL}. Jalankan: python3 serve.py ${PORT}`);
   }

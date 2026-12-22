@@ -132,7 +132,7 @@ async function runViewerQc() {
   const browser = await launchOrcaBrowser();
   const errors = [];
   try {
-    const page = await browser.newPage({ url: `${browser.baseUrl}/index.html` });
+    const page = await browser.newPage({ url: `${browser.baseUrl}/studio/index.html` });
     page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(`console.error: ${m.text()}`); });
 

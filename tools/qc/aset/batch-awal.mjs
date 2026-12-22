@@ -31,11 +31,11 @@ async function launchBrowser() {
 
 async function main() {
   const pyCmd = process.platform === 'win32' ? 'python' : 'python3';
-  const server = (await isUrlReachable(`${BASE_URL}/index.html`)) ? null : spawn(pyCmd, ['serve.py', String(PORT)], { stdio: 'ignore' });
+  const server = (await isUrlReachable(`${BASE_URL}/studio/index.html`)) ? null : spawn(pyCmd, ['serve.py', String(PORT)], { stdio: 'ignore' });
   let browser;
 
   try {
-    await waitForUrl(`${BASE_URL}/index.html`, 10000);
+    await waitForUrl(`${BASE_URL}/studio/index.html`, 10000);
     browser = await launchBrowser();
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 
@@ -45,7 +45,7 @@ async function main() {
       if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`);
     });
 
-    await page.goto(`${BASE_URL}/index.html`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE_URL}/studio/index.html`, { waitUntil: 'networkidle' });
     await page.waitForSelector('#list button', { timeout: 10000 });
 
     const audit = await page.evaluate(async () => {

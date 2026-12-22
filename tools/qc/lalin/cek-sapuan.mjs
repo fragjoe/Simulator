@@ -5,7 +5,7 @@ import { launchOrcaBrowser } from '../lib/orca-browser.mjs';
 const preset = process.argv[2] || 'P1';
 const browser = await launchOrcaBrowser({ port: 5173 });
 try {
-  const page = await browser.newPage({ url: `${browser.baseUrl}/index.html` });
+  const page = await browser.newPage({ url: `${browser.baseUrl}/studio/index.html` });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   for (let i = 0; i < 140; i++) { let ok = false; try { ok = await page.evaluate(() => Boolean(window.__viewer)); } catch {} if (ok) break; await page.waitForTimeout(250); }

@@ -1,65 +1,7 @@
 <!doctype html>
 <html lang="id">
-<head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>PortSim · Terminal Curah Kering</title>
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="./src/client/client.css">
-<script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}
-</script>
-</head>
-<body>
-<canvas aria-label="Pelabuhan 3D"></canvas>
-<header>
-  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 16 16 11 28 16 24 23 16 20 8 23ZM9 13V7H23V13M16 7V3M3 27Q6 29 10 27T17 27T24 27T30 27"/></svg>PortSim</div>
-  <div class="status"><small>Terminal curah kering</small><span id="phase" role="status">Menyiapkan terminal</span></div>
-  <button id="full" aria-label="Layar penuh" title="Layar penuh"><svg viewBox="0 0 24 24"><path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15"/></svg></button>
-</header>
-<main hidden>
-  <section id="ships" hidden>
-    <h2>Operasi kapal</h2>
-    <button id="unload">Panggil kapal bongkar</button>
-    <button id="load">Panggil kapal muat</button>
-    <button id="finish">Selesaikan &amp; berangkat</button>
-  </section>
-  <section id="cameras" hidden>
-    <h2>Sudut pandang</h2>
-    <button data-view="overview">Seluruh terminal</button>
-    <button data-view="follow">Ikuti operasi</button>
-    <button data-view="horizon">Cakrawala laut</button>
-    <button data-view="apron">Dermaga utama</button>
-    <button data-view="westLoad">Dermaga barat</button>
-    <button data-view="silo">Kompleks silo</button>
-    <button data-view="coastal">Pesisir</button>
-    <button data-view="gate">Gerbang truk</button>
-  </section>
-  <section id="quality" hidden>
-    <h2>Kualitas tampilan</h2>
-    <button data-mode="auto" aria-pressed="true">Otomatis</button>
-    <button data-mode="low">Hemat</button>
-    <button data-mode="medium">Seimbang</button>
-    <button data-mode="high">Tinggi</button>
-    <button id="wakeEffects" aria-pressed="true">Gerak dan jejak kapal aktif</button>
-    <button id="moveShadows" aria-pressed="true">Bayangan benda bergerak aktif</button>
-    <label for="waves">Ombak <output id="waveValue">38%</output></label>
-    <input id="waves" type="range" min="0" max="100" value="38">
-  </section>
-  <nav aria-label="Kontrol simulasi">
-    <button aria-controls="ships"><svg viewBox="0 0 24 24"><path d="M6 10V5H18V10M12 5V2M3 12 12 8 21 12 18 19 12 17 6 19ZM3 22Q6 20 9 22T15 22T21 22"/></svg>Kapal</button>
-    <button aria-controls="cameras"><svg viewBox="0 0 24 24"><path d="M3 7H7L9 4H15L17 7H21V20H3Z"/><circle cx="12" cy="13" r="4"/></svg>Kamera</button>
-    <button aria-controls="quality"><svg viewBox="0 0 24 24"><path d="M3 6H8M12 6H21M3 18H12M16 18H21M3 12H5M9 12H21"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="18" r="2"/><circle cx="7" cy="12" r="2"/></svg>Kualitas</button>
-    <button id="pause" aria-label="Jeda simulasi"><svg viewBox="0 0 24 24"><path d="M8 5V19M16 5V19"/></svg></button>
-  </nav>
-</main>
-<div id="boot"><strong>PortSim</strong><progress max="10" value="0"></progress><span id="stage" role="status">Memuat tampilan 3D…</span><button hidden onclick="location.reload()">Coba lagi</button></div>
-<script type="module">
-import('./src/client/client.js').then(m=>m.start()).catch(e=>{
- console.error(e);
- document.querySelector('#stage').textContent='Tampilan 3D gagal dimuat. Periksa koneksi dan dukungan grafis browser.';
- document.querySelector('#boot button').hidden=false;
-});
-</script>
-</body>
+<title>PortSim</title>
+<script>location.replace('./' + location.search + location.hash);</script>
+<a href="./">Buka PortSim</a>
 </html>

@@ -52,7 +52,7 @@ Simulator 3D industri maritim/pelabuhan dengan **Three.js murni prosedural**: se
 ## 5. Kondisi kode sekarang
 
 ```
-index.html                       viewer 3D (importmap Three.js 0.187 WebGPU + TSL, lil-gui, ikon Tabler, font Inter)
+index.html · studio/index.html   Client · Studio/viewer 3D (importmap Three.js 0.187 WebGPU + TSL, lil-gui, ikon Tabler, font Inter)
 blueprint.html                   peta Blueprint 2D interaktif Cek Alur Jalan (live `src/dunia/layout.js`, R-COORD-01, simulasi truk 16 m & Tipper 9,3 m ATRET)
 serve.py                         server lokal tanpa cache + live reload + POST /__save-presets (python serve.py 5173)
 src/viewer/                      viewer.js (GTAO, Animation player, preset, sidebar berkategori, kompas), qc.js (klik via mergedParts, tembus lapis 1/N, hover 3D, V/Shift+V), editor.js (Mode Edit: koreksi bagian tanpa merge → Salin prompt untuk AI, §93), world-editor.js (Mode Edit tata letak Dunia + taruh/duplikat/hapus 41 aset katalog, §151), sim-ui.js (folder Simulasi, HUD fase, kamera Ikuti/Sinematik, §158), ui.css
@@ -114,7 +114,7 @@ catatan/                         HISTORI.md, HISTORI-arsip-01-55.md, glosarium.m
 22. **JV · Kapal Tanker Jahre Viking** (REF-042, §129–130) memiliki empat preset, muatan 0–100%, radar, dua derek dan jangkar. QC rutin 37/37 dan uji JV lulus. [QC visual](out/qc/visual/jv/laporan.html) masih menemukan masalah tangga serta perbedaan detail dek. Uji coba img2threejs khusus JV. QC Dunia masih gagal pada urutan VTS dan gudang di kedua backend.
 23. ✅ **Simulasi Lalu Lintas & Sandar Kapal** (folder *Simulasi*): truk R1–R6 + ATRET + patroli + staf, skenario A/B 9 fase lewat tombol pemicu (anti-stuck), kapal berdinamika + tunda, 2 MHC + 2 hopper dari/ke parkir, truk siap di bawah hopper, palka bergantian, palang per lajur, tali tambat krem. Belum: lampu, flatbed, LOD, tombol hujan, FC/kapal barat baru. **Menunggu QC visual user.** (§158–161)
 24. **Laut dan pesisir (§175, §179–180)** dilengkapi ombak, buih, awan, cahaya sore dan pulau. 👤 Rumah, jalan desa dan kapal hias dihapus, pohon dan pulau dikurangi (§188). Kamera Cakrawala laut dan Pesisir tersedia di Studio dan Client. Gerak dan jejak kapal §181–182. Buih mengikuti penampang lambung dan sarat (§185).
-25. 👤 [Client](client.html) terpisah dari Studio dengan tombol kapal, kamera, jeda dan kualitas otomatis. [Fondasi](spek/fondasi-client.md) §176–182. Bayangan tiga peta, penggabungan bagian diam dan irama frame §186–187. 👤 Bayangan Studio dicatat dulu, belum dipasang. Uji lintas perangkat masih terbuka.
+25. 👤 [Client](index.html) di halaman utama, [Studio](studio/index.html) di `/studio/` (§190), dengan tombol kapal, kamera, jeda dan kualitas otomatis. [Fondasi](spek/fondasi-client.md) §176–182. Bayangan tiga peta, penggabungan bagian diam dan irama frame §186–187. 👤 Bayangan Studio dicatat dulu, belum dipasang. Uji lintas perangkat masih terbuka.
 
 **Alat bantu QC:** 🔄 **Mode Edit Viewer** (§93, §151): Mode Edit Aset (gizmo, tarik sisi, pengaman melayang/tembus, Salin prompt) & Mode Edit Pelabuhan (geser/putar + **Tambah/Duplikat/Hapus** 42 aset katalog & preset, klik-taruh di 3D/tengah kamera, simpan `localStorage`, Salin perubahan) lulus QC WebGPU & WebGL2; versi 2 menyusul (manusia patokan, overlay foto, sapu joint, ukur jarak). **Menunggu QC visual user.**
 **Aturan aset dan simulasi.** Empat panduan inti mengikuti aturan bersama. Lalu lintas `R-SIM-02` (§168–172). Seluruh sistem tali `R-ROPE-01` (§183, REF-048). Tali tunda HT ↔ K direvisi (§184), termasuk drum, lemparan, lilitan dan pelepasan.

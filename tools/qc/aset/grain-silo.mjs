@@ -322,7 +322,7 @@ async function run() {
   });
 
   // Uji UI Viewer memilih Silo & gudang biji-bijian di halaman utama index.html
-  await page.goto(`http://localhost:${PORT}/index.html`, { waitUntil: 'networkidle' });
+  await page.goto(`http://localhost:${PORT}/studio/index.html`, { waitUntil: 'networkidle' });
   const uiSwitchOk = await page.evaluate(async () => {
     for (let i = 0; i < 40; i++) {
       if (window.__viewer && document.querySelectorAll('#list button').length > 0) break;

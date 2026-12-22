@@ -1,12 +1,12 @@
 # Fondasi tampilan Client
 
-22 Desember 2026 · Versi lokal · HISTORI §176–182, §185–189
+22 Desember 2026 · Versi lokal · HISTORI §176–182, §185–190
 
 👤 Tujuannya agar klien bisa membuka pelabuhan, memanggil kapal, dan mengikuti operasi dengan lancar dari berbagai perangkat. Studio tetap tersedia untuk mengembangkan dan menguji aset. Versi pertama tersedia lokal. Sasaran performa tetap usulan. Belum dipublikasikan.
 
 ## Yang tersedia sekarang (§177–182)
 
-📐 Buka [Client](../client.html) lewat server proyek di [localhost:5173/client.html](http://localhost:5173/client.html). [Studio](../index.html) tetap terpisah. Keduanya menggunakan sumber Dunia yang sama. Three.js masih dimuat dari CDN sehingga kunjungan pertama memerlukan koneksi internet.
+📐 Buka [Client](../index.html) lewat server proyek di [localhost:5173](http://localhost:5173). [Studio](../studio/index.html) ada di `/studio/`. Alamat lama `client.html` dialihkan. Keduanya menggunakan sumber Dunia yang sama. Three.js masih dimuat dari CDN sehingga kunjungan pertama memerlukan koneksi internet.
 
 - **Kapal** memanggil kapal bongkar atau muat dengan preset Dunia. Kamera mengikuti operasi. Tombol keberangkatan mengirim permintaan ke simulasi. Jika masih mendekat, kapal akan sandar dahulu.
 - **Kamera** menawarkan tampak umum, ikuti operasi, dua dermaga, silo, gerbang, **Cakrawala laut** dan **Pesisir**. Jalan akses, pohon jarang dan tiga pulau di luar pelabuhan adalah latar visual (§188). Geser dengan tetikus atau sentuhan untuk melepaskan kamera dari mode ikuti.
@@ -24,7 +24,7 @@ Bagian berikut menyimpan rancangan lengkap, termasuk pilihan yang belum tersedia
 
 | Aspek | Studio | Client |
 |---|---|---|
-| Halaman | 📐 Viewer dan Edit di `index.html` | ❓ Halaman terpisah `client.html` |
+| Halaman | 📐 Viewer dan Edit di `studio/index.html` | 👤 Halaman utama `index.html` |
 | Pengguna | 👤 Pengembang, pengujian di dua Mac dan PC | 👤 Klien, termasuk pengguna layar sentuh |
 | Kontrol | Editor, katalog, parameter, QC dan simulasi | ❓ Aksi simulasi dan kamera, tanpa panel teknis |
 | Detail | Bagian tetap bisa dipilih dan diperiksa | ❓ Detail mengikuti jarak kamera dan kemampuan perangkat |

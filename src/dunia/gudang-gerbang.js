@@ -22,7 +22,7 @@ import guardPost from '../assets/properti/guard-post/index.js';
 import { Y_DECK, STRUCTURES } from './layout.js';
 import { createInstancedFromAsset } from './optimasi.js';
 
-export function buildGudangGerbang(assets, { cargoType = 'Gandum' } = {}) {
+export function buildGudangGerbang(assets, { cargoType = 'Gandum', parkedTrucks = true } = {}) {
   const group = new THREE.Group();
   group.name = 'dunia:gudangGerbang';
 
@@ -244,7 +244,7 @@ export function buildGudangGerbang(assets, { cargoType = 'Gandum' } = {}) {
     { id: 'T_6', x:  38.00, z: -154.56, rotY: Math.PI, yOff: 0.42, type: 'tipper' },
   ];
   const bulkTrucks = [];
-  for (const tp of bulkTruckPositions) {
+  for (const tp of parkedTrucks ? bulkTruckPositions : []) {
     const tr = bulkTruck.create({
       ...(tp.type === 'hopper' ? hopperTruckPreset : tipperPreset),
       cargoType,
@@ -265,11 +265,13 @@ export function buildGudangGerbang(assets, { cargoType = 'Gandum' } = {}) {
   group.add(ft1.root);
   assets.FT_1 = ft1;
 
-  const ft2 = flatbedTruck.create(ftPreset);
-  ft2.root.position.set(-82.00, Y_DECK, -154.25);
-  ft2.root.rotation.y = Math.PI;
-  group.add(ft2.root);
-  assets.FT_2 = ft2;
+  if (parkedTrucks) {
+    const ft2 = flatbedTruck.create(ftPreset);
+    ft2.root.position.set(-82.00, Y_DECK, -154.25);
+    ft2.root.rotation.y = Math.PI;
+    group.add(ft2.root);
+    assets.FT_2 = ft2;
+  }
 
   const ft3 = flatbedTruck.create(ftSemiPreset);
   // §164: digeser dari depan pintu selatan WH Transit 2–3 (lorong truk tembus) ke kantong material Selatan (X 78..91,6)
@@ -334,7 +336,7 @@ export function buildGudangGerbang(assets, { cargoType = 'Gandum' } = {}) {
 
   return {
     group,
-    vehicles: { bulkTrucks, flatbeds: [ft1, ft2, ft3], portVehicles, wheelLoader: wl, forklifts },
+    vehicles: { bulkTrucks, flatbeds: [ft1, assets.FT_2, ft3].filter(Boolean), portVehicles, wheelLoader: wl, forklifts },
     facilities: { gh, wIn, wIn2, wOut, cb, obControl, obModular, obOps, wh, whHub, whTransit, whTransitWide, guardPosts },
     update(t, dt) {
       cb.update?.(t, dt);

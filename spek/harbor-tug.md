@@ -125,7 +125,7 @@ Fender silinder & W-fender karet hitam matte (`#1a1c20`, `roughness 0.90`), dek 
 | Nama *socket* | Tipe *socket* | Posisi (relatif ukuran utama) | Arah keluar | Pasangannya (aset lain) |
 |---|---|---|---|---|
 | `bowPush` | `push_contact` | `(+loa/2 + 0.45, depth - draft + 0.70, 0)` | `+X` | Lambung kapal curah `K` (zona dorong tug) |
-| `bowTowFairlead` | `tow_line` | `(+0.42·loa, depth - draft + 1.35, 0)` | `+X` | Chock / bollard haluan atau buritan kapal `K` |
+| `bowTowFairlead` | `tow_line` | `(xStaple + 0.34, yStapleDeck + stapleH - 0.24, 0)` | `+X` | Chock / bollard haluan atau buritan kapal `K` |
 | `aftTowHook` | `tow_line` | `(-0.28·loa, depth - draft + 1.10, 0)` | `-X` | Tali tunda opsional (`N` / kapal lain) |
 | `portHullContact` | `hull_fender` | `(0, depth - draft, -beam/2)` | `-Z` | `F` Fender dermaga / `D` Dermaga |
 
@@ -151,7 +151,7 @@ Fender silinder & W-fender karet hitam matte (`#1a1c20`, `roughness 0.90`), dek 
 
 **Pertanyaan kemungkinan untuk user:**
 1. Apakah default `ASD 2810` (`28,6 × 10,4 m`, merah-putih khas Damen) sudah pas untuk mendampingi kapal curah Panamax `K`?
-2. Apakah perlu opsi tali tarik keluar dari winch haluan (seperti `towLineOut` pada `A`), atau cukup drum bertali + socket `bowTowFairlead`?
+**Keputusan 👤 (§184, REF-048).** Dalam simulasi, tali keluar otomatis dari drum haluan, lewat bukaan pengarah dan chock samping kapal curah, lalu mengitari kedua tiang. Periksa kedua sisi saat lempar, tarik, kendur dan lepas sesuai `R-ROPE-01`. ❓ Diameter visual 80 mm dan posisi sambungan di atas merupakan pendekatan. Acuan posisi memakai koordinat lokal badan sebelum pengurangan sarat.
 
 ---
 

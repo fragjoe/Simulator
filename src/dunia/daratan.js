@@ -478,7 +478,7 @@ export function buildDaratan() {
   group.add(fenceFlat.group);
 
   return {
-    group,
+    group, grassMat,
     smoothRoads,
     dispose() {
       for (const d of disposables) d.dispose?.();

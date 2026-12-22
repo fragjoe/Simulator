@@ -18,7 +18,7 @@ export const PHASES = [
 ];
 export const T_APPROACH = PHASES[0].dur + PHASES[1].dur + PHASES[2].dur; // fase 1–3 = satu lintasan, kecepatan menyambung
 export const SPAWN_Z = 1150;   // ujung alur di tepi laut dunia (kabut tebal dari kamera dermaga) → kapal tidak "muncul"
-export const CHANNEL_X = 10;   // tengah celah pemecah ombak (x −60..83 di z 325)
+export const CHANNEL_X = 10;   // tengah alur pelampung (x −60..83 di z 325)
 export const V_SEA = 5.0;      // ❓ ±10 kn di alur luar
 export const SHIP_BEAM = { SHIP_main: { Panamax: 16.13, Supramax: 16.13, Handysize: 14.2, Barge: 12.19 }, SHIP_load: { Panamax: 16.13 } };
 export const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));

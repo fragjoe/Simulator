@@ -1692,8 +1692,8 @@ function buildMooringGear(spec, holds, mats, bowChockSockets = [], { lifeboatTyp
       g.add(chSide);
       // 👤 tali tunda: lewat chock samping (celah di bawah palang atas) lalu ke bollard kembar di sampingnya
       const tag = side > 0 ? 's' : 'p';
-      socketCoords[`towBitt_${tag}${towStation}`] = { x: sx, y: depth + 0.45, z: side * (zEdge - 0.92) };
-      socketCoords[`towChock_${tag}${towStation}`] = { x: xCh, y: depth + 0.28, z: side * (zChEdge - 0.50) };
+      socketCoords[`towBitt_${tag}${towStation}`] = { x: sx, y: depth + 0.45, z: side * (zEdge - 0.92), yaw };
+      socketCoords[`towChock_${tag}${towStation}`] = { x: xCh, y: depth + 0.28, z: side * (zChEdge - 0.50), yaw: yawCh };
     }
     towStation += 1;
   }

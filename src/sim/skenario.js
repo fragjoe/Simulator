@@ -14,7 +14,8 @@ import { createShipMotion, minJerkDur, SHIP_LIMITS } from './kapal-gerak.js';
 import { PHASES, T_APPROACH, SPAWN_Z, SHIP_BEAM, angDiff, shipPlan, approachAt as refApproachAt, approachSweep as refApproachSweep,
   berthRefAt as refBerthAt, departRefAt as refDepartAt } from './skenario-rencana.js';
 import { createServiceBoats, BOAT_SPEC, TOW_LEN } from './kapal-layanan.js';
-import { createMooringLine, createTowRope } from './tali-tambat.js';
+import { createMooringLine } from './tali-tambat.js';
+import { createTowRope } from './tali-tunda.js';
 
 export { PHASES };
 
@@ -120,14 +121,11 @@ export function createDirector({ world, traffic, onEvent = () => {}, yDeck = 3.5
   // progres tiap tali: berurutan, tiap tali ±11 dtk (ulur → kait bollard → tarik winch)
   function lineProgress(k, i, n) { const w = 0.55; const st = n > 1 ? (i / (n - 1)) * (1 - w) : 0; return Math.max(0, Math.min(1, (k - st) / w)); }
   function setLines(k) { lines.forEach((l, i) => l.update(lineProgress(k, i, lines.length))); }
-  // Tali tunda (👤 tersambung sepanjang proses): drum winch → puncak towing staple tunda → chock samping kapal → bollard dek.
+  // Tali tunda (👤 tersambung sepanjang proses): drum winch → bukaan towing staple tunda → chock samping kapal → bollard dek.
   //   Dorong: winch menggulung (tali pendek & tegang) · Tarik: winch mengulur · Selesai: tali dilepas & tergulung penuh
   //   baru tunda pulang. Putaran drum = panjang tali yang keluar ÷ keliling drum.
   const ROPE_SPEED = 1 / 7;            // ❓ ±7 dtk ulur / gulung penuh
-  const DRUM_R = 0.5;                  // ❓ jari-jari efektif gulungan winch HT
   const tv0 = new THREE.Vector3(); const tv1 = new THREE.Vector3();
-  const tPath = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-  const tq = new THREE.Quaternion(); const tOut = new THREE.Vector3();
   const towTag = () => (plan.tugSide > 0 ? 's' : 'p');
   function pickTowBitt(b, s, taken) {
     const fl = A[b.key]?.sockets?.bowTowFairlead;
@@ -145,7 +143,7 @@ export function createDirector({ world, traffic, onEvent = () => {}, yDeck = 3.5
     const s = ship();
     [boats.HT1, boats.HT2].forEach((b, i) => {
       const attached = Boolean(plan && s && b.mode === 'hold' && b.hold === b.pushFn && !b.returning);
-      if (!attached) { b.ropeOn = false; b.ropeRel = false; b.ropeK = 0; tows[i].set(tPath, 0, false); return; }
+      if (!attached) { b.ropeOn = false; b.ropeRel = false; b.ropeK = 0; tows[i].reset(); return; }
       if (!b.ropeOn && b.extra < 15) {
         const T = b.pushFn();
         if (Math.hypot(T.x - b.x, T.z - b.z) < 4) {
@@ -154,24 +152,21 @@ export function createDirector({ world, traffic, onEvent = () => {}, yDeck = 3.5
           if (idx >= 0) { b.ropeOn = true; b.ropeRel = false; b.ropeK = 0; b.towIdx = idx; }
         }
       }
-      if (!b.ropeOn) { tows[i].set(tPath, 0, false); return; }
+      if (!b.ropeOn) { tows[i].reset(); return; }
       b.ropeK = Math.max(0, Math.min(1, b.ropeK + (b.ropeRel ? -1 : 1) * ROPE_SPEED * dt));
       const tag = towTag();
       const chock = s.sockets[`towChock_${tag}${b.towIdx}`]; const bitt = s.sockets[`towBitt_${tag}${b.towIdx}`];
       const fl = A[b.key]?.sockets?.bowTowFairlead;
-      if (!chock || !bitt || !fl) { b.ropeOn = false; tows[i].set(tPath, 0, false); return; }
-      fl.getWorldPosition(tPath[0]); chock.getWorldPosition(tPath[2]); bitt.getWorldPosition(tPath[3]);
-      chock.parent.getWorldQuaternion(tq);
-      tOut.set(0, 0, plan.tugSide * 0.75).applyQuaternion(tq);
-      tPath[1].copy(tPath[2]).add(tOut);
-      const slack = b.ropeK < 1;
-      const tension = slack ? 0.4 : (b.towing ? Math.min(1, Math.max(0, (Math.hypot(tPath[1].x - tPath[0].x, tPath[1].z - tPath[0].z) - 2) / (TOW_LEN - 2))) : 0.85);
-      const e = b.ropeK * b.ropeK * (3 - 2 * b.ropeK);
-      const paid = tows[i].set(tPath, e, true, tension, floorAt);
-      const drum = (paid / (2 * Math.PI * DRUM_R)) % 1;
+      if (!chock || !bitt || !fl) { b.ropeOn = false; tows[i].reset(); return; }
+      fl.getWorldPosition(tv0);
+      chock.getWorldPosition(tv1);
+      const span = Math.hypot(tv1.x-tv0.x, tv1.z-tv0.z);
+      const tension = b.towing ? THREE.MathUtils.clamp((span-2)/(TOW_LEN-2),0,1) : 0.85;
+      const paid = tows[i].update(fl, chock, bitt, plan.tugSide, b.ropeK, b.ropeRel, tension, dt, floorAt);
+      const drum = (paid / (2 * Math.PI * fl.userData.windingRadius)) % 1;
       A[b.key]?.set?.('bowWinchDrum', (drum + 1) % 1);
       if (b.ropeRel && b.ropeK <= 0) {
-        b.ropeOn = false; b.ropeRel = false; tows[i].set(tPath, 0, false);
+        b.ropeOn = false; b.ropeRel = false; tows[i].reset();
         b.extra = 22; b.towing = false; b.returning = true;
         goHome(b, shipLocalToWorld({ x: b.local.x, z: tugLocalZ() + plan.tugSide * 30 }));
       }
@@ -321,7 +316,7 @@ export function createDirector({ world, traffic, onEvent = () => {}, yDeck = 3.5
       if (b.mode === 'hold' && b.hold?.isHome) continue;
       if (b.mode && b.mode !== 'idle') goHome(b);
     }
-    tows.forEach((t) => t.set(tPath, 0, false));
+    tows.forEach((t) => t.reset());
     if (!soft) equip.abort();
     traffic.setMode('suasana');
     traffic.setRateBoost(1);

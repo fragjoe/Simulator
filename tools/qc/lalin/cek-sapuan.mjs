@@ -99,7 +99,26 @@ try {
       if (wIn === 'inSouth' && !artic && (proc === 'R1' || proc === 'R3')) { const dest = { R1: 'apron', R3: 'rpLane' }[proc]; const tH = N.planTrip({ wIn, dest, hold: true }); const zones = J.navLaneZones(proc, { artic });
         routes.push({ name: `${proc}/HOLD/${type}`, type, pts: J.laneifyRoute(tH.center, { extraZones: zones, laneOk: J.TRUCK_LANE_PICK ? N.laneOkFor(tH.edges) : null }) }); }
     }
-    for (const bay of J.SH_ATRET_BAYS) for (const wIn of ['inQueue', 'inSouth']) { const exitZ = Math.max(bay.z + 10.5, Math.min(bay.z + 16, -56)); const s = J.buildAtretSegments(bay, { spawn: true, nav: N.planAtret({ wIn, pullPastZ: bay.pullPastZ, exitZ }) }); routes.push({ name: `R2-${bay.id}/${wIn}/maju`, type: 'tipper', pts: s.segApproach }, { name: `R2-${bay.id}/mundur`, type: 'tipper', pts: s.segReverse, reverse: true }, { name: `R2-${bay.id}/keluar`, type: 'tipper', pts: s.segExit }); }
+    for (const bay of J.SH_ATRET_BAYS) for (const wIn of ['inQueue', 'inSouth']) {
+      const exitZ = Math.max(bay.z + 10.5, Math.min(bay.z + 16, -56));
+      const { segApproach, segReverse, segExit } = J.buildAtretSegments(bay, { spawn: true, nav: N.planAtret({ wIn, pullPastZ: bay.pullPastZ, exitZ }) });
+      const prof = K.PROFILES.tipper;
+      const approach = P.bakeTrack(segApproach, prof, { exactEnd: true });
+      const reverse = P.bakeTrack(segReverse, prof, { reverse: true, exactEnd: true });
+      const exit = P.bakeTrack(segExit, prof);
+      for (const [prev, next] of [[approach, reverse], [reverse, exit]]) {
+        const end = P.poseAt(prev, prev.len);
+        const start = P.poseAt(next, 0);
+        if (Math.hypot(end.x - start.x, end.z - start.z) > 0.001) {
+          throw new Error(`R2 ${bay.id}/${wIn}: sambungan manuver tidak berimpit`);
+        }
+      }
+      routes.push(
+        { name: `R2-${bay.id}/${wIn}/maju`, type: 'tipper', track: approach },
+        { name: `R2-${bay.id}/${wIn}/mundur`, type: 'tipper', track: reverse },
+        { name: `R2-${bay.id}/${wIn}/keluar`, type: 'tipper', track: exit },
+      );
+    }
     routes.push({ name: 'patroli', type: 'pickup', pts: J.PATROL_PTS }, { name: 'patroli-tanpa-apron', type: 'pickup', pts: J.PATROL_PTS_NOAPRON });
     // §167 jalur salip patroli (lajur kiri, −4,3 m) pada ruas sah passMap
     { const P = J.PATROL_PTS; const RG = [[-110, 55, -9, -3], [131, 214, -157, -150], [-111, -63, -135, -129]]; let cur = null; let k = 0;
@@ -111,7 +130,7 @@ try {
     let clamps = {};
     for (const rt of routes) {
       const prof = K.PROFILES[rt.type];
-      const tr = P.bakeTrack(rt.pts, prof, { reverse: !!rt.reverse, exactEnd: !!rt.exact });
+      const tr = rt.track ?? P.bakeTrack(rt.pts, prof, { reverse: !!rt.reverse, exactEnd: !!rt.exact });
       clamps[rt.name] = { steer: tr.steerClamp, artic: tr.articClamp, maxArtic: +Math.max(...Array.from(tr.artic).map(Math.abs)).toFixed(1) };
       let bad = 0; const pose = {};
       for (let s = 0; s <= tr.len; s += 1) {

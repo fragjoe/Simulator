@@ -18,7 +18,7 @@ export const CORRIDOR_Z = 52; // lintasan aman kapal layanan: utara bibir Dermag
 export const LAND = [
   [-260, 212, -400, 0.4],     // Dermaga Utama + daratan
   [209.6, 266, -400, 290.4],  // Dermaga Beton Barat
-  [83, 340, 316, 334], [213, 345, 316, 334], [-182, -58, 316, 334], [-296, -176, 316, 334], // pemecah ombak z 325
+  [83, 340, 316, 334], [213, 345, 316, 334], [-182, -58, 316, 334], [-296, -176, 316, 334], // batas alur pelampung z 325 (pemecah ombaknya sudah dihapus §189)
 ];
 
 export function createServiceBoats({ A, ship, shipPose, shipLocalToWorld }) {

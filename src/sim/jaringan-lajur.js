@@ -436,12 +436,14 @@ export function buildAtretSegments(bay, { inKey = 'IN_BYPASS', spawn = false, na
   const segApproach = laneifyRoute(nav ? nav.approach : joinPolylines(inPts, buildSmoothPath(approachWps, 14)), {
     extraZones: [{ off: -LANE_OFF, test: (x, z) => Math.abs(x - bay.sideRoadX) < 0.6 && z >= bay.z - 18 }],
   });
-  const quad = (p0, p1, p2, n) => Array.from({ length: n + 1 }, (_, i) => {
-    const t = i / n;
-    const u = 1 - t;
-    return [u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0], u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1]];
-  });
-  const segReverse = quad([bay.sideRoadX + LANE_OFF, bay.pullPastZ], [bay.sideRoadX + 6.5, bay.z], [bay.bayX, bay.z], 24);
+  const laneX = bay.sideRoadX + LANE_OFF;
+  const reverseRadius = 7.5; // ❓ pas di ruang tarik 8 m, di atas radius minimum Tipper ≈ 7,37 m
+  const segReverse = [[laneX, bay.pullPastZ]];
+  for (let i = 0; i <= 24; i++) {
+    const t = (Math.PI / 2) * i / 24;
+    segReverse.push([laneX + reverseRadius * (1 - Math.cos(t)), bay.z + reverseRadius * (1 - Math.sin(t))]);
+  }
+  segReverse.push([bay.bayX, bay.z]);
   // keluar bay: belok kiri lebar ke lajur kanan tapi tetap ±1 m dari garis tengah (ujung belakang tidak menyapu kanstin X=+119,8)
   //   ujung kurva = titik awal ekor keluar (tanpa loncatan lateral; offset 0,5 m lalu melandai ke lajur kanan)
   //   ujung belok lebih jauh ke utara (radius besar) agar hidung tidak menyapu kanstin luar X=+119,8

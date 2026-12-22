@@ -250,6 +250,9 @@ try {
 }
 
 function renderFrame() {
+  if (activeWorld && isWorldMode()) {
+    activeWorld.modules.perairan.reflect(renderer, camera, activeWorld, state.worldReflection);
+  }
   if (postProcessing && state.ao && !state.wireframe) {
     try {
       postProcessing.render();
@@ -285,6 +288,8 @@ const state = {
   worldCutawaySilo3: false,
   worldShowRoutes: false,
   worldTide: 0,
+  worldWaves: 38,
+  worldReflection: 1,
 };
 const isWorldMode = () => state.mode === 'Dunia';
 const SPEED_STEPS = [0.25, 0.5, 1, 1.5, 2];
@@ -534,6 +539,8 @@ function clearWorld() {
   worldEditorBeforeClear();
   activeWorld.lighting?.restoreScene?.(scene);
   scene.remove(activeWorld.root);
+  sun.color.setHex(0xfff4e4);
+  sun.intensity = 2.75;
   activeWorld.dispose?.();
   activeWorld = null;
   worldKey = '';
@@ -620,7 +627,9 @@ function build({ reframe = true, forceWorldRebuild = false } = {}) {
         cutawaySilo3: state.worldCutawaySilo3,
         showRoutes: state.worldShowRoutes,
       });
-      scene.add(activeWorld.root);
+      scene.add(activeWorld.root, activeWorld.modules.perairan.sky);
+      sun.color.setHex(0xffdeae);
+      sun.intensity = 3.4;
       activeWorld.lighting?.applyToScene?.(scene, sun, hemi);
       worldKey = sig;
       simUi?.attach(activeWorld, { traffic: pendingTraffic ?? undefined });
@@ -629,6 +638,7 @@ function build({ reframe = true, forceWorldRebuild = false } = {}) {
       activeWorld.applyPreset(state.worldPreset);
     }
     activeWorld.setTide(state.worldTide);
+    activeWorld.modules.perairan.setWaves(state.worldWaves);
     activeWorld.setShowRoutes?.(state.worldShowRoutes);
     refreshWorldShadow();
     ground.visible = false;
@@ -1227,6 +1237,8 @@ function buildGui() {
       activeWorld?.setShowRoutes?.(v);
     });
     fw.add(state, 'play').name('Ombak & Radar').listen();
+    fw.add(state, 'worldWaves', 0, 100, 1).name('Ombak (%)').onChange(v => activeWorld.modules.perairan.setWaves(v));
+    fw.add(state, 'worldReflection', { Hemat: 0, Seimbang: 1, Tinggi: 2 }).name('Pantulan');
     fw.add(state, 'worldTide', -1.2, 1.2, 0.05).name('Pasang Surut (m)').listen().onChange((v) => {
       activeWorld?.setTide(v);
       refreshWorldShadow();

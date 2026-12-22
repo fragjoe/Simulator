@@ -2,9 +2,7 @@
 
 > Baca file ini di awal setiap sesi, bersama `AGENTS.md`.
 > `catatan`/arsip lengkap ada di `catatan/HISTORI.md` (`§56+`, ±620 baris; arsip `§1–§55` di `catatan/HISTORI-arsip-01-55.md`). **Jangan dibaca penuh**: buka bagian yang dirujuk saja (nomor bagian ditulis "§N").
-> Perbarui file ini setiap selesai satu langkah kerja. Terakhir diperbarui: 20 Desember 2026.
-
----
+> Perbarui file ini setiap selesai satu langkah kerja. Terakhir diperbarui: 21 Desember 2026.
 
 ## 1. Proyek ini apa
 
@@ -49,7 +47,6 @@ Simulator 3D industri maritim/pelabuhan dengan **Three.js murni prosedural**: se
 | **QC terpadu di browser Orca (+ visual opsional):** seluruh QC rutin (incl. 4 sensor geometri melayang/tabrakan/tenggelam/normal), mendalam `aset/`, Dunia, & Viewer jalan lewat `node tools/qc/qc.mjs`; QC visual 6 sudut & *zoom* (`qc.mjs visual <kode>`) ditawarkan opsional sesuai permintaan user | §110–112 |
 
 ## 4. Keputusan yang belum diambil / menunggu langkah
-
 - **Mesin render (selesai dimigrasikan):** viewer utama kini berjalan di **WebGPU + TSL (Three.js `0.187`)** dengan fallback WebGL2 otomatis (`?forceWebGL=1`); dilarang menulis GLSL kustom. Sisa evaluasi: verifikasi visual di Mac kantor saat dipakai nanti. (§49–50, §56, §106–107)
 
 ## 5. Kondisi kode sekarang
@@ -87,7 +84,7 @@ catatan/                         HISTORI.md, HISTORI-arsip-01-55.md, glosarium.m
 **Kode QC:** user mengirim kode singkat hasil tombol salin, misalnya `C:rightDoor › lockRod` atau `P:crestRoad`. Huruf depan = kode aset; sisanya = nama bagian (ID di kode). Kerjakan **hanya** yang disebut.
 
 ## 6. Masalah yang diketahui (belum diperbaiki)
-- **Simulasi (§162–170):** lalu lintas terencana 5 tahap **selesai** (§164–170): navigasi graf, pesan simpang, lajur sesuai belokan (truk & patroli, kecuali simpang belok kiri truk gandeng), patroli menyalip, slot tujuan (apron 170 m, RP 95 m) + kantong X-198. Aturan bernama `LL-01…11` di `src/sim/tabel-aturan.js` (`pengetahuan/aturan-lalu-lintas.md`), diuji `qc.mjs lalin` / `lalin penuh` → 9/9 run 0 tumpang-tindih, 0 berhenti di kotak, 0 saling-tunggu. §171: Hentikan/Selesaikan → truk hopper yang belum masuk apron keluar lewat Z-46 (uji `cek-lalin BATAL=`); 2 lajur salip di bawah/samping hopper tidak muat (usulan jalan pintas apron → Z-46 ditunda). §172: mobil staf OB Control parkir mundur (ban belakang di stopper) + palang SP_9 otomatis; `bakeTrack` opsi `exactEnd` (khusus staf). Mode Penonton ditunda.
+- **Simulasi (§162–174):** lalu lintas terencana selesai. §171: batal muat hopper dialihkan ke Z-46. §172: mobil staf parkir mundur di OB Control, palang SP_9 otomatis. §174: antrean e46 dan manuver mundur Tipper SH1–SH4 diperbaiki. 📐 QC penuh lulus 11/11 aturan, 9 skenario tanpa saling-tunggu. Mode Penonton ditunda.
 - **Dunia (`src/dunia/`):** overlap `S1..S4 ↔ RP_pit` & cek `R-COORD-01` (`VT > WH`) tuntas (`0` kegagalan WebGPU & WebGL2, §121, §141); utang aset lama (`C, B, F, P`) lulus audit (§81) & menunggu QC visual user.
 
 ## 7. Urutan langkah berikutnya (disetujui sebagai rencana, tiap langkah tetap menunggu instruksi user)
@@ -116,9 +113,11 @@ catatan/                         HISTORI.md, HISTORI-arsip-01-55.md, glosarium.m
 21. ✅ **Pelengkap (`FL..VT`), Portacaba (`MS, WH`), Kantor (`OB`), Tumbuhan (`TR`), Dekorasi (`PD`), Trotoar (`SW`), Kendaraan (`PV`), & Pos Jaga (`SP`) — 42 aset:** `FL..PV` (§104–142) & **`SP`** (5 pos kecil: Palang 1 Lajur, Lalu Lintas 360°, Dermaga ISPS, Loket Timbang, Pejalan Kaki + Turnstile; `0M/0m`, `gap 0 m`, §154) lulus 100% QC Orca. **Menunggu QC visual user.**
 22. **JV · Kapal Tanker Jahre Viking** (REF-042, §129–130) memiliki empat preset, muatan 0–100%, radar, dua derek dan jangkar. QC rutin 37/37 dan uji JV lulus. [QC visual](out/qc/visual/jv/laporan.html) masih menemukan masalah tangga serta perbedaan detail dek. Uji coba img2threejs khusus JV. QC Dunia masih gagal pada urutan VTS dan gudang di kedua backend.
 23. ✅ **Simulasi Lalu Lintas & Sandar Kapal** (folder *Simulasi*): truk R1–R6 + ATRET + patroli + staf, skenario A/B 9 fase lewat tombol pemicu (anti-stuck), kapal berdinamika + tunda, 2 MHC + 2 hopper dari/ke parkir, truk siap di bawah hopper, palka bergantian, palang per lajur, tali tambat krem. Belum: lampu, flatbed, LOD, tombol hujan, FC/kapal barat baru. **Menunggu QC visual user.** (§158–161)
+24. **Laut dan pesisir (§175, §179–180)** dilengkapi ombak, buih, awan, cahaya sore dan pulau. 👤 Rumah, jalan desa dan kapal hias dihapus, pohon dan pulau dikurangi (§188). Kamera Cakrawala laut dan Pesisir tersedia di Studio dan Client. Gerak dan jejak kapal §181–182. Buih mengikuti penampang lambung dan sarat (§185).
+25. 👤 [Client](client.html) terpisah dari Studio dengan tombol kapal, kamera, jeda dan kualitas otomatis. [Fondasi](spek/fondasi-client.md) §176–182. Bayangan tiga peta, penggabungan bagian diam dan irama frame §186–187. 👤 Bayangan Studio dicatat dulu, belum dipasang. Uji lintas perangkat masih terbuka.
 
 **Alat bantu QC:** 🔄 **Mode Edit Viewer** (§93, §151): Mode Edit Aset (gizmo, tarik sisi, pengaman melayang/tembus, Salin prompt) & Mode Edit Pelabuhan (geser/putar + **Tambah/Duplikat/Hapus** 42 aset katalog & preset, klik-taruh di 3D/tengah kamera, simpan `localStorage`, Salin perubahan) lulus QC WebGPU & WebGL2; versi 2 menyusul (manusia patokan, overlay foto, sapu joint, ukur jarak). **Menunggu QC visual user.**
-**Skill inti alur aset** (`pencatat-referensi`, `spesifikasi-aset`, `bangun-aset`, `qc-anti-slop`) sudah stabil & disinkronkan tiap promosi aturan dari `catatan/temuan.md` (terakhir §146: 6 temuan `TR/trotoar/jalan/Blueprint/PV` dipromosikan ke `R-FORM-01/02`, `R-SURF-02`, `R-MESH-02`, `R-COORD-01`, `R-LOOK-01`, `R-DETAIL-01`, `R-COLL-03`; §168: `R-SIM-02` lalu lintas simulasi tanpa lepas paksa, diperluas §170 dgn slot tujuan, pengecualian lajur dicek otomatis, ruang keluar = jarak diam IDM, laporan diam terlama). (§64, §84–86, §99, §105, §113, §120, §146, §168)
+**Aturan aset dan simulasi.** Empat panduan inti mengikuti aturan bersama. Lalu lintas `R-SIM-02` (§168–172). Seluruh sistem tali `R-ROPE-01` (§183, REF-048). Tali tunda HT ↔ K direvisi (§184), termasuk drum, lemparan, lilitan dan pelepasan.
 
 ## 8. Prinsip inti yang sudah dipelajari (ringkas)
 - **Gerak digerakkan angka:** joint + waktu `t`; skenario hanya mengubah angka. Render video offline frame demi frame, harus deterministik (seed, tanpa `Date.now`). (§24, §26)

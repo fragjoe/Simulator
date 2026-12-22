@@ -14,6 +14,7 @@
 2. Ekstrak fakta konkret dari masukan:
    - **Proporsi & ukuran utama + sub-zona (`R-PROP-01`):** panjang/lebar/tinggi, kapasitas, rasio bagian dalam (kaca vs pintu, gandar/*overhang*, hidung/buritan), dan sudut kemiringan khas (`R-FORM-02`).
    - **Siluet, bukaan & lubang fisik (`R-MESH-01`):** penopang, komponen mekanis, lubang nyata vs rongga, warna & kontras material per peran (`R-LOOK-01`), serta **sudut kamera tiap foto** (depan, samping, atas, serong ¾).
+   - **Tali (`R-ROPE-01`)** Catat jalur pangkal–pengarah–ujung, arah lilitan dan cara memasang atau melepas. Bedakan gambar cacat simulasi dari acuan bentuk nyata.
    - **Varian nyata** yang teramati (misal: ukuran/seri, roda ban vs rel vs statis).
 3. Beri label asal pada setiap fakta: `📷` (gambar/foto), `📐` (standar/datasheet pabrikan), `👤` (pengalaman user), `❓` (asumsi/taksiran).
 4. Tambahkan baris baru ke indeks `referensi/katalog.md` dan simpan isi detail kartu `REF-0xx` di `referensi/kartu/<aset>.md` dengan format ringkas (ringkasan fakta, daftar bagian, catatan ketidakpastian).

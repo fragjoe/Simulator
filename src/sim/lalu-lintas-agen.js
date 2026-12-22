@@ -198,7 +198,10 @@ export function createAgentStep({ S, agents, wState, hopperClaim, bayBusy, doorB
     if (next) gStop = Math.min(gStop, next.s - a.s + STOP_S0);
     // §169 RP: semua lubang terpakai/dipesan (checker belum menetapkan) → tunggu di garis sebelum kotak jRpIn
     if (next?.waitS !== undefined && !next.fixed && a.s < next.waitS + 0.5) gStop = Math.min(gStop, next.waitS - a.s + STOP_S0);
-    if (!leg.final && !leg.loop) gStop = Math.min(gStop, leg.track.len - a.s + STOP_S0);
+    const atretStop = a.proc === 'R2' && !leg.final;
+    const stopTolerance = leg.park ? 0.05 : 0.3;
+    // ❓ Pertahankan margin rem 0,3 m R2 agar truk dapat merayap sampai ujung sebelum ganti arah.
+    if (!leg.final && !leg.loop) gStop = Math.min(gStop, leg.track.len - a.s + STOP_S0 + (atretStop ? stopTolerance : 0));
     if (leg.park) gStop = Math.min(gStop, leg.track.len - a.s + STOP_S0);
     // §165: aturan "abaikan alat 8 dtk" dihapus (truk menembus alat). Tertahan alat > 30 dtk hanya dicatat untuk uji.
     a.equipStall = (a.blockedByEquip && a.v < 0.2) ? (a.equipStall || 0) + dt : 0;
@@ -232,6 +235,7 @@ export function createAgentStep({ S, agents, wState, hopperClaim, bayBusy, doorB
     let ds = a.v * dt;
     // jangan melewati titik henti
     if (next && a.s + ds > next.s) { ds = Math.max(0, next.s - a.s); a.v = 0; }
+    if (atretStop && a.s + ds >= leg.track.len) { ds = leg.track.len - a.s; a.v = 0; }
     a.s += ds;
     a.odo += ds;
     if (a.kind === 'patrol') overtake.advance(a, ds);
@@ -241,8 +245,8 @@ export function createAgentStep({ S, agents, wState, hopperClaim, bayBusy, doorB
       return;
     }
     if (leg.loop && a.s >= leg.track.len) { a.s -= leg.track.len; junctions.onLoopWrap(a); return; }
-    // §171 leg parkir berakhir hampir tepat di ujung (posisi parkir = titik akhir lintasan, mis. ban belakang di stopper)
-    if (a.s >= leg.track.len - (leg.park ? 0.05 : 0.3)) {
+    // §172 parkir staf dan §173 perubahan arah R2 memakai titik akhir yang presisi.
+    if (a.s >= leg.track.len - (atretStop ? 0 : stopTolerance)) {
       if (leg.park) { a.state = 'park'; a.v = 0; a.status = 'Parkir'; return; }
       if (leg.final) { release(a); return; }
       if (a.v < 0.2) {

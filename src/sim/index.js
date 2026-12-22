@@ -84,6 +84,7 @@ export function createSimulation(world, { cargoType = 'Gandum', seed = 7 } = {})
       simClock += d;
       traffic.update(d);
       director.update(d);
+      world.modules.perairan.updateWakes(simClock);
     },
     dispose() {
       director.dispose();

@@ -1,12 +1,13 @@
-// Lapis Perairan, Alur Pelayaran, Breakwater (P), Pelampung Navigasi (NB), & Menara VTS (VT).
+// Lapis Perairan, Alur Pelayaran, Pelampung Navigasi (NB), & Menara VTS (VT).
 // R-COORD-01: +Z = Laut (Atas layar), +X = Barat (Kiri layar), -X = Timur (Kanan layar).
 import * as THREE from 'three';
-import { M } from '../core/materials.js';
-import breakwater from '../assets/infrastruktur/breakwater/index.js';
+import { buildCoast } from './pesisir.js';
+import { createSky } from './langit.js';
+import { createWorldSea } from './gelombang.js';
 import navBuoy from '../assets/tambat/nav-buoy/index.js';
 import vtsTower from '../assets/infrastruktur/vts-tower/index.js';
 import { Y_DECK, SEA_DEPTH, STRUCTURES } from './layout.js';
-import { createInstancedFromAsset, createFlattenedFromAsset } from './optimasi.js';
+import { createInstancedFromAsset } from './optimasi.js';
 
 function stripStandaloneContext(root, names) {
   root.traverse((o) => {
@@ -18,11 +19,13 @@ export function buildPerairan(assets) {
   const group = new THREE.Group();
   group.name = 'dunia:perairan';
 
-  // 1. Laut dunia bersama (hanya sisi laut Z >= -1 m agar tidak menembus lubang pit RP di darat)
-  const seaMat = M.water.clone();
-  seaMat.opacity = 0.88;
-  seaMat.transparent = true;
-  const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1200), seaMat);
+  // 1. Laut Dunia bersama dengan area daratan dikecualikan di gelombang.js
+  const coast = buildCoast();
+  group.add(coast.group);
+  let wakeLevel=1;
+  const sea = createWorldSea();
+  const sky = createSky(sea.map, sea.elapsed);
+  const waterMesh = new THREE.Mesh(sea.geometry, sea.material);
   waterMesh.name = 'worldSeaWater';
   waterMesh.rotation.x = -Math.PI / 2;
   waterMesh.position.set(20, 0, 599);
@@ -36,32 +39,7 @@ export function buildPerairan(assets) {
   bedMesh.position.set(20, SEA_DEPTH, 599);
   group.add(bedMesh);
 
-  // 2. Pemecah Ombak Tetrapod (user spec: tetrapod, armourSize 1.25, armourDepth 1, crestHeight 2, crestWidth 3, slope 1.25)
-  // Digabung (flatten) penuh menjadi 1 mesh statis per material (castShadow: false)
-  const bwProto = breakwater.create({
-    length: 120,
-    depth: 14,
-    crestHeight: 2,
-    crestWidth: 3,
-    slope: 1.25,
-    armourType: 'tetrapod',
-    armourSize: 1.25,
-    armourDepth: 1,
-    crownWall: false,
-    roundHead: true,
-    seed: 12,
-  });
-  const bwTransforms = [
-    { x:  275, y: 0, z: 325, rotY: Math.PI, sx: 1.08 },
-    { x:  148, y: 0, z: 325, rotY: Math.PI, sx: 1.08 },
-    { x: -120, y: 0, z: 325, rotY: 0,       sx: 1.0  },
-    { x: -235, y: 0, z: 325, rotY: Math.PI, sx: 0.95 },
-  ];
-  const bwFlat = createFlattenedFromAsset(bwProto, bwTransforms, 'flat:breakwaters', { castShadow: false, receiveShadow: true });
-  group.add(bwFlat.group);
-  assets.P_breakwaters = { root: bwFlat.group, instanceCount: bwTransforms.length, dispose: () => bwFlat.dispose() };
-
-  // 3. 6× Pelampung Navigasi (NB) via 2 prototipe (Merah & Hijau) + InstancedMesh (306 mesh -> ~10 draw call!)
+  // 2. 6× Pelampung Navigasi (NB) via 2 prototipe (Merah & Hijau) + InstancedMesh (306 mesh -> ~10 draw call!)
   const buoyGroup = new THREE.Group();
   buoyGroup.name = 'inst:navBuoys';
   const portProto = navBuoy.create({ ...(navBuoy.presets['Lateral Kiri (Merah Kaleng)'] || {}), showSea: false, showSinker: false });
@@ -76,7 +54,7 @@ export function buildPerairan(assets) {
     dispose: () => { portBatch.dispose(); stbdBatch.dispose(); },
   };
 
-  // 4. Menara Radar VTS (VT) di sudut Barat (Kiri layar, +232, -14)
+  // 3. Menara Radar VTS (VT) di sudut Barat (Kiri layar, +232, -14)
   const vt = vtsTower.create({ ...(vtsTower.presets['VTS Utama 27 m (Putih-Biru)'] || {}) });
   vt.root.position.set(STRUCTURES.vtsTower.x, Y_DECK, STRUCTURES.vtsTower.z);
   vt.root.rotation.y = STRUCTURES.vtsTower.rotY;
@@ -87,23 +65,43 @@ export function buildPerairan(assets) {
 
   return {
     group,
-    waterMesh,
+    bindVessels: sea.wakes.bind,
+    setWakeEffects: sea.wakes.enable,
+    updateWakes(time) { sea.wakes.update(time,wakeLevel); },
+    waterMesh, sky, setGrass: coast.setGrass,
+    setCalmDistance(on) { sea.calm.value = on ? 1 : 0; },
+    setWaves(percent) { sea.power.value = THREE.MathUtils.clamp(percent / 100, 0, 1); },
+    reflect(renderer, camera, world, level) {
+      wakeLevel=level;
+      sea.wakes.sync();
+      coast.updateDetail(camera, level);
+      if (waterMesh.visible) sea.reflection.render(renderer, camera, world, level);
+    },
     buoyGroup,
     vt,
     setTide(tideM) {
       curTide = tideM;
+      sea.tide.value = tideM;
       waterMesh.position.y = curTide;
       buoyGroup.position.y = curTide;
     },
     update(t, dt) {
-      const wave = Math.sin(t * 1.1) * 0.04;
-      waterMesh.position.y = curTide + wave;
+      sea.elapsed.value = t;
+      sea.wakes.rock(t,sea.power.value);
       buoyGroup.position.y = curTide + Math.sin(t * 1.4) * 0.12;
       vt.update?.(t, dt);
     },
     dispose() {
+      coast.dispose();
+      sky.removeFromParent();
+      sky.geometry.dispose();
+      sky.material.dispose();
+      sea.wakes.dispose();
+      sea.wakes.map.dispose();
+      sea.map.dispose();
+      sea.reflection.dispose();
       waterMesh.geometry.dispose();
-      seaMat.dispose();
+      sea.material.dispose();
       bedMesh.geometry.dispose();
       bedMat.dispose();
     },

@@ -118,8 +118,8 @@ export function createSpawner({ S, parent, cargoType, agents, pool, trackCache, 
       bayBusy.set(bay.id, true);
       const exitZ = Math.max(bay.z + 10.5, Math.min(bay.z + 16, -56)); // = buildAtretSegments
       const seg = buildAtretSegments(bay, { spawn: true, nav: planAtret({ wIn, pullPastZ: bay.pullPastZ, exitZ }) });
-      const tA = bakeCached(`R2A-${bay.id}-${wIn}`, seg.segApproach, prof);
-      const tR = bakeCached(`R2R-${bay.id}`, seg.segReverse, prof, { reverse: true });
+      const tA = bakeCached(`R2A-${bay.id}-${wIn}`, seg.segApproach, prof, { exactEnd: true });
+      const tR = bakeCached(`R2R-${bay.id}`, seg.segReverse, prof, { reverse: true, exactEnd: true });
       const tE = bakeCached(`R2E-${bay.id}`, seg.segExit, prof);
       const stopsA = [];
       const g = gateStop(tA, prof);

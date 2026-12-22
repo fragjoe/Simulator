@@ -29,6 +29,7 @@
 
 ## 5. HARUS (*MUST DO*)
 - Merancang gerak (*joint*, pivot, batas aman) sebelum detail bodi (`R-KIN-01`).
+- Untuk tali (`R-ROPE-01`), jelaskan diameter, panjang tersedia, jalur kontak, titik ikat, gulungan, transisi kendur–tegang serta urutan pasang dan lepas sesuai fungsi.
 - Menuliskan penopang fisik setiap bagian (`R-MATE-01`) dan daftar cek tabrakan *pairwise* (`R-COLL-02`).
 - Menuliskan fitur wajib per tingkat primer/sekunder/tersier + status *hero*/latar (`R-DETAIL-01`), bagian yang harus terpisah (`R-PART-01`), dan untuk aset berair: cek air tidak tembus (`R-WATER-01`).
 - Menunggu persetujuan user sebelum masuk ke `bangun-aset`.

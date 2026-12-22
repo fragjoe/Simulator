@@ -801,8 +801,17 @@ try {
       const bulbOk = bowProtrusion >= -1.0 && bowProtrusion <= 5.5;
 
       // 10. Cek jumlah socket bertipe sesuai model-domain.md (ditambah crane_1..N_drop jika memakai grab)
+      // 📐 hull.js dan skenario.js memakai empat stasiun tunda di tiap sisi.
+      const towNames = [];
+      for (const side of ['p','s']) for (let i=0; i<4; i++) {
+        towNames.push([`towBitt_${side}${i}`, 'tow_bitt', side], [`towChock_${side}${i}`, 'tow_chock', side]);
+      }
+      const towSocketsOk = towNames.every(([name,type,side]) => {
+        const socket = a.sockets[name];
+        return socket?.userData.socketType === type && Math.sign(socket.position.z) === (side === 's' ? 1 : -1);
+      });
       const socketCount = Object.keys(a.sockets).length;
-      const expectedSockets = cfg.expectHolds + 1 + 4 + 8 + (cfg.expectGrab ? cfg.expectCranes : 0); // 4 chock + 8 tiang bitt (bitt_*_a/b, §161)
+      const expectedSockets = cfg.expectHolds + 1 + 4 + 8 + towNames.length + (cfg.expectGrab ? cfg.expectCranes : 0); // 4 chock + 8 tiang bitt (bitt_*_a/b, §161)
 
       // Uji siklus demo(t) tanpa NaN
       let demoOk = true;
@@ -884,7 +893,8 @@ try {
         waterOutsideMisses,
         superProfile: qcMeta ? `${qcMeta.tierCount}T · ${qcMeta.frontStyle} · ${qcMeta.provisionCraneCount}PC` : 'none',
         bulbOk,
-        socketsOk: socketCount === expectedSockets,
+        socketCount, expectedSockets, towSocketsOk,
+        socketsOk: towSocketsOk && socketCount === expectedSockets,
         demoOk,
       });
     }

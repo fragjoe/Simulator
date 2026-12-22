@@ -130,6 +130,59 @@ async function run() {
         { label: 'Default (showSea: false)', params: { ...defaults, showSea: false } },
       ];
 
+      const { createTowRope } = await import('/src/sim/tali-tunda.js');
+      // R-ROPE-01. ❓ asumsi uji: tarik menyamping menuju dua sisi dek tiruan.
+      function checkTow(asset,issues) {
+        const lead = asset.sockets.bowTowFairlead;
+        if (!lead) return;
+        const { windingRadius, bowRun, halfBeam, bowClearance } = lead.userData;
+        if (!(windingRadius>0 && bowRun>0 && halfBeam>0 && Number.isFinite(bowClearance))) {
+          issues.push('ukuran drum/pengarah tidak lengkap');
+          return;
+        }
+        const group=new THREE.Group(), mat=new THREE.MeshBasicMaterial();
+        const rope=createTowRope(group,mat), mesh=group.children[0], geo=mesh.geometry;
+        const chock=new THREE.Object3D(), bitt=new THREE.Object3D();
+        const anchor=lead.getWorldPosition(new THREE.Vector3());
+        const sample=new THREE.Vector3(),center=new THREE.Vector3();
+        const floor=()=>0;
+        for(const sign of [-1,1]){
+          chock.rotation.y=bitt.rotation.y=-sign*Math.PI/2;
+          for(let i=0;i<=100;i++){
+            const k=Math.min(1,i/30,(100-i)/30);
+            chock.position.copy(anchor).add(sample.set(6+i/10,5,sign*8*Math.sin(i/17)));
+            bitt.position.copy(chock.position).add(sample.set(0.42,0.17,-sign*1.45));
+            const length=rope.update(lead,chock,bitt,sign,k,i>70,0.8,0.1,floor);
+            if(!Number.isFinite(length)||mesh.geometry!==geo||mesh.visible!==(k>0)){
+              issues.push('panjang, visibilitas atau pemakaian ulang geometri tali tunda gagal');
+              break;
+            }
+            if(k<1)continue;
+            const pos=geo.attributes.position;
+            if(!pos.array.every(Number.isFinite)||geo.drawRange.count>geo.index.count){
+              issues.push('geometri tali tidak valid');break;
+            }
+            // Titik potong sumbu tali dengan bidang tengah lubang harus di dalam bukaan.
+            let dx=Infinity;
+            const steps=geo.drawRange.count/60;
+            const prev=new THREE.Vector3();
+            for(let j=0;j<=steps;j++){
+              center.set(0,0,0);
+              for(let n=0;n<10;n++)center.add(sample.fromBufferAttribute(pos,10*j+n));
+              center.multiplyScalar(0.1);
+              if(j && prev.x<=chock.position.x && center.x>chock.position.x){
+                const f=(chock.position.x-prev.x)/(center.x-prev.x);
+                dx=prev.lerp(center,f).distanceTo(chock.position);
+                break;
+              }
+              prev.copy(center);
+            }
+            if(dx>0.01){issues.push('tali tunda meleset dari lubang chock');break;}
+          }
+        }
+        rope.dispose();mat.dispose();
+        if(group.children.length)issues.push('tali tersisa setelah dispose');
+      }
       const rows = [];
       for (const cfg of configs) {
         const a = def.create(cfg.params);
@@ -138,6 +191,7 @@ async function run() {
         a2.root.updateMatrixWorld(true);
         const st = statsOf(a.root);
         const issues = [];
+        checkTow(a,issues);
 
         if (hashGeo(a.root) !== hashGeo(a2.root)) issues.push('tidak deterministik');
         if (st.nan) issues.push(`NaN=${st.nan}`);

@@ -226,9 +226,14 @@ export function optimizeWorldShadows(root, minShadowRadius = 0.55) {
 //   aset & modul (aliran curah, muatan, dll.). Daftar dibuat sekali saat Dunia dibangun (kendaraan sim tidak termasuk).
 export const DETAIL_LAYER = 1;
 const MIN_PX = 2.0; // ❓ ambang ±2 px: detail lebih kecil dari ini tidak terbedakan
+// Tukar layer 0 ↔ 1 saja, agar tanda layer lain (bayangan.js) tidak terhapus.
+function setCulled(o, hide) {
+  o.layers.enable(hide ? DETAIL_LAYER : 0);
+  o.layers.disable(hide ? 0 : DETAIL_LAYER);
+}
 export function createDetailCull(root) {
   root.updateMatrixWorld(true);
-  const items = [];
+  let items = [];
   const sph = new THREE.Sphere();
   root.traverse((o) => {
     if (!o.isMesh || o.isInstancedMesh || !o.geometry?.attributes?.position) return;
@@ -243,9 +248,10 @@ export function createDetailCull(root) {
   let lastPos = null; let lastQ = null; let lastK = 0; let wasOff = false;
   return {
     count: items.length,
+    forget(removed) { items = items.filter((it) => !removed.has(it.o)); },
     update(camera, pxFactor, off = false) {
       if (off) {
-        if (!wasOff) { for (const it of items) if (it.culled) { it.o.layers.set(0); it.culled = false; } wasOff = true; }
+        if (!wasOff) { for (const it of items) if (it.culled) { setCulled(it.o, false); it.culled = false; } wasOff = true; }
         return;
       }
       const K = pxFactor / MIN_PX;
@@ -258,7 +264,7 @@ export function createDetailCull(root) {
       for (const it of items) {
         v.copy(it.c).applyMatrix4(it.o.matrixWorld);
         const hide = v.distanceTo(cp) > it.r * K;
-        if (hide !== it.culled) { it.o.layers.set(hide ? DETAIL_LAYER : 0); it.culled = hide; }
+        if (hide !== it.culled) { setCulled(it.o, hide); it.culled = hide; }
       }
     },
   };

@@ -58,7 +58,7 @@ export function buildDeckGear(spec, hull, mats) {
 
   // Pelindung pengarah tali atas winch
   const guardTop = rbox(0.22, 0.12, winchW + 0.08, mats.safetyYel, { bevel: 0.01, seg: 1 });
-  g.add(at(nm('bowTowWinch', guardTop), xWinch + 0.76 * spec.kScale, axleY + drumR * 0.85, 0));
+  g.add(at(nm('bowTowWinch', guardTop), xWinch + 0.76 * spec.kScale, axleY + drumR * 1.32, 0));
 
   // Drum winch berputar (joint bowWinchDrum, sumbu putar lokal Z)
   const winchDrum = pivot('bowWinchDrum', xWinch, axleY, 0);
@@ -66,20 +66,27 @@ export function buildDeckGear(spec, hull, mats) {
   axle.rotation.x = Math.PI / 2;
   winchDrum.add(nm('bowTowWinch', axle));
 
+  // ❓ asumsi: tali Ø 80 mm, lapisan luar berbentuk heliks rapat di dua drum.
+  const windingR = drumR * 0.86;
+  const ropeR = 0.04;
   // 2 gulungan tali sintetis HMPE kuning-putih (split drum) + flens besar
   for (const s of [-1, 1]) {
     const zCenter = s * (winchW * 0.24);
     const segLen = drumL * 0.45;
-    const ropeCoil = cyl(drumR * 0.88, drumR * 0.88, segLen, mats.hawser, 28);
-    ropeCoil.rotation.x = Math.PI / 2;
-    winchDrum.add(at(nm('bowTowWinch', ropeCoil), 0, 0, zCenter));
-
-    // Garis alur gulungan tali agar rotasi terlihat jelas
-    for (let k = 0; k < 4; k++) {
-      const ang = (k * Math.PI) / 2;
-      const rib = rbox(0.06, 0.06, segLen * 0.96, mats.ropeAccent, { bevel: 0.008, seg: 1 });
-      winchDrum.add(at(nm('bowTowWinch', rib), Math.cos(ang) * drumR * 0.88, Math.sin(ang) * drumR * 0.88, zCenter));
+    const core = cyl(windingR - ropeR * 0.65, windingR - ropeR * 0.65, segLen, mats.hawser, 32);
+    core.rotation.x = Math.PI / 2;
+    winchDrum.add(at(nm('bowTowWinch', core), 0, 0, zCenter));
+    const turns = Math.floor((segLen - 0.05) / (2 * ropeR));
+    const helix = [];
+    for (let i = 0; i <= turns * 32; i++) {
+      const angle = i * Math.PI / 16;
+      helix.push(new THREE.Vector3(Math.sin(angle) * windingR, Math.cos(angle) * windingR,
+        zCenter + (i / 32 - turns / 2) * ropeR * 2));
     }
+    winchDrum.add(nm('bowTowWinch', tube(new THREE.CatmullRomCurve3(helix), ropeR, mats.hawser, turns * 32, 8)));
+    // Penanda putaran di muka flens.
+    winchDrum.add(at(nm('bowTowWinch', rbox(0.07,0.10,0.012,mats.ropeAccent,{bevel:0.003,seg:1})),
+      0, drumR * 0.84, zCenter + s * (segLen * 0.52 + 0.04)));
 
     // Flens drum baja
     for (const fz of [-segLen * 0.52, segLen * 0.52]) {
@@ -97,6 +104,9 @@ export function buildDeckGear(spec, hull, mats) {
   const yStapleDeck = deckYAt(F, xStaple);
   const stapleW = 1.45 * spec.kScale;
   const stapleH = 1.32;
+  // ❓ asumsi: ruang bebas di bawah pipa pengarah, sambungan sedikit di depan bukaan.
+  const leadY = yStapleDeck + stapleH - 0.24;
+  const leadX = xStaple + 0.34;
   {
     const basePlate = rbox(0.75, 0.10, stapleW + 0.55, mats.darkSteel, { bevel: 0.012, seg: 1 });
     g.add(at(nm('towingStaple', basePlate), xStaple, yStapleDeck + 0.03, 0));
@@ -125,13 +135,12 @@ export function buildDeckGear(spec, hull, mats) {
       g.add(brace);
     }
 
-    // Tali pendek dari drum winch, naik melewati PUNCAK lengkungan towing staple (tempat tali tunda sim bersambung)
-    const leadPts = [
-      new THREE.Vector3(xWinch + drumR * 0.75, axleY + drumR * 0.35, 0),
-      new THREE.Vector3((xWinch + xStaple) * 0.5, yStapleDeck + stapleH + 0.16, 0),
-      new THREE.Vector3(xStaple + 0.10, yStapleDeck + stapleH + 0.26, 0),
-    ];
-    g.add(nm('towingStaple', tube(new THREE.CatmullRomCurve3(leadPts), 0.05, mats.hawser, 16, 10)));
+    const z = winchW * 0.24;
+    const y = axleY + windingR;
+    const guide = new THREE.CubicBezierCurve3(
+      new THREE.Vector3(xWinch,y,z), new THREE.Vector3(xWinch+1.45,y,z),
+      new THREE.Vector3(xStaple-1.1,leadY,0), new THREE.Vector3(leadX,leadY,0));
+    g.add(nm('towingStaple', tube(guide,ropeR,mats.hawser,28,10)));
   }
 
   // -------------------------------------------------------------------------
@@ -213,7 +222,11 @@ export function buildDeckGear(spec, hull, mats) {
     positions: {
       xStaple,
       yStapleTop: yStapleDeck + stapleH,
-      yLeadTop: yStapleDeck + stapleH + 0.26,
+      leadX, leadY, windingR,
+      // 📐 Puncak bulwark di haluan, mengikuti hull.js.
+      bowClearance: F.sheer(1) + spec.bulwarkH * 1.12 - leadY,
+      bowRun: L / 2 - leadX,
+      halfBeam: B / 2,
       xAftHook: xAftHook - 0.72,
       yAftHook: yAftDeck + 0.94,
     },

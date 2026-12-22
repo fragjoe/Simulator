@@ -224,6 +224,8 @@ export function createJunctions({ agents }) {
       // urut datang hanya terhadap penunggu yang siap jalan (tertahan pemegang lain); yang tertahan ruang keluar /
       //   kendaraan di jalurnya belum bisa maju → mengalah padanya hanya membuat saling tunggu
       if (w === a || !w.active || !w.jWait || w.jInfo?.why === 'exit') continue;
+      // Penunggu yang sedang mengikuti kendaraan ini masih menyimpan urutan lama, tetapi belum meminta masuk.
+      if (w.blockedBy === a && !w.jInfo) continue;
       const ws = w.jWait.since;
       if (ws > since || (ws === since && w.id > a.id)) continue;
       const wMan = isManeuver(w, w.jWait.chain);

@@ -815,7 +815,8 @@ export default {
     a.addSocket('portHullContact', shipBody, 0, spec.draftLoaded + 1.8, -spec.beam / 2, { type: 'hull_fender' });
     for (const [name, c] of Object.entries(hull.mooringSockets)) {
       const type = name.startsWith('towBitt') ? 'tow_bitt' : name.startsWith('towChock') ? 'tow_chock' : name.startsWith('bitt') ? 'mooring_bitt' : 'mooring_line';
-      a.addSocket(name, shipBody, c.x, c.y, c.z, { type });
+      const socket = a.addSocket(name, shipBody, c.x, c.y, c.z, { type });
+      if (name.startsWith('tow')) socket.rotation.y = c.yaw;
     }
     if (spec.craneCount > 0 && useGrab) {
       for (let c = 1; c <= cranes.count; c++) {

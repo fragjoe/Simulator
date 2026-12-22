@@ -324,4 +324,6 @@ export const WORLD_QUICK_VIEWS = [
   { id: 'warehouse', label: '8. Gudang Timur · Curah Kasar & Hub',    cam: [-185, 38, -148], target: [-108, 8, -76] },
   { id: 'gate',      label: '9. Gerbang GH & Antrian Truk',           cam: [-78, 36, -242],  target: [-56, 5, -168] },
   { id: 'weigh',     label: '10. Sampling GP, Timbang & CB',          cam: [-125, 36, -205], target: [-32, 6, -144] },
+  { id: 'horizon', label: '11. Cakrawala laut', cam: [-44, 9, 12], target: [87, 7, 190] }, // ❓ asumsi: setinggi anjungan
+  { id: 'coastal', label: '12. Pesisir', cam: [-120, 85, 96], target: [-290, 6, -72] }, // ❓ asumsi: pandangan dari kolam
 ];

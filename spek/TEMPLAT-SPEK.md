@@ -69,6 +69,8 @@
 
 ## 8. *Socket* (Titik Sambung)
 
+- Bila ada tali (`R-ROPE-01`), tulis jalur, diameter, panjang, kontak, lilitan, respons beban, fase pasang/lepas dan cara menguji tiap kondisi.
+
 | Nama *socket* | Posisi (relatif ukuran utama) | Arah keluar | Pasangannya (aset lain) |
 |---|---|---|---|
 | `<socketName>` | `(..., ..., ...)` | `<+Y / +Z ...>` | `<misal: grabBucket / dumpTruck>` |

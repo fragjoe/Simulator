@@ -1,0 +1,34 @@
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;overflow:hidden;background:#102935;color:#f3fafc;font:500 15px system-ui,sans-serif;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+header,nav,section,#boot,.brand,button{display:flex;align-items:center}
+header,main{position:fixed;left:50%;transform:translateX(-50%)}
+header,nav,section{background:#092330f2;border:1px solid #ffffff26;border-radius:18px;box-shadow:0 5px 22px #051b2733}
+header{top:max(14px,env(safe-area-inset-top));width:min(540px,96vw);padding:8px 9px 8px 17px;gap:15px}
+.brand{font-size:20px;font-weight:750;letter-spacing:-.7px;gap:7px}
+.brand svg{width:30px;height:30px;color:#59e3cd}
+.status{flex:1;border-left:1px solid #ffffff40;padding-left:15px;font-size:14px}
+small{display:block;letter-spacing:1.4px;text-transform:uppercase;color:#88c8ce;font-size:10px;margin-bottom:3px}
+main{bottom:max(14px,env(safe-area-inset-bottom));max-width:98vw}
+nav{padding:6px;gap:3px}
+button{color:inherit;font:inherit;border:0;background:transparent;border-radius:12px;min-height:46px;cursor:pointer;gap:9px;padding:0 15px;justify-content:center}
+button:hover:enabled,button:focus-visible{background:#214456}
+button:disabled{opacity:.45;cursor:default}
+button[aria-expanded=true],button[aria-pressed=true],#pause,#boot button{background:#67e5cb;color:#082635}
+svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;width:21px;height:21px}
+#pause,#full{width:46px;padding:0}
+#pause svg{stroke-width:3}
+section{position:absolute;bottom:calc(100% + 9px);left:50%;transform:translateX(-50%);width:min(300px,92vw);max-height:calc(100dvh - 174px);overflow:auto;flex-direction:column;align-items:stretch;padding:10px}
+section button{justify-content:flex-start;flex-shrink:0}
+h2{font-size:13px;color:#84dacf;margin:7px 14px 10px}
+#boot{position:fixed;inset:0;background:radial-gradient(ellipse at top,#18445a,#071d2a);flex-direction:column;justify-content:center;gap:20px;text-align:center;padding:24px}
+strong{letter-spacing:-2px;font-size:40px}
+progress{accent-color:#67e5cb;width:min(270px,80vw);height:8px}
+@media(max-width:490px){
+nav button{flex-direction:column;font-size:12px;padding:6px 10px;gap:4px;min-width:60px}
+nav #pause{min-width:44px}
+header{gap:9px;padding-left:9px}.brand{font-size:16px}.brand svg{display:none}.status{font-size:12px;padding-left:10px}small{font-size:9px}
+}
+#quality label{display:flex;justify-content:space-between;margin:10px 14px 0}
+#waves{margin:0 14px;min-height:40px;accent-color:#67e5cb}

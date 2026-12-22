@@ -1,3 +1,4 @@
+import { sunDirection } from './langit.js';
 // Factory Utama Dunia Terminal Curah Kering (Baru · WebGPU) — merakit seluruh 32 aset curah kering & maritim
 // sesuai spek/dunia-curah-kering.md.
 import * as THREE from 'three';
@@ -65,6 +66,15 @@ function buildRouteOverlay() {
 }
 
 export function createDryBulkWorld(opts = {}) {
+  const steps = buildWorldSteps(opts);
+  let result = steps.next();
+  while (!result.done) result = steps.next();
+  return result.value;
+}
+
+// Client memberi browser kesempatan menggambar kemajuan di antara modul.
+// Studio tetap menyelesaikan urutan yang sama secara sinkron.
+export function* buildWorldSteps(opts = {}) {
   const presetKey = opts.layoutPreset && LAYOUT_PRESETS[opts.layoutPreset] ? opts.layoutPreset : 'base';
   const preset = LAYOUT_PRESETS[presetKey];
   const shipClass = opts.shipClass || preset.shipClass || 'Panamax';
@@ -76,35 +86,45 @@ export function createDryBulkWorld(opts = {}) {
 
   const assets = {};
 
-  // 1. Perairan, Breakwater, 6× Nav Buoy, & Menara VTS
+  // 1. Perairan, 6× Nav Buoy, & Menara VTS
+  yield 'Perairan';
   const perairan = buildPerairan(assets);
   root.add(perairan.group);
 
   // 2. Dermaga Utama 420 m, Dermaga Beton Barat 2 Sisi 290 m, Fender, Bollard, Rel 12 m + R, & Alat (U, L, G, H1, H2)
+  yield 'Dermaga';
   const dermaga = buildDermaga(assets, { cargoType });
   root.add(dermaga.group);
 
   // 3. Daratan 3 Lapis, Jalan Aspal Lengkung 1 Arah, 6 Slot Antrian, & Pagar Keliling
+  yield 'Jalan terminal';
   const daratan = buildDaratan();
+  perairan.setGrass(daratan.grassMat);
   root.add(daratan.group);
 
   // 4. Kompleks Silo (4× Flat + 2× Hopper), 2× Bucket Elevator, RP, 2× X, & Jaringan Conveyor + Galeri Layang
+  yield 'Silo dan konveyor';
   const jaringan = buildJaringanCurah(assets, { cargoType, cutawaySilo3 });
   root.add(jaringan.group);
 
   // 5. Gudang Datar + WL, 2× BU + 2× FL, GH, GP, W_in, W_out, CB, 10× High-Mast, & Armada Truk (6× T + 2× FT)
-  const gudang = buildGudangGerbang(assets, { cargoType });
+  yield 'Gudang dan gerbang';
+  const gudang = buildGudangGerbang(assets, { cargoType, parkedTrucks: !opts.liveTrafficOnly });
   root.add(gudang.group);
 
   // 6. Armada Kapal Aktif (K/N, tersembunyi sampai dipicu skenario) & Service Berth (PB, 2× HT, A)
+  yield 'Armada kapal';
   const armada = buildArmadaKapal(assets, { shipClass, cargoType });
   root.add(armada.group);
+  perairan.bindVessels(assets);
 
   // 6B. Penghijauan (TR) & Dekorasi/Perlengkapan Pelabuhan (PD)
+  yield 'Lingkungan terminal';
   const dekorasi = buildDekorasi(assets);
   root.add(dekorasi.group);
 
   // 7. Penanda opsional Alur Truk 3D (toggle dari UI tanpa membangun ulang Dunia)
+  yield 'Jalur dan simulasi';
   const routeOverlay = buildRouteOverlay();
   routeOverlay.group.visible = Boolean(opts.showRoutes);
   root.add(routeOverlay.group);
@@ -159,7 +179,7 @@ export function createDryBulkWorld(opts = {}) {
         sun.shadow.camera.updateProjectionMatrix();
         sun.shadow.camera.layers.enable(DETAIL_LAYER); // detail yang di-cull kamera tetap menghasilkan bayangan
         sun.target.position.set(25, 0, 10);
-        sun.position.set(280, 340, 200);
+        sun.position.copy(sun.target.position).addScaledVector(sunDirection, 610);
       }
       if (hemi) savedLight.hemiInt = hemi.intensity;
     },
@@ -213,6 +233,7 @@ export function createDryBulkWorld(opts = {}) {
     dispose,
     // Culling detail jarak jauh (dipanggil viewer tiap beberapa frame): mesh mungil yang tampil < ±2 piksel dipindah ke
     //   layer 1 (tidak digambar kamera, tetap ikut peta bayangan). pxFactor = (tinggi layar/2)/tan(fov/2). off=true → semua tampil.
+    forgetDetail(removed) { detailCull.forget(removed); }, // bagian yang sudah digabung Client
     updateDetailCull(camera, pxFactor, off = false) { detailCull.update(camera, pxFactor, off); },
     getSummary() {
       const totalInstances = Object.values(assets).reduce((sum, a) => sum + (a?.instanceCount ?? 1), 0);

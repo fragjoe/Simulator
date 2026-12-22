@@ -275,7 +275,9 @@ export default {
     // --- 4 Socket Wajib (spek/harbor-tug.md §8, di koordinat dunia melalui body) ---
     const yBowPush = spec.freeboard + spec.bowRise + 0.45;
     a.addSocket('bowPush', R, spec.loa / 2 + 0.45, yBowPush, 0, { type: 'push_contact' });
-    a.addSocket('bowTowFairlead', body, deck.positions.xStaple + 0.10, deck.positions.yLeadTop, 0, { type: 'tow_line' });
+    a.addSocket('bowTowFairlead', body, deck.positions.leadX, deck.positions.leadY, 0, { type: 'tow_line' });
+    const { windingR, bowClearance, bowRun, halfBeam } = deck.positions;
+    Object.assign(a.sockets.bowTowFairlead.userData, { windingRadius: windingR, bowClearance, bowRun, halfBeam });
     a.addSocket('aftTowHook', body, deck.positions.xAftHook, deck.positions.yAftHook, 0, { type: 'tow_line' });
     a.addSocket('portHullContact', R, 0, spec.freeboard, -spec.beam / 2 - 0.18, { type: 'hull_fender' });
 

@@ -9,7 +9,6 @@
 import * as THREE from 'three';
 
 const ROPE_R = 0.035;      // 📐 Ø 70 mm
-const TOW_R = 0.05;        // 📐 tali tunda HMPE/poliester Ø ±80 mm
 const NECK_R = 0.185;      // leher bollard Tee 100 t (src/assets/tambat/bollard) — eye melingkar pas
 const NECK_Y = 0.32;
 const ss = (x) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
@@ -197,48 +196,5 @@ export function createMooringLine({ ship, name, bollard, floorAt, mat, worldPare
       for (const m of [meshPre, meshBel]) { body.remove(m); m.geometry.dispose(); }
       worldParent.remove(span); worldParent.remove(eye); span.geometry.dispose(); eye.geometry.dispose();
     },
-  };
-}
-
-// Tali tunda: dari puncak towing staple tunda → (hampir tegak menempel lambung) → chock samping kapal → bollard dek.
-//   path = [staple, tepi luar chock, chock, bollard]; reach 0..1 = ujung bebas bergerak dari staple ke bollard
-//   (0 = tergulung di winch, 1 = terpasang penuh). Mengembalikan panjang tali yang keluar dari drum (m).
-export function createTowRope(parent, mat) {
-  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat);
-  mesh.name = 'sim:taliTunda'; mesh.visible = false; mesh.castShadow = false;
-  parent.add(mesh);
-  let lastKey = '';
-  const pts = [];
-  return {
-    set(path, reach, show, tension = 0.6, floorAt = () => 0) {
-      if (!show || reach <= 0.002) { mesh.visible = false; return 0; }
-      const [a, b, c, d] = path;
-      const key = path.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)}`).join('|') + `|${tension.toFixed(2)}|${reach.toFixed(3)}`;
-      let total = 0;
-      if (key !== lastKey) {
-        lastKey = key;
-        const L1 = a.distanceTo(b);
-        const horiz = Math.hypot(b.x - a.x, b.z - a.z);
-        const sag = L1 * (0.09 - 0.075 * Math.max(0, Math.min(1, tension))) * (L1 > 1e-3 ? horiz / L1 : 0);
-        const span = spanPoints(a, b, sag, floorAt, 24, []);
-        const full = [...span, c.clone(), ...linePts(c, d, 0.2)];
-        let len = 0;
-        const cum = [0];
-        for (let i = 1; i < full.length; i++) { len += full[i].distanceTo(full[i - 1]); cum.push(len); }
-        total = len;
-        const want = len * Math.min(1, reach);
-        pts.length = 0;
-        for (let i = 0; i < full.length; i++) {
-          if (cum[i] <= want) pts.push(full[i]);
-          else { const f = (want - cum[i - 1]) / (cum[i] - cum[i - 1]); pts.push(full[i - 1].clone().lerp(full[i], f)); break; }
-        }
-        if (pts.length >= 2) { mesh.geometry.dispose(); mesh.geometry = tubeGeo(pts, TOW_R); mesh.visible = true; }
-        else mesh.visible = false;
-      } else mesh.visible = true;
-      let out = 0;
-      for (let i = 1; i < pts.length; i++) out += pts[i].distanceTo(pts[i - 1]);
-      return out;
-    },
-    dispose() { parent.remove(mesh); mesh.geometry.dispose(); },
   };
 }

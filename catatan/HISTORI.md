@@ -1165,3 +1165,105 @@ Atas permintaan user untuk membangun gedung kantor staf pekerja pelabuhan dengan
 - **Uji:** sapuan STAF-1/2 maju & mundur 0 (sampel 0,25 m), setir tidak mentok; STAF-3 2 titik lama pada sampel 0,25 m (0 pada sampel 1 m, rute tidak diubah).
 - **Pelajaran:** titik akhir lintasan yang dipakai untuk berhenti/parkir harus diukur di sim (pose akhir), bukan dianggap sama dengan titik rencana; perbaikan inti yang dipakai semua kendaraan diuji A/B karena bisa menggeser alur lain.
 - **Uji akhir (exactEnd khusus staf):** `qc.mjs lalin` LULUS (Ramai muat s7 1047 t, bongkar s11 412 t, sama dengan sebelum); Ramai bongkar s7 420 t, diam terlama 154 dtk (= A/B lama) — truk tidak terpengaruh. `lalin penuh` dijalankan pada versi menyeluruh (LULUS, lihat atas), tidak diulang untuk versi khusus staf.
+- **Verifikasi susulan 📐 (versi khusus staf):** `qc.mjs lalin penuh` menghasilkan 8 skenario lengkap. Ramai suasana s11 gagal membuka tab Orca, sehingga perintah gabungan menandai 8 aturan gagal karena data kurang. Uji ulang s11 (900 dtk) lengkap: 1341 t, diam terlama 71,2 dtk, slot sesuai, pintu WHL/WHS terbuka penuh, tanpa error. Gabungan hasil: 9/9 tanpa tumpang-tindih, berhenti di kotak simpang, atau saling-tunggu. Diam terlama 162,8 dtk (<300). Uji alat A/B: tanpa tumpang-tindih dan alat pulang parkir. Sapuan: 5 gesekan lama. Patroli menyalip 2 kali tanpa tumpang-tindih.
+
+### §173. Percobaan merapikan manuver mundur Tipper di SH1–SH4 (21 Desember 2026)
+- **Lingkup 👤:** rapikan lompatan truk saat ganti arah pada temuan §172. Manuver ini milik Tipper R2 di bawah silo corong SH, sedangkan R1 menuju eco-hopper dermaga maju.
+- **Ukur 📐 (Orca, Ramai bongkar s7, 900 dtk):** versi awal 420 t. Saat mulai mundur gandar belakang meloncat hingga 1,50 m dan arah berubah 33,7°. Saat kembali maju lompatan 1,31 m.
+- **Percobaan:** aktifkan `exactEnd` pada lintasan maju/atret R2, sambung dengan busur 7,5 m (❓ di atas radius minimum Tipper sekitar 7,37 m), dan selesaikan berhenti tepat di titik sambung. 📐 Lompatan posisi <1 mm, perubahan arah saat masuk mundur sekitar 2,7°, sapuan 5 gesekan lama tanpa tambahan.
+- **Regresi 📐:** percobaan utama mencapai 486 t pada Ramai bongkar s7, tetapi s11 mencatat satu saling-tunggu (T-28 dan T-34, e46, detik 776). Uji penuh gagal LL-03 dan LL-07 dengan kejadian yang sama. Uji alat A/B dan salip lulus. Penyetelan lain memindahkan masalah (saling-tunggu e46, berhenti di kotak, atau diam >300 dtk) atau menurunkan tonase. Uji Viewer dan aset truk lulus, QC rutin terputus karena Orca, dan audit Dunia mencatat 22 error JS pada uji percobaan.
+- **Keputusan:** empat file kode/QC dikembalikan ke kondisi awal. Temuan §172 tetap `Baru`. Perbaikan berikutnya memerlukan pemeriksaan antrean e46 dan pengujian ulang R2 bersama alur keluar.
+
+### §174. Antrean e46 dan manuver mundur Tipper SH1–SH4 (21 Desember 2026)
+- **Diagnosis 📐:** ulang percobaan §173, Ramai bongkar s11. T-25 (R4) menyimpan giliran e46 sambil mengikuti T-33 (R1). T-33 tertahan oleh giliran T-25. Keduanya tidak memegang kotak simpang.
+- **Perbaikan:** antrean simpang melewati giliran lama penunggu yang sedang mengikuti kendaraan pemohon dan belum aktif meminta masuk. Pemeriksaan pemegang kotak, konflik lintasan, dan ruang keluar tetap berlaku. Manuver R2 memakai ujung lintasan tepat dan busur mundur 7,5 m (❓). QC sapuan ikut memeriksa sambungan lintasan untuk SH1–SH4 dari kedua jalur masuk.
+- **QC 📐 Orca:** `qc.mjs lalin penuh` lulus 11/11 aturan. Kesembilan skenario mencatat nol tumpang-tindih, berhenti di kotak, atau saling-tunggu. Uji alat A/B dan dua kali salip patroli tanpa tumpang-tindih. Lima gesekan sapuan lama, tanpa tambahan. Dibanding §172, Ramai bongkar s7 420 → 486 t dan s11 453 → 461 t. Normal suasana s7 833 → 786 t dan Normal muat s7 862 → 845 t.
+- **QC akhir 📐:** 20 pergantian lintasan tercatat, selisih posisi <1 mm, perubahan arah terbesar 2,7°. Viewer, Dunia WebGPU dan WebGL2, QC rutin 42/42 aset (189 konfigurasi), dan QC mendalam bulk-truck lulus.
+
+### §175. Gelombang laut Dunia (21 Desember 2026)
+- 👤 Air lebih hidup dengan gelombang, riak, kilau, warna dan buih. ❓ Asumsi visual di `src/dunia/gelombang.js` memakai tiga gelombang panjang pada kisi 4 m dan empat riak untuk pantulan. Kolam lebih tenang. Buih mengikuti garis pasang di empat ruas pemecah ombak.
+- 📐 Waktu memakai pembaruan Dunia agar Ombak & Radar dapat dijeda. Uji Orca WebGPU mencatat 6 pembaruan saat putar, 0 saat jeda dan 5 saat lanjut. Pada WebGPU dan WebGL2, warna piksel berubah setelah satu detik dan identik saat waktu diulang.
+- 📐 Viewer, Dunia kedua backend, pelampung 6/6 dan rutin 42/42 (189 konfigurasi, tiga kelompok setelah batas waktu Orca) lulus. Ada 7 peringatan sensor di luar air. Uji terpisah Dunia WebGPU dengan AO aktif sekitar 10,3 fps selama 30 frame, tanpa pembanding sebelum revisi. Belum QC visual.
+
+### §176. Fondasi tampilan Client dan biaya pembuatan truk (21 Desember 2026)
+- 👤 Rancangan [Client](../spek/fondasi-client.md) memisahkan kontrol klien dari Studio dengan satu sumber simulasi. Baru dicatat. Target kualitas dan urutan optimasi masih usulan.
+- 📐 Uji Orca pada satu Mac menghasilkan 580 geometri dan 128 material unik untuk 10 Tipper identik. Pembuatan total 695,6 ms. Kolam memakai ulang unit bebas, tetapi biaya saat menambah unit dan dampaknya pada waktu frame perlu diukur dalam simulasi. Terpal berubah bentuk dan urutan angka acak lalu lintas perlu dijaga saat berbagi geometri atau menyiapkan cadangan.
+
+### §177. Client lokal dan stabilitas awal (21 Desember 2026)
+- 👤 [Client](../client.html) memakai sumber Dunia dan skenario Studio. [Fondasi](../spek/fondasi-client.md) memuat kontrol, batas dan prioritas. Studio membangun modul secara sinkron, Client memberi jeda antarmodul. ❓ Batas tunggu 120 ms tiap jeda mencegah pembangunan bergantung sepenuhnya pada frame browser.
+- ❓ Lalu lintas Sepi, 10 truk pajangan dilewati, simulasi dimulai setelah 3,4 detik awal lalu lintas, kedua lambung disiapkan saat memuat. Tanpa AO dan peta bayangan. Kualitas otomatis menyesuaikan resolusi dan rentang indeks bagian kecil saat jauh, khusus Client.
+- 📐 Orca di Mac. Sampel pendek awal WebGPU dan WebGL2 sekitar 60 fps pada 45 frame setelah pemuatan dan 30 frame saat kapal dipanggil, tetapi ada jeda hingga 1,03 detik di awal. Tombol bongkar/muat, jeda, kualitas, kamera dan permintaan keberangkatan diuji. Panel muat pada lima ukuran layar 320–1366 px. Belum diuji secara visual, pada perangkat fisik lain atau sampai kapal selesai berangkat.
+- 📐 Uji ulang setelah batas tunggu mencatat halaman siap sekitar 47 detik pada mode bawaan dan 22,6 detik di WebGL2. Tombol merespons. Uji sesi lebih lama terhambat karena Orca menahan frame, termasuk 0 frame dalam 3 detik di halaman kontrol tanpa simulator. Belum ada jaminan 60 fps stabil.
+- 📐 Viewer, Dunia kedua backend, truk mendalam dan 42/42 aset (189 konfigurasi) lulus. Tujuh peringatan sensor aset di luar perubahan. QC dibagi kelompok setelah batas waktu Orca.
+
+### §178. Ketajaman Client dan perbandingan visual (21 Desember 2026)
+- 👤 Client terlihat buram. 📷 QC visual Orca pada kamera overview dan apron, sebelum, Studio, sesudah WebGPU dan WebGL2. Pada layar 1632×885 DPR 2, buffer awal Client 1288×699 menjadi 2040×1106. Atap, silo dan marka lebih jelas. Kamera 35° mengikuti Studio, cakupan lebih sempit dari 48°. Ujung bidang laut tetap tampak pada kedua halaman. Gambar lokal di `out/qc/{before,studio,after,gl}-{overview,apron}.png`.
+- ❓ Penghalusan tepi, ACES, pantulan langit, cahaya pengisi, peta bayangan statis 1024/2048 tanpa kapal dan alat bergerak. Detail jauh dipertahankan lebih lama. Batas piksel di [fondasi Client](../spek/fondasi-client.md). Studio tidak diubah.
+- 📐 Tab QC sekitar 1 frame/detik sebelum dan sesudah. Uji WebGPU di Orca dengan pemanggilan manual 12 frame per kelompok dan menunggu GPU selesai, kamera overview. Kelompok pertama 148–157 ms/frame. Setelah pemanasan Hemat 31–35 ms, Seimbang 34–38 ms, Tinggi 47–56 ms. Ini waktu gambar dalam uji singkat, bukan FPS interaktif. Belum uji HP fisik atau sesi panjang.
+
+### §179. Laut, awan dan cahaya sore di Dunia dan Client (21 Desember 2026)
+- 👤 Acuan TI-Europe, awan dan cahaya hangat. ❓ Tiga gelombang utama, 32 pola riak bertumpuk, awan prosedural bergerak, buih tetrapod dan kamera Cakrawala laut. Ombak awal 38%, rentang 0–100%. Hemat hanya memantulkan langit. Seimbang menggambar ulang bentuk utama kapal dan dermaga tiap 4 frame pada lebar 384 px, Tinggi tiap 2 frame pada lebar 768 px. Geometri dipakai bersama, material pantulan disederhanakan.
+- 📷 Pemeriksaan udara, dermaga, cakrawala dan kapal di Orca. Koreksi sumbu vertikal pantulan dan perluas laut di luar batas darat. Hasil di `out/qc/final-sea-*.png`. Tepi darat masih lurus dan ada pita terang dekat cakrawala. Kelanjutan garis pantai masih usulan.
+- 📐 Viewer, Dunia WebGPU dan WebGL2, pelampung 6/6 dan rutin 42/42 (189 konfigurasi) lulus, tujuh peringatan sensor aset. Uji piksel kedua backend memastikan pantulan dan ombak mengubah gambar, waktu identik menghasilkan nol perubahan. Uji manual WebGPU kamera kapal Seimbang 20 frame per kelompok, 9,5–12,3 ms/frame dengan gambar pantulan dan 9,5–10,2 ms saat gambar pantulan dilewati. Ukuran tab berubah saat pengujian mode. Belum ada kesimpulan FPS stabil lintas perangkat.
+
+### §180. Sambungan pelabuhan, desa dan laut (21 Desember 2026)
+- 👤 Pertahankan fasilitas pelabuhan asli. Di luar pagar hanya rumah desa sederhana tanpa gedung tinggi, gudang atau tangki tambahan. Warna rumput harus menyambung.
+- 📐 Sabuk rumput selatan di daratan.js berakhir di Z = −214. Pesisir memakai tekstur warna dan relief yang sama, UV dunia tiap 18 m dan tinggi yang sama di batas. Gradasi dihitung pada titik permukaan. Semak disebar berkelompok di luar jalur kendaraan.
+- ❓ Desa, jalur luar, lereng pantai, pulau dan tiga kapal jauh adalah latar prosedural. Jalan tambahan tidak mengubah rute simulasi. Kapal latar mengikuti pasang. Profil pantai yang sama mengatur buih dan air dangkal.
+- Kamera **Pesisir desa** dan **Jalan desa** di Studio serta Client. Beban tambahan 221.896 segitiga sebelum pemilihan detail. Pohon berulang memakai instancing dan pengurangan detail berdasarkan jarak. Uji singkat Orca bervariasi, belum menjadi jaminan untuk sesi panjang atau perangkat lain.
+- QC Orca lulus untuk Dunia WebGPU dan WebGL2, Viewer, TR mendalam dan 42 aset dalam 189 konfigurasi. Tujuh peringatan geometri pada aset lain. Tampilan desa, pesisir dan cakrawala diperiksa di Client 1600 × 900.
+
+### §181. Usulan gerak kapal dan respons air (22 Desember 2026)
+👤 Catatan di temuan.md membedakan gerak badan kapal dari jejak air. ❓ Uji kapal kecil dan besar pada ombak yang sama, kapal curah kosong dan penuh, lalu maju, belok, mundur, berhenti dan sandar. Periksa gelombang sisa di dekat dermaga dan beban Client. Kisaran sentimeter dan derajat dalam diskusi masih asumsi visual. Belum ada perubahan simulasi atau aturan aktif.
+
+### §182. Uji gerak armada dan jejak air (22 Desember 2026)
+- 👤 §181 diuji di Dunia dan Client. Di Client, buka Kualitas → Gerak dan jejak kapal untuk membandingkan. Status usulan aturan tetap Baru.
+- 📐 Panjang, lebar dan muatan dari aset. ❓ Naik turun, oleng dan anggukan mengikuti waktu lingkungan, besar ombak, ukuran, kecepatan dan muatan. Kecepatan rendah meredam gerak sebagai pendekatan saat sandar. Kamera dan jalur navigasi tetap terpisah dari kemiringan badan.
+- ❓ Satu peta tekstur 512 × 1024 mengikuti lintasan simulasi. Jejak bertahan hingga 16 detik simulasi untuk kapal layanan dan 32 detik untuk kapal besar. Tongkang tanpa pusaran baling-baling sendiri. Pantulan sederhana terbatas pada dua dinding dermaga. Kapal latar tidak ikut sistem ini.
+- Uji profil terkontrol di Orca pada ombak 38% selama 60 detik virtual saat diam. Simpangan vertikal maksimum kapal curah penuh 1,18 cm, tongkang penuh 1,96 cm, tunda 5,24 cm dan pandu 7,55 cm. Uji jejak lurus masih mendeteksi pusaran 6 detik setelah berhenti, hilang setelah 35 detik. Jejak berbalik ketika mundur. Ini hasil model visual, belum validasi hidrodinamika.
+- QC Orca lulus untuk Dunia WebGPU/WebGL2, Viewer, 42 aset (189 konfigurasi) dan audit mendalam 5 jenis kapal. Pemeriksaan kapal curah kini memverifikasi 16 titik tunda tambahan berdasarkan nama, sisi dan jenis.
+- Client 1600 × 900, uji singkat aktif/mati/mati/aktif. WebGPU saat masuk alur 9,8/9,4/9,4/9,6 ms per frame. WebGL2 menghadap peron muat 49,8/51,2/56,5/54,7 ms pada Seimbang. Hemat di resolusi sama 54,4/48,5/59,8/52,3 ms. Menonaktifkan efek mengosongkan peta, shader air tetap sama. Performa sudut padat dan sesi panjang masih terbuka.
+
+### §183. Aturan seluruh sistem tali (22 Desember 2026)
+- 👤 Dua gambar HT dan K dicatat sebagai REF-048. Temuan dipromosikan menjadi `R-ROPE-01` untuk seluruh proyek, termasuk tambat, tunda, sling dan kabel angkat. Urutan lempar hanya berlaku pada mekanisme yang memakai lemparan.
+- Aturan, butir QC 14, empat panduan kerja dan templat spek diselaraskan. Implementasi tunda masih perlu revisi pada jalur pengarah, lilitan drum dan tiang kembar, animasi, serta pemakaian ulang geometri. Peluang komponen bersama untuk bentang tali dinamis di src/komponen/ belum diekstrak.
+
+### §184. Tali kapal tunda HT ke kapal curah K (22 Desember 2026)
+- 👤 REF-048 dan R-ROPE-01. Spiral pada dua drum, tali keluar dari lapisan teratas satu drum, melewati bukaan besi haluan dan chock samping K. Orientasi soket mengikuti arah komponen. Putaran drum mengikuti perubahan panjang luar dibagi keliling efektif.
+- ❓ Diameter visual 80 mm. Ujung melambung, masuk lewat pengarah, membentuk dua lilitan pada pasangan tiang lalu menegang. Saat lepas, tali mengendur dan ditarik tanpa lemparan kedua. Gerak relatif memberi ayunan teredam. Batas halusan di haluan mengikuti ukuran pagar. Model ini kinematik, tanpa perhitungan gaya tarik untuk navigasi atau perubahan jumlah lapisan gulungan.
+- Geometri dinamis di `src/sim/tali-tunda.js` memakai ulang satu tabung per tali, maksimal teramati 3.140 segitiga per tali. Uji Orca terkontrol 1.200 langkah kedua sisi tanpa kesalahan, 0 penggantian geometri. Rata-rata CPU pembaruan satu tali sekitar 0,056 ms dibanding 0,363 ms sebelumnya, di luar render. Pemeriksaan dekat Client skenario A WebGPU dan B WebGL2 mencakup lempar, drum, ikatan, kendur dan lepas.
+- Audit khusus HT kini memeriksa posisi terhadap chock, dimensi pengarah, nilai hingga, pemakaian ulang geometri dan pembersihan. Lulus 4 konfigurasi HT serta audit mendalam K. Peluang menyatukan tabung dinamis dengan tali tambat dermaga di src/komponen/ masih terbuka.
+- QC lanjutan lulus di Viewer, Dunia WebGPU/WebGL2, 42 aset (189 konfigurasi), lalu lintas cepat dan penuh. Tujuh peringatan sensor lama pada aset lain tetap tercatat.
+
+### §185. Buih di garis air kapal (22 Desember 2026)
+- 👤 Ganti garis perkiraan lebar lambung §182 dengan profil dari irisan geometri asli kapal aktif. QC dibatasi pengguna pada efek yang berubah. Kapal dekorasi jauh di luar cakupan.
+- 📐 Penampang dihitung sekali sebelum pemilihan detail. Shader memakai posisi permukaan laut dalam koordinat badan, termasuk sarat dan oleng. Profil yang sama dipakai ulang untuk kapal sejenis dengan dimensi dan sarat awal identik.
+- ❓ Pendekatan simetris 24 lapis, 256 × 48 sampel per lapis. Lebar buih, gelembung, perubahan pantulan, bayangan kontak dan pita lembap pada cat merupakan efek visual. Jejak belakang tetap memakai riwayat gerak. Sakelar Gerak dan jejak kapal mematikan efek tambahan.
+- QC khusus buih di Orca mencakup profil K, N, PB, HT dan A. Pada K, kamera dekat diperiksa pada sarat 13,45 dan 7,92 m. Waktu gambar WebGPU pada haluan 1600 × 900 Seimbang dalam tiga kelompok singkat 12,4 / 13,4 / 14,8 ms dibanding 14,4 / 14,8 / 17,9 ms sebelum perubahan. Hasil ini hanya berlaku untuk sesi uji tersebut.
+- QC WebGL2 khusus buih pada kapal tunda diam memperlihatkan buih tipis saat ombak 38%, hilang saat efek dimatikan dan lebih tebal pada 85%. Log akhir WebGPU dan WebGL2 tanpa galat shader.
+
+### §186. Bayangan dua peta di Client (22 Desember 2026)
+- 👤 Dicoba di Client dahulu agar perubahannya terlihat. Terinspirasi Low Sun, yang memisahkan peta bayangan agar tidak menggambar semuanya tiap frame.
+- 📐 `src/dunia/bayangan.js`: bangunan memakai peta beku (layer 2), benda bergerak memakai peta yang diperbarui tiap frame (layer 3), digabung dengan nilai tergelap. Truk sebelumnya tidak melempar bayangan sama sekali, juga di Studio. `optimasi.js` kini hanya menukar layer 0 dan 1 agar tanda bayangan tidak terhapus.
+- 📐 Orca, Mac M3, kamera umum 2040 × 1106, tanpa kapal besar. WebGPU beku 25–29 ms, benda bergerak 28–30 ms, seluruh peta diperbarui 40–44 ms. WebGL2 22 / 26–28 / 35–39 ms. Perintah gambar 3.666 / 4.268 / 6.290. Versi lama yang diuji berdampingan 24 ms beku dan 36 ms bila seluruh peta diperbarui.
+- 📐 Audit 1.800 detik simulasi, skenario A dan B, menemukan pintu gudang di peta diam, lalu dipindahkan. Tersisa kepala turbin atap yang berputar di tempat dan bendera yang bergoyang kecil.
+- **Pelajaran:** uji waktu harus dibandingkan bergantian pada saat yang sama. Beban program lain sempat membuat angka naik dua kali lipat.
+- ❓ Belum: ketajaman bayangan dekat (sekitar 36 cm per titik), PC Windows, HP, dan pemasangan di Studio.
+
+### §187. Teknik Low Sun di Client (22 Desember 2026)
+- 👤 Studio dicatat dahulu, Client dimaksimalkan dari analisis Low Sun. Bayangan Studio masih menggambar ulang seluruh peta tiap frame.
+- 📐 Penahan di kamera umum adalah prosesor yang menyiapkan perintah gambar. Mengecilkan piksel tidak menolong. `src/client/gabung.js` menggabungkan 4.848 bagian per petak 100 m, atau per bagian bergerak untuk crane, hopper dan palang. Warna, kasar, logam dan nyala disimpan di titik mesh. Perintah gambar kamera umum 3.723 → 1.632, gerbang 575 → 411, crane 575 → 340. Kapal tidak digabung karena buihnya memakai lambung asli.
+- 📐 Bukti: segitiga tetap 9.238.010, dunia asli dan gabungan berjalan identik selama 234 detik, dan skenario A dan B lengkap (1.126 detik) tidak menemukan bagian yang salah digabung.
+- 📐 `detail.js` memakai 13 tingkat (semula 4), termasuk untuk fender dan kerucut. `bayangan.js` menambah peta dekat 40, 80 atau 130 m (4–13 cm per titik, peta luas 36 cm). Riak laut yang hilang dari jauh menjadi kasar permukaan. `irama.js` memilih laju yang sanggup dijaga, minimal sekitar 30 fps.
+- 📐 Mac M3, satu frame penuh, versi lama dan baru bergantian: waktu prosesor kamera umum 24,5–25,2 → 16,2–17,4 ms. Waktu total hanya 29,6–30,8 → 26,8–30,0 ms karena beban pindah ke kartu grafis (sekitar 8 juta segitiga). Diukur sebelum 13 tingkat detail dipasang. Ukuran ulang versi akhir tidak adil karena Mac sedang penuh (Premiere, swap 6 GB).
+- **Pelajaran:** Material Three.js selalu membawa objek `defines`, jadi pembanding isi material harus membacanya. Loop yang dipanggil manual tidak menaikkan nomor frame, sehingga bayangan tampak basi padahal kodenya benar.
+- ❓ Belum: LOD segitiga bangunan dan silo, bayangan Studio, PC Windows, HP, dan sesi panjang.
+
+### §188. Latar luar pelabuhan disederhanakan (22 Desember 2026)
+- 👤 Rumah desa, jalan desa dan kapal hias di tengah laut dihapus. Pohon dibuat jarang dan pulau kecil disisakan beberapa.
+- 📐 `src/dunia/pesisir.js` dipakai bersama, jadi berlaku di Studio dan Client. Tiga jalan desa, seluruh rumah dan tiga kapal hias dihapus. Pulau 6 → 3. Percobaan letak pohon 3.850 → 1.100, bakau 425 → 130 per sisi, semak 132 → 45, jarak palem 17 → 34 m. Jalan akses gerbang tetap karena dilalui truk. Pohon di dalam area pelabuhan tidak diubah.
+- Kamera "Jalan desa" dihapus dan "Pesisir desa" menjadi "Pesisir".
+
+### §189. Pemecah ombak dihapus dari Dunia (22 Desember 2026)
+- 👤 Pemecah ombak dihapus. 📐 Empat ruas tetrapod di z 325 beserta buihnya hilang dari Studio, Client dan Blueprint. Aset P tetap ada di katalog.
+- Rute kapal tidak diubah. Kapal tetap memakai alur di antara pelampung, dan kapal layanan masih menghindari area bekas pemecah ombak (`LAND` di `kapal-layanan.js`).

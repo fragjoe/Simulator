@@ -2344,16 +2344,6 @@
         ctx.fillStyle = '#091f35';
         ctx.fillRect(pSea.sx, pSea.sy, pQuay.sx - pSea.sx, pQuay.sy - pSea.sy);
 
-        for (const bw of [
-          { x: 275, z: 325, w: 129.6, d: 22 }, { x: 148, z: 325, w: 129.6, d: 22 },
-          { x: -120, z: 325, w: 120, d: 22 },  { x: -235, z: 325, w: 114, d: 22 },
-        ]) {
-          drawWorldRect(bw.x, bw.z, bw.w, bw.d, '#25394f', '#476b8f', 1.2);
-        }
-        if (view.scale >= 0.7) {
-          drawPillLabel(210, 325, 'BREAKWATER BARAT', { fontSize: 9, color: '#94a3b8' });
-          drawPillLabel(-175, 325, 'BREAKWATER TIMUR', { fontSize: 9, color: '#94a3b8' });
-        }
         for (const bz of [340, 385, 430]) {
           for (const [bx, col] of [[75, '#ef4444'], [-55, '#22c55e']]) {
             const p = worldToScreen(bx, bz);

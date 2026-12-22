@@ -44,7 +44,7 @@ Simulator 3D industri maritim/pelabuhan dengan **Three.js murni prosedural**: se
 | **Tali tunda ke bitt kapal + perbaikan visual/sim (§163):** tali nyantol drum winch → staple → chock → bitt tunda sepanjang dorong/tarik, digulung habis sebelum tunda pulang; jembatan timbang kebal cull jarak jauh; patroli tak lewat W_out; terpal 1,5 dtk; parkir MHC grab terangkat; buritan tunda (winding transom) diperbaiki; pengaman anti-deadlock alat/kendaraan | §163 |
 | **Dunia anti-stuck & sandar realistis:** tombol pemicu apa pun tidak mengunci dunia (koridor alat lokal, antre permintaan, batal = kapal sandar lalu berangkat); truk wajib sudah di bawah eco-hopper sebelum capit menuang; antre searah 2 m; pandu/tunda halus; tali tambat krem Ø 70 mm lewat bitt angka-8 → chock → eye di bollard | §161 |
 | **Dunia tunggal mengalir (`base`):** satu menu Dunia; kapal masuk/keluar hanya lewat tombol pemicu (hujan nanti juga tombol); FC & kapal bongkar barat dihapus (dirumuskan ulang nanti); 2 MHC capit kuning parkir kotak merah dekat VTS, eco-hopper di kotak kuning; "1×" = laju lama 2× | §160 |
-| **QC terpadu di browser Orca (+ visual opsional):** seluruh QC rutin (incl. 4 sensor geometri melayang/tabrakan/tenggelam/normal), mendalam `aset/`, Dunia, & Viewer jalan lewat `node tools/qc/qc.mjs`; QC visual 6 sudut & *zoom* (`qc.mjs visual <kode>`) ditawarkan opsional sesuai permintaan user | §110–112 |
+| **QC terpadu di browser Orca (+ visual opsional):** seluruh QC rutin (incl. 4 sensor geometri melayang/tabrakan/tenggelam/normal), mendalam `aset/`, Dunia, & Viewer jalan lewat `node tools/qc/qc.mjs`, **dipilih sesuai isi perubahan** (`pilih-qc.md`, §192); QC visual 6 sudut & *zoom* (`qc.mjs visual <kode>`) ditawarkan opsional sesuai permintaan user | §110–112 |
 
 ## 4. Keputusan yang belum diambil / menunggu langkah
 - **Mesin render (selesai dimigrasikan):** viewer utama kini berjalan di **WebGPU + TSL (Three.js `0.187`)** dengan fallback WebGL2 otomatis (`?forceWebGL=1`); dilarang menulis GLSL kustom. Sisa evaluasi: verifikasi visual di Mac kantor saat dipakai nanti. (§49–50, §56, §106–107)
@@ -75,7 +75,7 @@ tools/render/ · tools/spike/      kerangka render & spike WebGPU (webgpu.html/j
 profil/                          profil-proyek.md
 skills/inti/_bersama/            peta-skill.md, label-asal.md, aturan-anti-slop.md, konvensi-penamaan.md, anggaran-performa.md, daftar-cek-qc.md
 skills/inti/<skill>/SKILL.md     pencatat-referensi, spesifikasi-aset, bangun-aset, qc-anti-slop (stabil, disinkronkan saat ada aturan baru)
-pengetahuan/                     lingkup.md, model-domain.md, taksonomi.md, standar-jalan-trotoar.md, domain/curah-kering.md
+pengetahuan/                     lingkup.md, model-domain.md, taksonomi.md, standar-jalan-trotoar.md, performa-dunia.md, domain/curah-kering.md
 referensi/                       katalog.md (templat + indeks), kartu/*.md (kartu REF per aset)
 spek/                            TEMPLAT-SPEK.md, dunia-curah-kering.md, adegan-curah-kering.md (+ spek per aset)
 catatan/                         HISTORI.md, HISTORI-arsip-01-55.md, glosarium.md, TEMUAN-blender-skills.md, temuan.md
@@ -90,7 +90,7 @@ catatan/                         HISTORI.md, HISTORI-arsip-01-55.md, glosarium.m
 ## 7. Urutan langkah berikutnya (disetujui sebagai rencana, tiap langkah tetap menunggu instruksi user)
 
 **Tahap A: fondasi kerja**
-1. ✅ Folder proyek + git + GitHub privat (`Simulator`).
+1. ✅ Folder proyek + git + GitHub publik (`Simulator`, §191).
 2. ✅ Uji coba & migrasi **WebGPU + TSL (Three.js `0.187`)** → viewer utama dimigrasikan (`WebGPURenderer`, `RenderPipeline` GTAO+Denoise TSL, fallback WebGL2 otomatis, `TransformControls.getHelper()`). Lulus 100% uji RTX 5060 Ti, fallback WebGL2, `qc-batch-awal.mjs`, & `qc-dunia-adegan.mjs` (`0` error). (§56, §106–107)
 
 **Tahap B: struktur proyek** (§50–51, §57–60)
@@ -114,7 +114,7 @@ catatan/                         HISTORI.md, HISTORI-arsip-01-55.md, glosarium.m
 22. **JV · Kapal Tanker Jahre Viking** (REF-042, §129–130) memiliki empat preset, muatan 0–100%, radar, dua derek dan jangkar. QC rutin 37/37 dan uji JV lulus. [QC visual](out/qc/visual/jv/laporan.html) masih menemukan masalah tangga serta perbedaan detail dek. Uji coba img2threejs khusus JV. QC Dunia masih gagal pada urutan VTS dan gudang di kedua backend.
 23. ✅ **Simulasi Lalu Lintas & Sandar Kapal** (folder *Simulasi*): truk R1–R6 + ATRET + patroli + staf, skenario A/B 9 fase lewat tombol pemicu (anti-stuck), kapal berdinamika + tunda, 2 MHC + 2 hopper dari/ke parkir, truk siap di bawah hopper, palka bergantian, palang per lajur, tali tambat krem. Belum: lampu, flatbed, LOD, tombol hujan, FC/kapal barat baru. **Menunggu QC visual user.** (§158–161)
 24. **Laut dan pesisir (§175, §179–180)** dilengkapi ombak, buih, awan, cahaya sore dan pulau. 👤 Rumah, jalan desa dan kapal hias dihapus, pohon dan pulau dikurangi (§188). Kamera Cakrawala laut dan Pesisir tersedia di Studio dan Client. Gerak dan jejak kapal §181–182. Buih mengikuti penampang lambung dan sarat (§185).
-25. 👤 [Client](index.html) di halaman utama, [Studio](studio/index.html) di `/studio/` (§190), dengan tombol kapal, kamera, jeda dan kualitas otomatis. [Fondasi](spek/fondasi-client.md) §176–182. Bayangan tiga peta, penggabungan bagian diam dan irama frame §186–187. 👤 Bayangan Studio dicatat dulu, belum dipasang. Uji lintas perangkat masih terbuka.
+25. 👤 [Client](index.html) di halaman utama, [Studio](studio/index.html) di `/studio/` (§190), dengan tombol kapal, kamera, jeda dan kualitas otomatis. [Fondasi](spek/fondasi-client.md) §176–182. Bayangan tiga peta, penggabungan bagian diam dan irama frame §186–187. [Performa](pengetahuan/performa-dunia.md) §191. 👤 Bayangan Studio dicatat dulu, TAA ditunda. Uji lintas perangkat masih terbuka.
 
 **Alat bantu QC:** 🔄 **Mode Edit Viewer** (§93, §151): Mode Edit Aset (gizmo, tarik sisi, pengaman melayang/tembus, Salin prompt) & Mode Edit Pelabuhan (geser/putar + **Tambah/Duplikat/Hapus** 42 aset katalog & preset, klik-taruh di 3D/tengah kamera, simpan `localStorage`, Salin perubahan) lulus QC WebGPU & WebGL2; versi 2 menyusul (manusia patokan, overlay foto, sapu joint, ukur jarak). **Menunggu QC visual user.**
 **Aturan aset dan simulasi.** Empat panduan inti mengikuti aturan bersama. Lalu lintas `R-SIM-02` (§168–172). Seluruh sistem tali `R-ROPE-01` (§183, REF-048). Tali tunda HT ↔ K direvisi (§184), termasuk drum, lemparan, lilitan dan pelepasan.

@@ -9,7 +9,9 @@ Balas user dalam **bahasa Indonesia sederhana**. User awam 3D dan **tidak mengub
 ## 1. Aturan kerja (wajib)
 - **Jangan bertindak tanpa instruksi.** Jangan langsung mengerjakan revisi atau langkah berikutnya. Usulkan dulu, lalu tunggu "ya / lanjut / kerjakan" dari user.
 - **Kerjakan hanya yang diminta.** Kode QC seperti `P:crestRoad` atau `C:rightDoor › lockRod` berarti hanya bagian itu.
-- **Verifikasi lewat teks di browser Orca** (tanpa Chromium/Playwright terpisah): jalankan seluruh QC (rutin + 4 sensor geometri, mendalam `aset/`, Viewer, Dunia WebGPU/WebGL2) via **`node tools/qc/qc.mjs`** + `cek-dokumen.mjs`. Mode **QC visual multi-sudut & *zoom*** (`qc.mjs visual <kode>`) hanya sebagai **penawaran opsional** bila user meminta. Jangan ganggu tab viewer user.
+- **Verifikasi lewat teks di browser Orca** (tanpa Chromium/Playwright terpisah): pilih QC **sesuai isi perubahan** dari tabel `skills/inti/_bersama/pilih-qc.md`, jalankan via **`node tools/qc/qc.mjs`** + `cek-dokumen.mjs`.
+  - Revisi bentuk satu aset cukup QC aset itu (hitungan detik). `lalin penuh` (±40 menit) hanya untuk perubahan `src/sim/` atau bila user meminta.
+  - Mode **QC visual multi-sudut & *zoom*** (`qc.mjs visual <kode>`) hanya sebagai **penawaran opsional** bila user meminta. Jangan ganggu tab viewer user.
 - **Tandai sumber** setiap bentuk, ukuran, atau fakta: 📷 gambar referensi, 📐 standar/datasheet, 👤 pengalaman user, ❓ asumsi. Asumsi juga ditandai di komentar kode (`// ❓ asumsi: …`).
 - **Pertanyaan berulang:** jika user bertanya hal yang mekanismenya sudah pernah dibahas, sebutkan dulu bagian HISTORI-nya dan benang merahnya.
 - **Jujur soal hasil:** laporkan yang gagal atau belum dicek. Jangan menulis "sudah jalan" tanpa bukti.

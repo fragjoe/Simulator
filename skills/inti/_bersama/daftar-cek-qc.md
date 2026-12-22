@@ -19,6 +19,8 @@ Urutan kerja: **primer → sekunder → tersier**. Jangan menambah detail tersie
 
 ---
 
+> **Mulai dari [pilih-qc.md](pilih-qc.md):** jalankan hanya QC yang cocok dengan isi perubahan.
+
 ## Bagian A — Cek Teknis / Teks (Oleh Agen)
 
 Jalankan pengecekan koordinat, *bounding box*, dan struktur kode sebelum menyerahkan aset ke user:

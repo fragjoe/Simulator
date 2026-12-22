@@ -1271,3 +1271,16 @@ Atas permintaan user untuk membangun gedung kantor staf pekerja pelabuhan dengan
 ### §190. Client di halaman utama, Studio di /studio/ (22 Desember 2026)
 - 👤 Client menjadi `index.html`, Studio menjadi `studio/index.html`. `client.html` mengalihkan ke halaman utama. Skrip QC membuka `/studio/index.html`.
 - 📐 Diuji di bawah alamat `/Simulator/` seperti GitHub Pages: ketiga alamat memuat tanpa file gagal. GitHub Pages menerbitkan isi branch `main`.
+
+### §191. Studi Low Sun dirangkum dan Client tayang (22 Desember 2026)
+- 👤 Temuan obrolan yang belum tercatat dijadikan pengetahuan: [performa-dunia.md](../pengetahuan/performa-dunia.md). Isinya hasil ukur awal, teknik yang dipakai atau belum, status bagian tak terlihat, dan cara mengukur.
+- 👤 TAA ditunda. Pemecahan benda berulang per area dan pembuangan bagian dalam baru usulan.
+- 📐 Client tayang di `https://fragjoe.github.io/Simulator/`, Studio di `/studio/` (huruf S besar wajib). Diperiksa langsung dari internet tanpa berkas gagal. Pemuatan pertama sekitar 30 detik di Mac, berikutnya sekitar 4 detik.
+- 📐 Repo dan kedua halaman **publik**, dan push ke `main` langsung menayangkan perubahan. Akses terbatas untuk klien memerlukan tempat lain. Simpan preset hanya berjalan lewat `serve.py`.
+- 📐 Setelah latar dan pemecah ombak dihapus, Dunia berisi 9.340.326 segitiga dan 7.401 mesh. Dampak kecepatannya belum diukur.
+- **Pelajaran:** halaman di subfolder tidak boleh memakai alamat relatif terhadap halaman untuk data. Pakai `new URL(..., import.meta.url)`, dan uji di bawah `/Simulator/`. Selisih baris Git yang besar bisa hanya akhir baris CRLF, jadi periksa dengan `git diff --ignore-space-at-eol`.
+
+### §192. QC dipilih sesuai isi perubahan (22 Desember 2026)
+- 👤 Revisi satu aset pernah memakan QC lebih dari 50 menit. Penyebab yang paling mungkin adalah `AGENTS.md` yang menyuruh menjalankan "seluruh QC", sehingga `lalin penuh` (±40 menit, 13 uji berurutan) ikut jalan. Log sesi itu tidak tersedia.
+- 📐 Diukur di Mac M3: `FL` rutin 3 dtk dan mendalam 2 dtk, `K` rutin 6 dtk. Seluruh 42 aset (`semua`) 29 dtk, Viewer 2 dtk. QC Dunia 33 dtk saat Mac longgar, sampai 384 dtk saat sibuk.
+- Tabel pilihan ada di `skills/inti/_bersama/pilih-qc.md`. Tidak ada uji yang dihapus. ❓ Menjalankan beberapa uji `lalin penuh` bersamaan belum dicoba.

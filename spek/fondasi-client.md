@@ -1,8 +1,8 @@
 # Fondasi tampilan Client
 
-22 Desember 2026 · Versi lokal · HISTORI §176–182, §185–190
+22 Desember 2026 · Tayang di [GitHub Pages](https://fragjoe.github.io/Simulator/) · HISTORI §176–182, §185–191
 
-👤 Tujuannya agar klien bisa membuka pelabuhan, memanggil kapal, dan mengikuti operasi dengan lancar dari berbagai perangkat. Studio tetap tersedia untuk mengembangkan dan menguji aset. Versi pertama tersedia lokal. Sasaran performa tetap usulan. Belum dipublikasikan.
+👤 Tujuannya agar klien bisa membuka pelabuhan, memanggil kapal, dan mengikuti operasi dengan lancar dari berbagai perangkat. Studio tetap tersedia untuk mengembangkan dan menguji aset. Client dan Studio sudah tayang untuk umum (§191). Sasaran performa tetap usulan. Hasil ukur dan teknik ada di [performa-dunia.md](../pengetahuan/performa-dunia.md).
 
 ## Yang tersedia sekarang (§177–182)
 
@@ -10,8 +10,8 @@
 
 - **Kapal** memanggil kapal bongkar atau muat dengan preset Dunia. Kamera mengikuti operasi. Tombol keberangkatan mengirim permintaan ke simulasi. Jika masih mendekat, kapal akan sandar dahulu.
 - **Kamera** menawarkan tampak umum, ikuti operasi, dua dermaga, silo, gerbang, **Cakrawala laut** dan **Pesisir**. Jalan akses, pohon jarang dan tiga pulau di luar pelabuhan adalah latar visual (§188). Geser dengan tetikus atau sentuhan untuk melepaskan kamera dari mode ikuti.
-- **Kualitas** tersedia dalam mode Otomatis, Hemat, Seimbang dan Tinggi. ❓ Client mulai dengan lalu lintas Sepi, dengan penghalusan tepi, pantulan langit prosedural, bayangan dua peta (§186) dan tanpa AO. Kualitas menyesuaikan resolusi dan detail kecil. Layar sentuh dengan penunjuk kasar mulai di Hemat. ❓ Batas piksel Hemat, Seimbang dan Tinggi masing-masing 1,5, 2,4 dan 4,2 juta. Sudut kamera 35° mengikuti Studio.
-- **Kualitas → Gerak dan jejak kapal** mengaktifkan atau mematikan goyangan, buih di garis air, efek cat basah dan jejak armada simulasi. Buih mengikuti bentuk lambung, sarat, tinggi ombak, arah belok dan kecepatan (§185). Saat dimatikan, riwayat jejak dihapus. Setelah dinyalakan, jejak baru terbentuk selama kapal bergerak. Kapal latar tetap hanya mengikuti pasang.
+- **Kualitas** tersedia dalam mode Otomatis, Hemat, Seimbang dan Tinggi. ❓ Client mulai dengan lalu lintas Sepi, dengan penghalusan tepi, pantulan langit prosedural, bayangan tiga peta (§186–187) dan tanpa AO. Kualitas menyesuaikan resolusi dan detail kecil. Layar sentuh dengan penunjuk kasar mulai di Hemat. ❓ Batas piksel Hemat, Seimbang dan Tinggi masing-masing 1,5, 2,4 dan 4,2 juta. Sudut kamera 35° mengikuti Studio.
+- **Kualitas → Gerak dan jejak kapal** mengaktifkan atau mematikan goyangan, buih di garis air, efek cat basah dan jejak armada simulasi. Buih mengikuti bentuk lambung, sarat, tinggi ombak, arah belok dan kecepatan (§185). Saat dimatikan, riwayat jejak dihapus. Setelah dinyalakan, jejak baru terbentuk selama kapal bergerak.
 - **Kualitas → Bayangan benda bergerak** mengaktifkan atau mematikan bayangan kapal, kendaraan, alat dermaga, palang dan pintu gudang. Bayangan bangunan tetap tampil (§186). Saat kamera dekat, Seimbang dan Tinggi menambah peta bayangan tajam di sekitar titik pandang (§187).
 - **Kualitas → Ombak** mengatur kekuatan gelombang 0–100% (❓ awal 38%). Di 0% gelombang panjang berhenti meninggi tetapi riak halus tetap ada. Hemat memantulkan langit dan cahaya. Seimbang menambah pantulan bentuk besar kapal dan dermaga setiap empat frame, Tinggi menambah detail setiap dua frame. Mode Otomatis mengikuti tingkat aktif.
 - 📐 Saat memuat, `src/client/gabung.js` menggabungkan 4.848 bagian diam atau kaku. Aset baru yang bergerak tanpa sendi, atau lampu yang berganti warna, harus ditambahkan ke `MOVING` atau `LAMPS` di file itu (§187).

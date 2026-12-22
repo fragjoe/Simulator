@@ -10,7 +10,7 @@
 - Skrip QC terpadu di `tools/qc/` (pintu tunggal `qc.mjs` di browser bawaan Orca, `lib/`, `aset/<slug>.mjs`, dan `cek-dokumen.mjs`).
 
 ## 3. Langkah
-1. Jalankan seluruh verifikasi QC lewat **browser bawaan Orca** (tanpa Chromium/Playwright terpisah, otomatis membuka & menutup tab latar belakang tanpa mengganggu tab viewer milik user):
+1. Pilih QC dari tabel `skills/inti/_bersama/pilih-qc.md` sesuai isi perubahan, lalu jalankan lewat **browser bawaan Orca** (tanpa Chromium/Playwright terpisah, otomatis membuka & menutup tab latar belakang tanpa mengganggu tab viewer milik user):
    - QC rutin aset (geometri, Box3, faceting, joint, demo, socket, deterministik, error konsol + 4 sensor otomatis: anti-melayang, tabrakan zona terlarang, detail tenggelam, *outward loft*): `node tools/qc/qc.mjs <kode>` (atau `box3` / `faceting`).
    - QC mendalam khusus aset (pairwise, kolong, pose ekstrem, UI — wajib cek jarak/posisi nyata, **dilarang** sekadar cek nama part ada): `node tools/qc/qc.mjs aset <slug>` (`tools/qc/aset/<slug>.mjs`).
    - QC Dunia / UI Viewer (WebGPU + WebGL2, `R-COORD-01`, FPS): `node tools/qc/qc.mjs dunia` atau `node tools/qc/qc.mjs viewer`.
@@ -43,6 +43,7 @@
 - Membiarkan user menetapkan putusan akhir `LULUS` setelah QC visual.
 
 ## 6. DILARANG (*MUST NOT DO*)
+- Menjalankan `qc.mjs lalin penuh` untuk revisi yang tidak menyentuh `src/sim/`, kecuali user memintanya.
 - Mengambil screenshot / menjalankan `qc.mjs visual` secara otomatis tanpa persetujuan user.
 - Membuat cek QC yang hanya memeriksa keberadaan nama part tanpa memeriksa jarak, kemiringan, atau tabrakannya.
 - Mengganggu atau menutup tab viewer milik user.

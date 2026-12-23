@@ -23,6 +23,8 @@
  * Socket    : cargoBedIn (grain_intake), cargoDischargeOut (grain_drop),
  *             wheelCenter (truck_lane)
  * ============================================================================ */
+import { bulk, choices, variants } from '../work-trucks/catalog.js';
+import flatbed from '../flatbed-truck/index.js';
 import * as THREE from 'three';
 import { Asset } from '../../../core/asset.js';
 import { paint, paintedPlate } from '../../../core/materials.js';
@@ -176,6 +178,7 @@ export default {
       showCargo: true,
       cabColor: 'Putih',
     },
+    ...variants(bulk),
   },
   params: {
     truckType: {
@@ -184,6 +187,7 @@ export default {
       options: {
         'Bak curah berterpal 6×4 (10 roda)': 'tipper',
         'Hopper biji tertutup 40 ft (18 roda)': 'hopperTrailer',
+        ...choices(bulk),
       },
     },
     cargoType: {
@@ -278,6 +282,7 @@ export default {
     const spec = isHopper ? TRUCK_SPECS.hopperTrailer : TRUCK_SPECS.tipper;
     const cabHex = CAB_COLORS[p.cabColor] ?? CAB_COLORS.Hijau;
 
+    if (bulk[p.truckType]) return flatbed.create({ ...p, preset:p.truckType, workCabHex:cabHex });
     const a = new Asset('bulkTruck');
 
     const mats = {

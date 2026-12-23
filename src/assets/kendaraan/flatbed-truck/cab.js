@@ -164,7 +164,9 @@ export function buildTruckCab(parent, spec, mats) {
   const kneeBotY = cabBotY + cabH * 0.38;
   const slopeBotY = cabBotY + cabH * 0.46;
   const slopeTopY = cabTopY - 0.15;
-  const frontSlopeDx = 0.17; // kemiringan muka depan ±6–8° (📐 spek §3)
+  // ❓ Empat gaya kabin kerja generik, terinspirasi truk COE di Indonesia (§213).
+  const style=!spec.workBody?0:spec.workBody.startsWith('iso')?1:isSemi?2:spec.deckX1-spec.deckX0>8?3:4;
+  const frontSlopeDx = [0.17,.14,.19,.16,.12][style]; // kemiringan muka depan ±6–8° (📐 spek §3)
   const wsSlopeAng = Math.atan2(frontSlopeDx, slopeTopY - slopeBotY);
   const wsY0 = slopeBotY + 0.03;
   const wsY1 = cabTopY - 0.19;
@@ -261,17 +263,38 @@ export function buildTruckCab(parent, spec, mats) {
   const grilY1 = slopeBotY - 0.08;
   const grilH = Math.max(0.38, grilY1 - grilY0);
   const grilY = (grilY0 + grilY1) * 0.5;
-  const grilW = cabW - 0.78;
+  const grilW = cabW - [.78,.74,.86,.80,.76][style];
   const grilFrame = buildWindowFrame(grilW + 0.12, grilH + 0.08, 0.06, 0.055, 0.075, M.darkSteel);
   grilFrame.rotation.y = PI / 2;
   staticG.add(nm('cabGrilleFrame', at(grilFrame, cabX1 + 0.012, grilY, 0)));
   staticG.add(nm('cabGrilleRecess', at(rbox(0.045, grilH - 0.04, grilW, mats.cabInterior, { bevel: 0.004, seg: 1 }), cabX1 - 0.005, grilY, 0)));
-  for (let k = 0; k < 4; k++) {
-    const sy = THREE.MathUtils.lerp(grilY0 + 0.08, grilY1 - 0.08, k / 3);
-    staticG.add(nm('cabGrilleSlat', at(rbox(0.04, 0.046, grilW - 0.08 + k * 0.02, M.steel, BEVEL_PRESET.plate), cabX1 + 0.024, sy, 0)));
+  const rows=[4,3,5,3,4][style];
+  for (let k = 0; k < rows; k++) {
+    const sy = THREE.MathUtils.lerp(grilY0 + 0.08, grilY1 - 0.08, k / (rows-1));
+    staticG.add(nm('cabGrilleSlat', at(rbox(0.04, style===1?.068:.046, grilW - 0.08 + k * 0.02, style===2&&k%2?mats.cab:M.steel, BEVEL_PRESET.plate), cabX1 + 0.024, sy, 0)));
   }
   staticG.add(nm('cabEmblemPlate', at(rbox(0.036, 0.10, 0.24, M.steel, BEVEL_PRESET.plate), cabX1 + 0.03, grilY1 - 0.10, 0)));
 
+  if(style){
+    if(style===3||style===4)for(const side of [-1,1]){
+      const trim=at(rbox(.043,grilH-.05,.064,mats.cab,BEVEL_PRESET.plate),cabX1+.05,grilY,side*grilW*.37);
+      trim.rotation.x=side*.34;
+      staticG.add(nm('grilleTrim',trim));
+    }
+    // ❓ Nomor armada fiktif, tanpa identitas operator sebenarnya.
+    const serial=Array.from(spec.workBody).reduce((v,c)=>(v*31+c.charCodeAt(0))%9000,7)+1000;
+    const tex=canvasTexture(384,96,g=>{
+      g.fillStyle='#efbb27';g.fillRect(0,0,384,96);
+      g.fillStyle='#171b1f';g.font='bold 64px sans-serif';g.textAlign='center';g.fillText('B '+serial+' SIM',192,71);
+    });
+    for(const side of [-1,1]){
+      const plate=decal(.42,.11,tex,{transparent:false});
+      plate.rotation.y=side*PI/2;
+      at(plate,side>0?bumperX+.127:spec.deckX0+.063,side>0?bumperY-.11:.86,0);
+      if(side<0&&isSemi)mats.rearPlate=plate;
+      else parent.add(nm('fleetNumber',plate));
+    }
+  }
   // 4. Kaca depan lebar berkusen karet hitam (tembus pandang ke interior) + 2 wiper istirahat natural
   const wsGroup = pivot('cabWindshield', wsMidX, wsMidY, 0);
   wsGroup.rotation.z = wsSlopeAng;

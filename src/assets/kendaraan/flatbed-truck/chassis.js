@@ -74,6 +74,14 @@ function buildWheelGeometries(wheelR, tireW, { dual = false } = {}) {
   const hubG = new THREE.Group();
   for (const dz of offsets) {
     const t = lathe(tyreProf, M.rubber);
+    // Sambungkan normal pada pertemuan 0° dan 360° tanpa menyatukan UV.
+    const normal = t.geometry.attributes.normal;
+    const last = normal.count - tyreProf.length;
+    const axis = new THREE.Vector3();
+    for (let j = 0; j < tyreProf.length; j++) {
+      axis.fromBufferAttribute(normal,j).add(new THREE.Vector3().fromBufferAttribute(normal,last+j)).normalize();
+      for (const k of [j,last+j]) normal.setXYZ(k,axis.x,axis.y,axis.z);
+    }
     t.rotation.x = PI / 2;
     tyreG.add(at(t, 0, 0, dz));
 
@@ -355,16 +363,29 @@ export function buildSemiTrailerChassis(trailerPivot, spec, mats) {
 
   // 2 balok I-beam utama trailer + pelat kingpin depan
   for (const sz of [-railZ, +railZ]) {
-    staticG.add(nm('trailerMainBeam', at(ibeam(0.14, mainBeamH, len, M.darkSteel, { axis: 'x' }), midX, mainBeamMidY, sz)));
+    // ❓ Dek rendah di antara kaki dan tridem, sumbu X relatif ke kingpin.
+    if (spec.workBody === 'dolly') {
+      for (const x of [lx0+2.16,lx1-2.16]) staticG.add(nm('dollyBeam',at(ibeam(.14,mainBeamH,4.24,M.darkSteel,{axis:'x'}),x,mainBeamMidY,sz)));
+    } else if (spec.workBody === 'lowbed') {
+      for (const [start,end,drop] of [[lx0,-7.21,0],[-7.21,-2.65,.49],[-2.65,lx1,0]]) {
+        staticG.add(nm('lowFrame', at(ibeam(.14,mainBeamH,end-start,M.darkSteel,{axis:'x'}),(start+end)/2,mainBeamMidY-drop,sz)));
+      }
+    } else staticG.add(nm('trailerMainBeam', at(ibeam(0.14, mainBeamH, len, M.darkSteel, { axis: 'x' }), midX, mainBeamMidY, sz)));
   }
   staticG.add(nm('kingpinPlate', at(rbox(1.10, 0.08, railZ * 2 + 0.30, M.darkSteel, BEVEL_PRESET.plate), 0, fifthY + 0.04, 0)));
   staticG.add(nm('kingpinPin', at(cyl(0.055, 0.055, 0.12, M.castIron), 0, fifthY - 0.02, 0)));
 
+  // ❓ Dudukan leher sasis peti kemas mengikuti tinggi pelana masing-masing.
+  if(spec.workBody?.startsWith('iso')){
+    const neck=mainBeamYTop-fifthY-.08;
+    if(neck>0)staticG.add(nm('neckBlock',at(rbox(.72,neck,1.04,M.darkSteel),0,fifthY+.08+neck/2,0)));
+  }
   // Kaki penyangga teleskopik (landing gear, terangkat rapi di y = 0.42 m saat digandeng)
-  const lgX = -2.35; // bebas ban belakang traktor saat articulateYaw = ±45°!
+  const lgX = spec.workBody==='dolly'?-1.89:-2.35; // bebas ban belakang traktor saat articulateYaw = ±45°!
   for (const sz of [-0.78, +0.78]) {
     staticG.add(nm('landingGearLeg', at(rbox(0.13, 0.62, 0.13, M.darkSteel, BEVEL_PRESET.plate), lgX, mainBeamYTop - 0.34, sz)));
-    staticG.add(nm('landingGearInner', at(rbox(0.095, 0.26, 0.095, M.steel, BEVEL_PRESET.plate), lgX, 0.52, sz)));
+    const extra=Math.max(0,deckHeight-1.35);
+    staticG.add(nm('landingGearInner', at(rbox(0.095, 0.26+extra, 0.095, M.steel, BEVEL_PRESET.plate), lgX, 0.52+extra/2, sz)));
     staticG.add(nm('landingGearShoe', at(rbox(0.28, 0.055, 0.22, M.darkSteel, BEVEL_PRESET.plate), lgX, 0.41, sz)));
     staticG.add(pipeBetween(new THREE.Vector3(lgX, 0.66, sz), new THREE.Vector3(lgX - 0.45, mainBeamYTop - 0.08, sz), 0.028, M.darkSteel, 'landingGearBrace'));
   }
@@ -393,12 +414,13 @@ export function buildSemiTrailerChassis(trailerPivot, spec, mats) {
     staticG.add(nm('trailerMudguard', at(fender, 0, 0, sz * dualCenterZ)));
     staticG.add(nm('trailerMudflap', at(rbox(0.028, 0.46, fenderW - 0.04, M.rubber, { bevel: 0.005, seg: 1 }), trMudflapX, trMudflapTopY - 0.22, sz * dualCenterZ)));
     // Pelindung samping trailer berbraket penuh ke balok I-beam utama (R-MATE-01)
+    if(spec.workBody==='dolly')continue;
     const barX0 = xMax + wheelR + 0.35;
     const barX1 = lgX - 0.35;
     const barLen = Math.max(1.0, barX1 - barX0);
     const barMid = (barX0 + barX1) * 0.5;
     const sideBarZ = bodyW * 0.5 - 0.15;
-    const trPostTop = mainBeamYTop - 0.08;
+    const trPostTop = mainBeamYTop - (spec.workBody === 'lowbed' ? .57 : .08);
     const trPostH = trPostTop - 0.44;
     const trArmLen = sideBarZ - 0.05 - railZ + 0.08;
     for (const by of [0.48, 0.68]) {
@@ -412,7 +434,7 @@ export function buildSemiTrailerChassis(trailerPivot, spec, mats) {
   }
 
   // Bumper & lampu belakang trailer (recessed di bawah apron dek agar bebas tailgate lipat)
-  addRearBumperAndLights(staticG, trailerPivot, { xBar: lx0 + 0.12, bodyW, railZ, railYBot: 0.78, mats, prefix: 'trailerRear' });
+  if(spec.workBody!=='extend')addRearBumperAndLights(staticG, trailerPivot, { xBar: lx0 + 0.12, bodyW, railZ, railYBot: 0.78, mats, prefix: 'trailerRear' });
 
   mergeStaticByMaterial(staticG, 'trailerChassis', { recursive: true });
   trailerPivot.add(staticG);

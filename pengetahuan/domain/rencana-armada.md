@@ -1,6 +1,26 @@
 # Rencana armada, parameter dan animasi di terminal
 
-23 Desember 2026 · §209–211 · 👤 Joe meminta rancangan yang bisa digunakan di berbagai area pelabuhan. ❓ Seluruh pilihan dan tahapan di bawah adalah usulan simulator, kecuali yang diberi tanda 📐. CT dan LB masih nama sementara. Belum ada persetujuan implementasi atau angka operasi alat.
+23 Desember 2026 · §209–211 · 👤 Joe meminta rancangan yang bisa digunakan di berbagai area pelabuhan. ❓ Seluruh pilihan dan tahapan di bawah adalah usulan simulator, kecuali yang diberi tanda 📐. Angka operasi alat masih perlu verifikasi.
+
+## Pelaksanaan di Studio (§212)
+
+👤 Joe meminta semua varian truk baru dan animasi kerjanya. 📐 [Daftar pilihan](../../src/assets/kendaraan/work-trucks/catalog.js) menambah 6 varian T dan 14 FT. Crane dan dek rendah berada di FT. Pilih preset, tekan ▶ atau geser kendali operasi. Setiap preset punya muatan bawaan. Pemilih jenis palet dan pagar FT berlaku pada dek standar.
+
+❓ Mekanisme dan durasi merupakan peragaan. Beberapa gerak memakai penyederhanaan seperti muatan berkurang, terangkat tanpa alat eksternal atau pengikat disembunyikan. Matrik di bawah tetap menjadi rencana untuk pilihan dimensi dan muatan lebih luas, transfer antaraset, rute, kendali pembatalan dan sinkronisasi dengan fasilitas. Belokan dan antrean belum berubah.
+
+## Penyesuaian Indonesia (§213)
+
+📐 [Kartu T](../../referensi/kartu/bulk-truck.md) dan [kartu FT](../../referensi/kartu/flatbed-truck.md) memisahkan sumber produsen, contoh armada dan asumsi. T memiliki 7 pilihan kerja tambahan. FT memiliki 21. Empat T dan tiga FT awal masih tersedia. Gunakan preset di Studio dan putar animasi atau geser siklus kerja.
+
+| Kelompok | Gerak dan pilihan di Studio |
+|---|---|
+| Kontainer | Pintu belakang dibuka bergantian, kembali terkunci sebelum peti diangkat. Atur sudut pintu dan tinggi angkat. Pengunci tengah 40 kaki ditarik sebelum peti turun. |
+| Baja | Pengikat dan tiang dilepas, satu unit terangkat lalu kembali. Tinggi angkat dapat diatur. Termasuk jaring, gulungan kawat, turap, siku, kanal C dan pipa kotak. |
+| Distribusi | Pilih kiri, kanan atau kedua sisi untuk sayap dan tirai. Platform belakang turun naik bersama baris palet. |
+| Crane dan alat | Pilih arah crane. Palet tetap terangkat bila belum bebas dari dek. Forklift turun dan naik lewat ramp. Dolly membawa tiang pancang. Panjang tambahan dek teleskopik dapat diatur. |
+| Curah | Sesuaikan arah selang, elevasi ulir, jumlah langkah bilah, bukaan pintu terpal atau sudut jungkit sesuai jenis. Bongkar samping dan belakang memiliki engsel berbeda. |
+
+❓ Tiap demo mengulang siklus sendiri. Aliran, gerak pengikat dan pemindahan dengan alat di luar kendaraan merupakan ilustrasi. Belum ada perpindahan inventaris MS, perpipaan ke penerima, validasi benturan semua posisi, simulasi beban atau perubahan perilaku di jalan.
 
 ## Dasar yang dapat dipakai
 
@@ -73,3 +93,19 @@ Tampilkan hanya pilihan yang berlaku. Susunan 6×4 tidak menentukan sendiri radi
 3. Prioritas lapangan §210 ialah Stake Flatbed, Coil Carrier, CT dan LB. Kerjakan percontohan satu siklus utuh per jenis. Kembangkan cabang gudang melalui Wing Box, Curtain Side, Box Truck dan sasis kontainer.
 4. Kembangkan cabang curah §209 melalui Walking Floor, End Dump, bak tinggi dan tanker sesuai kesiapan fasilitas. Tambah lengan ulir, trailer khusus dan scrap berdasarkan kebutuhan komoditas.
 5. Untuk tiap varian, uji kosong, sebagian, penuh dan kombinasi yang ditolak. Periksa dimensi, sudut ekstrem, ruang kerja, pengikat, kesinambungan gerak, keseimbangan jumlah dan kinerja armada ramai. Terapkan QC sesuai berkas yang berubah. Model lulus di Studio masih memerlukan uji jalan dan fasilitas sebelum dijadwalkan di Dunia.
+
+## Uji operasi lintas terminal
+
+§214 · ❓ Rencana pengujian setelah demo Studio. [Catatan kendaraan pelabuhan](kendaraan-pelabuhan.md) memuat bukti QC saat ini dan delapan calon komponen bersama. Tabel ini menguraikan cara menguji integrasi di Dunia.
+
+| Tahap | Contoh uji | Hasil yang diharapkan |
+|---|---|---|
+| Belok per profil | Jalankan SUV, pikap, tronton, semi dan dolly pada tikungan yang sama. Ukur awal ancang-ancang, sudut kemudi, sapuan roda belakang dan waktu tunggu. | Jalur terpendek yang bebas benturan dipilih per profil. Alasan berhenti tercatat. Bandingkan rute terpisah dengan rute yang bergabung seperti [kasus eSel](gerak-kendaraan.md). |
+| Perubahan dimensi | Panjangkan dek teleskopik sebelum memilih rute, lalu pendekkan lagi. | Sistem menghitung ulang julur dan ruang belok, lalu menguji kembali kelayakan rute. |
+| Kecocokan fasilitas | Coba kirim tanker ke penerima pneumatik dan ke fasilitas tanpa sambungan. Uji juga jungkit samping di lokasi yang hanya menerima bongkar belakang. | Hanya pasangan kendaraan, muatan dan penerima yang sesuai dapat memulai transfer. Alasan penolakan jelas. |
+| Ruang kerja | Parkir kendaraan di samping wingbox atau di belakang ramp. Coba buka, kosongkan area, buka lagi lalu tutup. | Pergerakan yang terhalang ditahan. Ruang dipakai sampai alat selesai dilipat. |
+| Perpindahan barang | Hentikan pemindahan saat satu gulungan baja masih di kait. Untuk curah, hentikan saat penerima penuh. | Tiap unit berada pada satu pemegang. Jumlah unit dan massa curah tetap sesuai setelah lanjut atau batal. |
+| Siap jalan | Beri perintah berangkat saat bak terangkat, pintu terbuka, ramp turun, kaki keluar atau pengikat belum terkunci. | Kendaraan tetap berhenti dengan alasan yang sesuai. Uji ulang setelah perlengkapan dan muatan siap. |
+| Pemakaian lintas terminal | Pakai sasis dan peti yang sama pada terminal peti kemas, general cargo dan multipurpose. Coba curah dalam kemasan bila fasilitas mendukung. | Profil fisik tetap sama. Perubahan fasilitas, alat angkat dan rute mengikuti skenario. Stok tidak bertambah karena pergantian terminal. |
+
+❓ Urutan percontohan yang disarankan dimulai dari satu sasis peti dan satu titik angkat. Uji penolakan perintah serta pemulihan sebelum memperbanyak kendaraan. Lanjutkan dengan satu gulungan baja dan satu aliran curah untuk membedakan pencatatan unit dan massa.

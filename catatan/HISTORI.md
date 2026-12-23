@@ -1429,3 +1429,22 @@ Atas permintaan user untuk membangun gedung kantor staf pekerja pelabuhan dengan
 - 👤 Joe meminta analisis dan dokumentasi. [Pengetahuan gerak kendaraan](../pengetahuan/domain/gerak-kendaraan.md) melanjutkan §165–167, §170 dan §172. 📐 Dalam uji Orca tikungan kanan 90° radius 9 m, SUV dan rigid melebar sama 1,96 m. Eksperimen SUV tetap di lajur sendiri melebar mendekati nol, setir 22,01°. Belum diuji terhadap kanstin dan lalu lintas seluruh terminal.
 - 📐 Pada 160 detik awal Ramai suasana seed 7, STAF-3 menunggu STAF-2 di eSel 5,4 detik. Kedua rute mendekat saat keluar. Tidak cukup bukti untuk menghapus giliran. Data, metode dan batas kesimpulan ada di catatan gerak.
 - ❓ [Rencana armada](../pengetahuan/domain/rencana-armada.md) memperinci §209–210, parameter, gerak di jalan dan saat bekerja, muatan antarobjek serta tahapan uji. Tiga temuan Baru. Belum ada perubahan perilaku simulasi.
+
+### §212. Peragaan kerja 20 truk tambahan di Studio (23 Desember 2026)
+
+- 👤 Joe memilih seluruh varian baru dan animasi kerja dari §209–211. 📐 [T dan FT](../pengetahuan/domain/rencana-armada.md) memakai sasis FT bersama. Crane dan dek rendah bisa dipilih langsung dari FT. Tidak ada perubahan di simulasi jalan.
+- ❓ Peragaan lokal menggunakan satu siklus kerja dan isi awal. Truk silo memperagakan akses atas, selang dan katup. Dek rendah memperagakan forklift kompak melalui ramp dengan kemiringan mengikuti kontak dua gandar. Angka operasi, perpindahan stok dan kecocokan rute belum divalidasi.
+- 📐 QC khusus menemukan dua normal nol di kutub tangki dan selisih batas bawah 14,6 cm ketika roda forklift berputar. Normal kutub diarahkan sepanjang sumbu tangki. Tapak ban diputar dalam instans seperti roda FT agar kotak pembatas tidak ikut berputar. Uji ulang Orca lulus 23 preset lewat pemeriksa FT termasuk enam T baru dan empat lewat pemeriksa T. QC rutin 27/27, tanpa masalah bentuk mayor, 15 catatan minor. [Galeri lokal](../out/qc/visual/armada/index.html).
+
+### §213. Armada Indonesia dan animasi kerja (23 Desember 2026)
+
+- 👤 Joe melihat rangka menonjol di belakang peti 20 dan 40 kaki, meminta acuan Indonesia lalu meminta koreksi semua truk kerja serta fungsinya. 📐 Acuan dan asumsi tersimpan di [kartu FT](../referensi/kartu/flatbed-truck.md) dan [kartu T](../referensi/kartu/bulk-truck.md). Pilihan berjumlah 20 revisi dan 8 tambahan. [Galeri lokal](../out/qc/visual/armada-id/index.html).
+- 📐 Peti C mempunyai pintu di +X. Putar 180° agar menghadap belakang truk. Hitung pengunci dari titik sudut bawah peti, bukan dari panjang total dek. ❓ Jarak 29 mm di belakang merupakan pilihan visual. Sisa sasis 20 kaki berada di depan. Tiap profil menyesuaikan pusat kendaraan dan posisi gandar. Kemudi kanan tetap memakai interior bersama.
+- 📐 QC awal mendeteksi referensi tinggi platform yang keliru dan bak jungkit samping masuk tanah 13,6 cm. Arah engsel diperbaiki. Lampu, bumper dan pelat belakang trailer teleskopik mengikuti ujung geser. Pemeriksa khusus mencakup kecocokan kunci, orientasi, posisi muatan dan pose kerja. ❓ [Batas animasi Studio](../pengetahuan/domain/rencana-armada.md) masih mencakup alat penerima, stok, validasi kapasitas serta gerak di jalan.
+- 📐 Orca lulus 35 konfigurasi rutin (11 T dan 24 FT), 31 pemeriksaan khusus lewat FT, 4 lewat T dan kedua pengujian Dunia. Tes teleskopik mengukur perpindahan lampu, pelat dan bumper 0 → 3 → 0 m. Galeri memiliki 28 gambar dan tombol putar diuji pada peti 20 kaki. Pengukuran waktu render Dunia saat komputer sibuk tidak dipakai sebagai tolok ukur. Profil yang dipakai lalu lintas tidak diubah.
+
+### §214. Pelajaran kendaraan pelabuhan dari §212–213 (23 Desember 2026)
+
+- 👤 Joe menyetujui pencatatan temuan. 📐 [Catatan kendaraan](../pengetahuan/domain/kendaraan-pelabuhan.md) membedakan panjang rangka dari letak pengunci, arah pintu dari arah kendaraan, dan kesalahan pengukuran roda dari bak yang benar-benar menembus tanah. Pada dek teleskopik, periksa lampu, pelat dan bumper sepanjang gerak pergi dan kembali.
+- 📐 Dari sepuluh [usulan](temuan.md#kendaraan-pelabuhan), tujuh menjadi contoh penerapan aturan aktif. Tiga berstatus Baru untuk variasi isi, prasyarat gerak dan perbedaan batas kendaraan. Jumlah aturan aktif tetap 34.
+- ❓ Enam pemeriksaan QC dan delapan peluang komponen bersama dicatat beserta batas buktinya. [Tujuh uji operasi](../pengetahuan/domain/rencana-armada.md#uji-operasi-lintas-terminal) masih berupa rencana. Langkah ini hanya mengubah dokumentasi.

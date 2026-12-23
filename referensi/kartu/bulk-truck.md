@@ -37,3 +37,13 @@ REF-014  bulk-grain-truck-tipper-6x4-and-hopper-trailer-portacaba
 ### Interior kabin, 23 Desember 2026 (§208)
 👤 Revisi interior T dan FT. ❓ Posisi kursi, setir, panel instrumen dan pedal disesuaikan terhadap ambang kaca dan lengkung roda setiap kabin. Ukuran interior adalah perkiraan desain.
 👤 Perbaikan khusus `hopperBowl_2`. ❓ Ketebalan proyeksi dinding 12 mm ke dalam agar dimensi luar tetap.
+
+## Varian kerja Studio (§212)
+
+👤 [Rencana armada](../../pengetahuan/domain/rencana-armada.md). Silo pneumatik, lantai bergerak, trailer jungkit, bak tinggi berterpal, truk pakan ulir dan bak besi tua. 📐 Sasis mengikuti FT dan pilihan mengikuti [katalog](../../src/assets/kendaraan/work-trucks/catalog.js). ❓ Bentuk tambahan, ukuran, jangkauan dan waktu animasi merupakan perkiraan visual.
+
+## §213 · Truk kerja curah Indonesia
+
+👤 Joe meminta koreksi untuk versi Indonesia. 📐 [WGS Hi-Blow](https://wgsindo.co.id/blogisi/blogs3id.php) memberi acuan fungsi pemindahan semen dengan udara. [PATRIA XPRO](https://www.triatra.co.id/coal-mining) memberi contoh trailer jungkit samping. Trailer jungkit belakang dipertahankan terpisah.
+
+❓ Panjang trailer, sudut jungkit, jumlah kompartemen, penggerak ulir, aliran visual, tekanan pada dial, ikatan terpal dan bilah lantai bersifat ilustratif. Acuan semen tidak memvalidasi penggunaan untuk pangan. Belum ada acuan dimensi lokal yang cukup spesifik untuk lantai bergerak dan truk pakan ulir.

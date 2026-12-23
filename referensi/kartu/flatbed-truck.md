@@ -34,3 +34,23 @@ REF-034  flatbed-truck-hino-500-isuzu-giga-semi-trailer-pallet-cargo
 
 ### Interior kabin, 23 Desember 2026 (§208)
 👤 Revisi interior T dan FT. ❓ Posisi kursi, setir, panel instrumen dan pedal disesuaikan terhadap ambang kaca dan lengkung roda setiap kabin. Ukuran interior adalah perkiraan desain.
+
+## Varian kerja Studio (§212)
+
+👤 [Rencana armada](../../pengetahuan/domain/rencana-armada.md). Besi beton, pipa, balok H, pelat, gulungan baja, boks sayap, tirai, boks berplatform, kontainer 20 dan 40 kaki, crane lipat dan teleskopik, dek rendah dan trailer teleskopik. 📐 Sasis mengikuti FT dan pilihan mengikuti [katalog](../../src/assets/kendaraan/work-trucks/catalog.js). ❓ Bentuk tambahan, ukuran, jangkauan dan waktu animasi merupakan perkiraan visual.
+
+## §213 · Angkutan Indonesia
+
+👤 Joe meminta rangka belakang mendekati rata dengan pintu peti dan penyesuaian seluruh varian kerja. 📐 Dimensi dari katalog EVOSCEND untuk CIMC, dalam meter. Jarak gandar dihitung berurutan sejak kingpin.
+
+| Trailer | P × L × T | Kingpin dari depan | Pelana | Jarak gandar | Kunci |
+|---|---|---|---|---|---|
+| [20 kaki](https://www.evoscend.com/products/detail/cimc-trailer-skeleton-20-ft) | 7,165 × 2,490 × 1,656 | 0,400 | 1,254 | 4,600 + 1,310 | 4 tetap |
+| [40 kaki](https://www.evoscend.com/products/detail/cimc-trailer-skeleton-40-ft) | 12,250 × 2,480 × 1,500 | 0,800 | 1,290 | 7,200 + 1,310 + 1,310 | 4 tetap dan 4 tarik |
+
+📐 Posisi sudut peti mengikuti soket bawah aset C. ❓ Jarak 29 mm dari ujung belakang rangka ke peti, alas 30 mm di bawah tinggi nominal dan posisi pelana pada traktor adalah keputusan pemodelan. Katalog tidak mencantumkan koordinat pengunci tersebut. Belum memodelkan dua peti 20 kaki sekaligus.
+
+- 📐 [Mitra Baja Trans](https://www.mitrabajatrans.com/jasa-angkut-besi-baja) memberi contoh tronton 8,3 m dan trailer 12 m serta jenis baja. [RPR](https://rpr.co.id/kegiatan-pemuatan-steel-coil-pt-tubagus-java-madani/) memberi konteks pemuatan gulungan baja.
+- 📐 [Astra UD Trucks](https://astraudtrucks.co.id/berita/ragam-truk-wing-box-dan-kapasitas-angkutnya/) memberi contoh panjang 9,3 m. [Julang Karya](https://karoserijulangkarya.com/alat-loading-unloading/tailgate-tail-gate-lift-gate/) menjadi acuan fungsi platform angkat.
+- 📐 [GERCO](https://indotara.co.id/inliners/KATALOG%20GERCO%20TRUCK%20MOUNTED%20CRANE.pdf) untuk konsep lengan crane dan [PATRIA](https://www.triatra.co.id/low-bed-trailer) untuk dek rendah. [AEX](https://www.aex.co.id/p/heavy-haulage.html) memberi contoh dolly angkutan tiang pancang.
+- ❓ Empat gaya muka kabin, nomor armada, bentuk baja, tiang pancang, pengikatan, sudut lengan, gerak dongkrak dan detail trailer khusus merupakan ilustrasi. Ukuran contoh tidak menunjukkan kapasitas angkut atau batas operasi kendaraan.

@@ -17,6 +17,8 @@
  * Socket    : wheelCenter (truck_lane), deckCenter (cargo_deck),
  *             sideLoadLeft (forklift_dock), sideLoadRight (forklift_dock)
  * ============================================================================ */
+import { bulk, freight, choices, variants, workSpec } from '../work-trucks/catalog.js';
+import { buildWorkTruck } from '../work-trucks/rig.js';
 import * as THREE from 'three';
 import { Asset } from '../../../core/asset.js';
 import { paintedPlate } from '../../../core/materials.js';
@@ -164,6 +166,7 @@ export default {
       cargoKind: 'karung50kg',
       showSideRails: true,
     },
+    ...variants(freight),
   },
   params: {
     preset: {
@@ -173,6 +176,7 @@ export default {
         'Rigid 6×4 9,5 m': 'rigid6x4',
         'Semi-Trailer 40 ft': 'semiTrailer40ft',
         'Rigid 4×2 7,5 m': 'rigid4x2',
+        ...choices(freight),
       },
     },
     cabColor: {
@@ -181,14 +185,14 @@ export default {
       options: Object.keys(CAB_COLORS),
     },
     cargoKind: {
-      label: 'Jenis muatan',
+      label: 'Palet pada dek standar',
       value: 'karung50kg',
       options: {
         'Palet karung 50 kg': 'karung50kg',
         'Jumbo bag 1 t (FIBC)': 'jumboBag1t',
       },
     },
-    showSideRails: { label: 'Pagar samping & belakang lipat', value: true },
+    showSideRails: { label: 'Pagar dek standar', value: true },
   },
   labels: {
     truckCabBody: 'Kabin COE modern',
@@ -229,11 +233,12 @@ export default {
   },
 
   create(p) {
-    const spec = SPECS[p.preset] ?? SPECS.rigid6x4;
-    const cabHex = CAB_COLORS[p.cabColor] ?? CAB_COLORS['Hijau Hino'];
+    const special = freight[p.preset] ?? bulk[p.preset];
+    const spec = special ? workSpec(p.preset,SPECS) : SPECS[p.preset] ?? SPECS.rigid6x4;
+    const cabHex = p.workCabHex ?? CAB_COLORS[p.cabColor] ?? CAB_COLORS['Hijau Hino'];
     const showSideRails = p.showSideRails !== false;
 
-    const a = new Asset('flatbedTruck');
+    const a = new Asset(bulk[p.preset] ? 'bulkTruck' : 'flatbedTruck');
 
     const mats = {
       cab: paintedPlate(cabHex, 0.38),
@@ -268,8 +273,15 @@ export default {
       trailerPivot = pivot('trailerArticulationPivot', spec.fifthX, 0, 0);
       a.root.add(trailerPivot);
       trailerRig = buildSemiTrailerChassis(trailerPivot, spec, mats);
+      if(mats.rearPlate){
+        mats.rearPlate.position.x-=spec.fifthX;
+        mats.rearPlate.name='trailerFleetNumber';
+        trailerPivot.add(mats.rearPlate);
+      }
       deckParent = trailerPivot;
     }
+
+    if (special) return buildWorkTruck(a,p.preset,spec,deckParent,mats,chassisRig,trailerRig,p);
 
     // 3. Dek flatbed kayu/baja + headboard + pagar samping lipat + muatan palet & tali pengikat
     const deckRig = buildFlatbedDeck(deckParent, spec, mats, { showSideRails });
